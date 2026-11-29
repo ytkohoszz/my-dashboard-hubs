@@ -1383,6 +1383,40 @@ function parseNum(v) {
 
   const root = dv.container.createDiv({ cls: "dh" });
 
+  // Автосинхронизация актуального TDEE и ориентиров БЖУ в _system/health-goal.json и плагин питания
+  const syncGoalSnapshotToVault = async (modeKey) => {
+    if (!sharedCtx) return;
+    const nextTargets = resolveGoalTargets(modeKey, tdeeInfo, lastWeightForCtx, sharedCtx.goalConfig);
+    const prev = sharedCtx.goalConfig || {};
+    const changed =
+      prev.mode !== modeKey ||
+      prev.estimatedTdee !== tdeeInfo.tdee ||
+      prev.targetCalories !== nextTargets.targetKcal ||
+      prev.targetProteinG !== nextTargets.targetProteinG ||
+      prev.targetFatMaxG !== nextTargets.targetFatMaxG ||
+      prev.targetCarbsG !== nextTargets.targetCarbsG;
+
+    sharedCtx.goalConfig = {
+      ...prev,
+      version: 1,
+      mode: modeKey,
+      estimatedTdee: tdeeInfo.tdee,
+      targetCalories: nextTargets.targetKcal,
+      targetProteinG: nextTargets.targetProteinG,
+      targetFatMaxG: nextTargets.targetFatMaxG,
+      targetCarbsG: nextTargets.targetCarbsG,
+      updatedAt: todayISO
+    };
+    if (changed) {
+      await saveHealthGoalConfig(sharedCtx.goalConfig);
+    }
+    try {
+      await getNutritionPlugin()?.syncFromHealthGoal?.();
+    } catch {}
+  };
+
+  await syncGoalSnapshotToVault(sharedCtx?.goalConfig?.mode || "maintain");
+
   // Панель выбора цели (Сушка / Поддержание / Набор) + расчётный TDEE и ориентиры БЖУ
   const goalBar = root.createDiv({ cls: "dh-goal-bar" });
   const renderGoalBar = () => {
@@ -1405,19 +1439,7 @@ function parseNum(v) {
       });
       btn.onclick = async () => {
         if (!sharedCtx || sharedCtx.goalConfig.mode === mKey) return;
-        const nextTargets = resolveGoalTargets(mKey, tdeeInfo, lastWeightForCtx, sharedCtx.goalConfig);
-        sharedCtx.goalConfig = {
-          ...sharedCtx.goalConfig,
-          version: 1,
-          mode: mKey,
-          estimatedTdee: tdeeInfo.tdee,
-          targetCalories: nextTargets.targetKcal,
-          targetProteinG: nextTargets.targetProteinG,
-          targetFatMaxG: nextTargets.targetFatMaxG,
-          targetCarbsG: nextTargets.targetCarbsG,
-          updatedAt: todayISO
-        };
-        await saveHealthGoalConfig(sharedCtx.goalConfig);
+        await syncGoalSnapshotToVault(mKey);
         renderGoalBar();
         sharedCtx.notifyGoalChange();
       };
@@ -1778,8 +1800,9 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
     const plotW = svgW - pad.left - pad.right;
     const plotH = svgH - pad.top - pad.bottom;
 
+    const activeCalorieGoal = sharedCtx?.goalConfig?.targetCalories || calorieGoal;
     const scaleValues = [...values];
-    if (selectedMetric === "calories" && calorieGoal !== null) scaleValues.push(calorieGoal);
+    if (selectedMetric === "calories" && activeCalorieGoal !== null) scaleValues.push(activeCalorieGoal);
 
     const { yMin, yMax, ticks } = computeDynNiceScale(
       Math.min(...scaleValues),
@@ -1811,8 +1834,8 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
       lbl.textContent = fmt(tickVal, 0, meta.digits);
     });
 
-    if (selectedMetric === "calories" && calorieGoal !== null && calorieGoal >= yMin && calorieGoal <= yMax) {
-      const goalY = yPos(calorieGoal);
+    if (selectedMetric === "calories" && activeCalorieGoal !== null && activeCalorieGoal >= yMin && activeCalorieGoal <= yMax) {
+      const goalY = yPos(activeCalorieGoal);
       createHealthSvgNode(svg, "line", {
         x1: pad.left, x2: svgW - pad.right, y1: goalY, y2: goalY,
         stroke: "#e5a158", "stroke-width": "1.3", "stroke-dasharray": "4 4", opacity: "0.8"
@@ -2245,6 +2268,7 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
   renderNutritionPatterns();
   sharedCtx?.onGoalChange(() => {
     renderGoalBar();
+    if (chartPanel.open && selectedMetric === "calories") renderDynamicPanel();
     renderNutritionPatterns();
   });
 
