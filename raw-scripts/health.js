@@ -1501,6 +1501,77 @@ function ensureHealthStyles() {
       height: 40px;
       min-height: 40px;
     }
+    .dashboard-home .dh-adv-item.is-stack {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+    }
+    .dashboard-home .dh-adv-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .dashboard-home .dh-adv-item-title-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .dashboard-home .dh-adv-tag {
+      padding: 1px 7px;
+      border-radius: var(--pill-radius, var(--radius-l, 18px));
+      font-size: 0.67rem;
+      font-weight: var(--font-semibold, 600);
+      background: color-mix(in oklab, var(--adv-accent, var(--interactive-accent)) 14%, transparent);
+      color: var(--adv-accent, var(--interactive-accent));
+      white-space: nowrap;
+    }
+    .dashboard-home .dh-adv-why {
+      font-size: 0.72rem;
+      color: var(--text-normal);
+      line-height: 1.32;
+    }
+    .dashboard-home .dh-adv-tiers {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      padding-top: 4px;
+      border-top: 1px solid var(--trans-faint-15, var(--background-modifier-border));
+    }
+    .dashboard-home button.dh-adv-tier-btn {
+      appearance: none;
+      height: 24px !important;
+      min-height: 24px !important;
+      padding: 0 9px !important;
+      border: none !important;
+      border-radius: var(--pill-radius, var(--radius-l, 18px));
+      background: var(--background-primary) !important;
+      box-shadow: inset 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)) !important;
+      color: var(--icon-color, var(--text-muted));
+      font-size: 0.7rem;
+      font-weight: var(--font-semi-medium, 500);
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .dashboard-home button.dh-adv-tier-btn:hover {
+      color: var(--text-normal);
+    }
+    .dashboard-home button.dh-adv-tier-btn.is-active {
+      color: var(--color-base-100, var(--text-normal));
+      font-weight: var(--font-semibold, 600);
+      background: color-mix(in oklab, var(--adv-accent, var(--interactive-accent)) 16%, var(--background-primary)) !important;
+      box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--adv-accent, var(--interactive-accent)) 55%, transparent) !important;
+    }
+    body.is-mobile .dashboard-home button.dh-adv-tier-btn,
+    body.is-tablet .dashboard-home button.dh-adv-tier-btn {
+      height: 32px !important;
+      min-height: 32px !important;
+      padding: 0 11px !important;
+    }
     @media (max-width: 920px) {
       .dashboard-home .dh-health-insights-layout {
         grid-template-columns: minmax(0, 1fr);
@@ -3861,6 +3932,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
   })();
   let wiPeriod = [14, 30].includes(wiUiState.period) ? wiUiState.period : 14;
   let advFocusOverride = "auto"; // "auto" | "upper" | "legs"
+  const advTierOverrides = new Map(); // exName -> chosen weight
 
   const wiPanel = insightsLayout.createEl("details", {
     cls: "dh-ex-panel dh-workout-insights-panel",
@@ -3884,7 +3956,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
   const wiSummaryMeta = wiSummary.createSpan({ cls: "dh-ex-summary-meta" });
   const wiBody = wiPanel.createDiv({ cls: "dh-ex-body" });
 
-  // Сбор истории по сессиям и упражнениям (строго из реально выполненных тренировок)
+  // Сбор истории по сессиям, упражнениям и каждому историческому весу отдельно
   const buildAdvisorData = () => {
     const sessionsByDate = new Map();
     const exHistory = new Map();
@@ -3940,28 +4012,121 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       }
       let dayEntry = ex.byDate.get(iso);
       if (!dayEntry) {
-        dayEntry = { iso, date: g.date, order: g.order, blocks: [] };
+        dayEntry = { iso, date: g.date, order: g.order, difficulty: g.difficulty ?? null, blocks: [] };
         ex.byDate.set(iso, dayEntry);
       }
+      if (g.difficulty != null && dayEntry.difficulty == null) dayEntry.difficulty = g.difficulty;
       dayEntry.blocks.push({
         weight: g.loadType === "weighted" && g.weight != null ? g.weight : 0,
         loadType: g.loadType,
         setsCount,
         values: [...g.values],
         best: g.best,
+        total: g.total,
         unit: g.unit || "повт."
       });
     }
 
     const sessions = [...sessionsByDate.values()].sort((a, b) => a.daysAgo - b.daysAgo);
     const exercises = [...exHistory.values()].map(ex => {
-      const days = [...ex.byDate.values()].sort((a, b) => b.order - a.order);
+      const days = [...ex.byDate.values()]
+        .map(d => {
+          const sortedBlocks = [...d.blocks].sort((a, b) => b.weight - a.weight);
+          const maxWeight = sortedBlocks[0]?.weight ?? 0;
+          const totalSets = sortedBlocks.reduce((s, b) => s + b.setsCount, 0);
+          const topBlock = sortedBlocks[0];
+          const minTopVal = topBlock?.values?.length ? Math.min(...topBlock.values) : 0;
+          const dropOffRatio = topBlock && topBlock.best > 0
+            ? (topBlock.best - minTopVal) / topBlock.best
+            : 0;
+          return { ...d, blocks: sortedBlocks, maxWeight, totalSets, dropOffRatio };
+        })
+        .sort((a, b) => b.order - a.order);
+
+      // Профили по каждому рабочему весу этого упражнения из истории
+      const tierMap = new Map();
+      for (const d of days) {
+        for (const b of d.blocks) {
+          const w = b.weight;
+          if (!tierMap.has(w)) tierMap.set(w, []);
+          tierMap.get(w).push({
+            iso: d.iso,
+            date: d.date,
+            order: d.order,
+            weight: w,
+            setsCount: b.setsCount,
+            values: b.values,
+            best: b.best,
+            total: b.total,
+            avg: b.setsCount > 0 ? b.total / b.setsCount : b.best,
+            minVal: b.values.length ? Math.min(...b.values) : b.best,
+            isDropSet: w < d.maxWeight
+          });
+        }
+      }
+
+      const rawTiers = [...tierMap.entries()]
+        .map(([weight, list]) => {
+          const asc = [...list].sort((a, b) => a.order - b.order);
+          const freshAsc = asc.filter(x => !x.isDropSet);
+          const refAsc = freshAsc.length ? freshAsc : asc;
+          const lastAny = asc[asc.length - 1];
+          const lastFresh = refAsc[refAsc.length - 1];
+          const prevFresh = refAsc.length >= 2 ? refAsc[refAsc.length - 2] : null;
+          const thirdFresh = refAsc.length >= 3 ? refAsc[refAsc.length - 3] : null;
+          const daysSince = Math.max(0, Math.round(today.diff(lastAny.date, "days").days));
+          const freshDaysSince = Math.max(0, Math.round(today.diff(lastFresh.date, "days").days));
+
+          let status = "steady";
+          if (prevFresh) {
+            if (lastFresh.total < prevFresh.total * 0.9 && lastFresh.best < prevFresh.best) {
+              status = "drop";
+            } else if (lastFresh.total > prevFresh.total * 1.03 || lastFresh.best > prevFresh.best) {
+              status = "growth";
+            } else if (
+              thirdFresh &&
+              lastFresh.total <= thirdFresh.total * 1.02 &&
+              lastFresh.best <= thirdFresh.best
+            ) {
+              status = "plateau";
+            }
+          }
+
+          return {
+            weight,
+            label: weight > 0 ? `+${fmt(weight)} кг` : "Свой вес",
+            sessions: asc,
+            freshSessions: freshAsc,
+            refSessions: refAsc,
+            lastAny,
+            lastFresh,
+            prevFresh,
+            daysSince,
+            freshDaysSince,
+            allTimeBest: Math.max(...asc.map(x => x.best)),
+            allTimeTotal: Math.max(...refAsc.map(x => x.total)),
+            status,
+            role: "single"
+          };
+        })
+        .sort((a, b) => a.weight - b.weight);
+
+      const maxTierWeight = rawTiers.length ? rawTiers[rawTiers.length - 1].weight : 0;
+      if (rawTiers.length > 1) {
+        for (const t of rawTiers) {
+          if (t.weight === 0) t.role = "bw";
+          else if (t.weight === maxTierWeight) t.role = "heavy";
+          else t.role = "volume";
+        }
+      }
+
       const last = days[0];
       const daysSince = Math.max(0, Math.round(today.diff(last.date, "days").days));
       const recent90Count = days.filter(d => today.diff(d.date, "days").days <= 90).length;
       return {
         ...ex,
         days,
+        tiers: rawTiers,
         lastSession: last,
         daysSince,
         totalSessions: days.length,
@@ -4197,70 +4362,206 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       if (bestPush) selectedExercises.push(bestPush);
     }
 
-    // 4. Формирование подходов, весов (включая связки 24→16 кг) и целей под режим (Сушка/Поддержание/Набор)
+    // 4. Волновой выбор веса из истории и расчёт двойной прогрессии под режим
+    const pickRecommendedTier = (ex) => {
+      const tiers = ex.tiers;
+      if (tiers.length <= 1) return { tier: tiers[0], why: "" };
+
+      const lastSess = ex.lastSession;
+      const lastTopW = lastSess.maxWeight;
+      const lastWasHard = lastSess.totalSets >= 6 || lastSess.dropOffRatio >= 0.38 || (lastSess.difficulty != null && lastSess.difficulty >= 4);
+      const isLegsEx = ex.bucket === "legs";
+      const isTimedEx = ex.unit === "с";
+
+      const scored = tiers.map((t, idx) => {
+        let score = 0;
+        let reasonTag = "";
+
+        // Свежесть конкретного веса (стимулируем ротацию и вспоминаем давно неделанные веса)
+        const recencyDays = t.freshDaysSince;
+        score += Math.min(recencyDays, 30) * 1.1;
+        if (t.daysSince >= 14) {
+          score += 11;
+          reasonTag = "stale";
+        }
+
+        // Анти-повтор: не гонимся повторять тот же тяжёлый вес сразу после свежей жёсткой сессии
+        if (t.weight === lastTopW && ex.daysSince <= 6) {
+          score -= lastWasHard ? 26 : 16;
+        }
+
+        // Если текущий вес был в плато — снижаем его приоритет и повышаем альтернативу
+        if (t.status === "plateau") {
+          score -= 10;
+        } else if (tiers.some(o => o.weight !== t.weight && o.status === "plateau")) {
+          score += 8;
+          if (!reasonTag) reasonTag = "plateau_switch";
+        }
+
+        // Готовность к шагу веса вверх (на предыдущем более лёгком весе уже высокие повторы)
+        if (!isTimedEx && idx > 0) {
+          const prevTier = tiers[idx - 1];
+          const stepThreshold = isLegsEx ? 18 : prevTier.weight === 0 ? 18 : 12;
+          if (
+            mode !== "cut" &&
+            prevTier.weight === lastTopW &&
+            prevTier.lastFresh.avg >= stepThreshold
+          ) {
+            score += 15;
+            reasonTag = "step_up";
+          }
+        }
+
+        // Приоритет под активный режим питания
+        if (mode === "cut") {
+          if (t.role === "heavy" || t.role === "volume") score += 9;
+          else if (t.role === "bw" && t.daysSince < 21) score -= 5;
+        } else if (mode === "bulk") {
+          if (t.role === "volume") score += 7;
+          else if (t.role === "heavy") score += 5;
+        }
+
+        return { tier: t, score, reasonTag };
+      });
+
+      scored.sort((a, b) => b.score - a.score);
+      const best = scored[0];
+      const t = best.tier;
+      const lastWLabel = lastTopW > 0 ? `+${fmt(lastTopW)} кг` : "свой вес";
+
+      let why = "";
+      if (best.reasonTag === "step_up") {
+        why = `На более лёгком весе повторы выросли — пора поднять нагрузку до ${t.label.toLowerCase()}.`;
+      } else if (t.daysSince >= 14) {
+        why = `${lastSess.date.toFormat("dd.MM")} был вес ${lastWLabel}, а ${t.label.toLowerCase()} не делал ${t.daysSince} дн. — смена стимула пробьёт выносливость и разгрузит связки.`;
+      } else if (best.reasonTag === "plateau_switch") {
+        why = `Смена веса для пробоя плато и свежего стимула роста.`;
+      } else if (t.weight !== lastTopW && lastWasHard) {
+        why = `${lastSess.date.toFormat("dd.MM")} была тяжёлая работа (${lastWLabel}) — сегодня волна на ${t.label.toLowerCase()} для качественного объёма.`;
+      } else if (t.weight !== lastTopW) {
+        why = `Волновая ротация: чередуем ${lastWLabel} и ${t.label.toLowerCase()} для стабильной прогрессии.`;
+      }
+      return { tier: t, why };
+    };
+
+    const buildTierPlan = (ex, tier, recommendedTier, recWhy) => {
+      const ref = tier.lastFresh;
+      const isTimedEx = ex.unit === "с";
+      const isLegsEx = ex.bucket === "legs";
+      const isRec = tier.weight === recommendedTier.weight;
+      const baseSets = Math.max(3, Math.min(5, ref.setsCount || 4));
+      const dropRatio = ref.best > 0 ? (ref.best - ref.minVal) / ref.best : 0;
+      const isUneven = !isTimedEx && ref.setsCount >= 3 && (ref.best - ref.minVal) >= 4 && dropRatio >= 0.35;
+      const stepUnit = isTimedEx ? 4 : 1;
+
+      let plannedSets = baseSets;
+      let strategyTag = "Прогрессия повторов";
+      let goalText = "";
+      let targetShort = `${fmt(ref.best)}`;
+      let whyText = isRec ? recWhy : "";
+
+      if (mode === "cut") {
+        plannedSets = Math.max(2, Math.min(4, Math.round(baseSets * 0.75)));
+        strategyTag = tier.status === "drop" ? "Разгрузка · Сушка" : "Удержание силы";
+        const targetPerSet = Math.max(1, Math.round(ref.avg));
+        goalText = `удержать вес (${plannedSets}×~${fmt(targetPerSet)} ${ex.unit}, без отказа)`;
+        targetShort = `~${fmt(ref.best)}`;
+        if (!whyText) whyText = "На сушке держим рабочий вес при чуть меньшем числе подходов, чтобы сохранить мышцы.";
+      } else if (tier.status === "drop") {
+        plannedSets = Math.max(3, Math.min(4, baseSets - 1));
+        strategyTag = "Возврат уровня";
+        const prevRef = tier.prevFresh || ref;
+        goalText = `вернуть ~${fmt(prevRef.total)} ${ex.unit} за ${plannedSets} подх. с чистой техникой`;
+        targetShort = `${fmt(prevRef.best)}`;
+        if (!whyText) whyText = "На этом весе был спад — закрепляем технику и возвращаем рабочий уровень.";
+      } else if (tier.daysSince >= 14) {
+        plannedSets = Math.max(3, Math.min(4, baseSets));
+        strategyTag = tier.weight === 0 ? "Волна · Свой вес" : "Возврат веса";
+        const targetTotal = Math.round(ref.total + (mode === "bulk" ? Math.max(2, plannedSets) : stepUnit));
+        goalText = `ориентир ${fmt(targetTotal)}+ ${ex.unit} в сумме (сверить прогресс к ${ref.date.toFormat("dd.MM")})`;
+        targetShort = `${fmt(ref.best + (mode === "bulk" ? stepUnit : 0))}+`;
+      } else if (isUneven) {
+        plannedSets = Math.min(4, baseSets);
+        strategyTag = "Выравнивание объёма";
+        const targetTotal = Math.round(ref.total + Math.max(2, Math.round(plannedSets * 0.75)));
+        const evenPerSet = Math.ceil(targetTotal / plannedSets);
+        goalText = `ровнее по подходам (~${fmt(evenPerSet)} в каждом), сумма ${fmt(targetTotal)}+ ${ex.unit}`;
+        targetShort = `${fmt(evenPerSet)}×${plannedSets}`;
+        if (!whyText) whyText = `В прошлый раз был сильный провал к концу (${ref.values.map(fmt).join("·")}) — не уходи в отказ в 1-м подходе.`;
+      } else if (tier.status === "plateau") {
+        strategyTag = "Пробой плато";
+        if (mode === "bulk" && baseSets < 5) {
+          plannedSets = baseSets + 1;
+          goalText = `добавить +1 подход (${plannedSets} подх.) и пробить сумму ${fmt(ref.total)} ${ex.unit}`;
+          targetShort = `${fmt(ref.best)}+`;
+        } else {
+          plannedSets = baseSets;
+          const targetTotal = Math.round(ref.total + Math.max(2, plannedSets));
+          goalText = `увеличить отдых на 30 с и набрать ${fmt(targetTotal)}+ ${ex.unit} в сумме`;
+          targetShort = `${fmt(ref.best + stepUnit)}+`;
+        }
+        if (!whyText) whyText = "На этом весе 3 тренировки без сдвига — меняем стимул через объём или отдых.";
+      } else if (mode === "bulk" && baseSets <= 3 && ref.avg >= 8) {
+        plannedSets = baseSets + 1;
+        strategyTag = "Прогрессия объёма";
+        const perSet = Math.round(ref.avg);
+        goalText = `+1 подход (${plannedSets}×~${fmt(perSet)} ${ex.unit}) для роста массы`;
+        targetShort = `${fmt(perSet)}×${plannedSets}`;
+        if (!whyText) whyText = "Рабочие повторы уверенные — добавляем подход для набора недельного объёма.";
+      } else {
+        plannedSets = Math.max(3, Math.min(4, baseSets));
+        const bonus = mode === "bulk" ? Math.max(2, Math.round(plannedSets * 0.75)) : Math.max(1, Math.round(plannedSets * 0.5));
+        const targetTotal = Math.round(ref.total + (isTimedEx ? plannedSets * 3 : bonus));
+        const highRepLimit = isLegsEx ? 20 : tier.weight === 0 ? 25 : 14;
+        const isMaxTier = tier.weight === ex.tiers[ex.tiers.length - 1].weight;
+        if (!isTimedEx && isMaxTier && ref.avg >= highRepLimit && mode !== "cut") {
+          strategyTag = "Готов к повышению веса";
+          goalText = `сумма ${fmt(targetTotal)}+ ${ex.unit} (или пробуй следующий вес)`;
+          if (!whyText) whyText = "Средние повторы на максимальном весе уже высокие — при наличии гири можно шагнуть выше.";
+        } else {
+          strategyTag = "Прогрессия повторов";
+          goalText = `сумма ${fmt(targetTotal)}+ ${ex.unit} (+${fmt(targetTotal - ref.total)} к прошлому разу)`;
+        }
+        targetShort = `${fmt(ref.best + stepUnit)}+`;
+      }
+
+      const prevValsTxt = ref.values.map(fmt).join("·");
+      const freshTag = ref.isDropSet ? "после осн." : `${ref.date.toFormat("dd.MM")}`;
+      const subText = `${freshTag} (${prevValsTxt} = ${fmt(ref.total)} ${ex.unit}) → ${goalText}`;
+
+      const baseRest = restByExercise.get(ex.name.toLowerCase());
+      const restSec = (baseRest || (tier.weight > 0 ? 180 : 150)) + (tier.status === "plateau" ? 30 : 0);
+
+      return {
+        name: ex.name,
+        strategyTag,
+        whyText,
+        loadSummary: `${tier.label} × ${plannedSets}`,
+        subText,
+        tiers: ex.tiers,
+        selectedWeight: tier.weight,
+        recommendedWeight: recommendedTier.weight,
+        preset: {
+          name: ex.name,
+          weight: tier.weight,
+          sets: plannedSets,
+          target: targetShort,
+          rest: restSec
+        }
+      };
+    };
+
     const items = [];
     const presetPlan = [];
 
     for (const ex of selectedExercises) {
-      const lastBlocks = ex.lastSession.blocks;
-      const totalPrevSets = lastBlocks.reduce((s, b) => s + b.setsCount, 0);
-
-      // Адаптируем число подходов под режим
-      const adaptedBlocks = lastBlocks.map(b => ({ ...b, plannedSets: b.setsCount }));
-      if (mode === "cut") {
-        if (adaptedBlocks.length === 1) {
-          adaptedBlocks[0].plannedSets = Math.max(2, Math.round(adaptedBlocks[0].setsCount * 0.75));
-        } else if (totalPrevSets > 4) {
-          let maxIdx = 0;
-          for (let i = 1; i < adaptedBlocks.length; i++) {
-            if (adaptedBlocks[i].plannedSets > adaptedBlocks[maxIdx].plannedSets) maxIdx = i;
-          }
-          adaptedBlocks[maxIdx].plannedSets = Math.max(1, adaptedBlocks[maxIdx].plannedSets - 1);
-        }
-      } else if (mode === "bulk") {
-        if (totalPrevSets < 4 && adaptedBlocks.length > 0) {
-          adaptedBlocks[0].plannedSets = Math.min(5, adaptedBlocks[0].plannedSets + 1);
-        }
-      }
-
-      const loadSummary = adaptedBlocks
-        .map(b => {
-          const wTxt = b.weight > 0 ? `+${fmt(b.weight)} кг` : "свой вес";
-          return `${wTxt} × ${b.plannedSets}`;
-        })
-        .join(" → ");
-
-      const mainBlock = adaptedBlocks[0];
-      const prevValsTxt = lastBlocks
-        .map(b => (lastBlocks.length > 1 && b.weight > 0 ? `+${fmt(b.weight)}: ` : "") + b.values.map(fmt).join("·"))
-        .join(" / ");
-      const goalCue = mode === "cut"
-        ? `удержать вес и ~${fmt(mainBlock.best)} ${ex.unit}`
-        : mode === "bulk"
-          ? `ориентир ${fmt(mainBlock.best + (ex.unit === "с" ? 3 : 1))}+ ${ex.unit}`
-          : `уровень ~${fmt(mainBlock.best)} ${ex.unit}`;
-
-      items.push({
-        name: ex.name,
-        loadSummary,
-        subText: `прошлый раз ${ex.lastSession.date.toFormat("dd.MM")} (${prevValsTxt}) · ${goalCue}`
-      });
-
-      const baseRest = restByExercise.get(ex.name.toLowerCase());
-      for (const b of adaptedBlocks) {
-        const targetStr = mode === "bulk"
-          ? `${fmt(b.best + (ex.unit === "с" ? 3 : 1))}+`
-          : mode === "cut"
-            ? `~${fmt(b.best)}`
-            : `${fmt(b.best)}`;
-        presetPlan.push({
-          name: ex.name,
-          weight: b.weight,
-          sets: b.plannedSets,
-          target: targetStr,
-          rest: baseRest || (b.weight > 0 ? 180 : 150)
-        });
-      }
+      if (!ex.tiers || !ex.tiers.length) continue;
+      const { tier: recTier, why: recWhy } = pickRecommendedTier(ex);
+      const overrideW = advTierOverrides.get(ex.name);
+      const activeTier = ex.tiers.find(t => t.weight === overrideW) || recTier;
+      const plan = buildTierPlan(ex, activeTier, recTier, recWhy);
+      items.push(plan);
+      presetPlan.push(plan.preset);
     }
 
     const focusTitles = {
@@ -4368,11 +4669,41 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
     if (rec.items.length > 0) {
       const itemsWrap = advCard.createDiv({ cls: "dh-adv-items" });
       rec.items.forEach(item => {
-        const row = itemsWrap.createDiv({ cls: "dh-adv-item" });
-        const main = row.createDiv({ cls: "dh-adv-item-main" });
-        main.createDiv({ cls: "dh-adv-item-name", text: item.name });
-        main.createDiv({ cls: "dh-adv-item-sub", text: item.subText });
-        row.createSpan({ cls: "dh-adv-item-load", text: item.loadSummary });
+        const row = itemsWrap.createDiv({ cls: "dh-adv-item is-stack" });
+
+        const top = row.createDiv({ cls: "dh-adv-item-top" });
+        const titleWrap = top.createDiv({ cls: "dh-adv-item-title-wrap" });
+        titleWrap.createSpan({ cls: "dh-adv-item-name", text: item.name });
+        if (item.strategyTag) {
+          titleWrap.createSpan({ cls: "dh-adv-tag", text: item.strategyTag });
+        }
+        top.createSpan({ cls: "dh-adv-item-load", text: item.loadSummary });
+
+        if (item.whyText) {
+          row.createDiv({ cls: "dh-adv-why", text: item.whyText });
+        }
+        row.createDiv({ cls: "dh-adv-item-sub", text: item.subText });
+
+        if (item.tiers && item.tiers.length > 1) {
+          const tiersRow = row.createDiv({ cls: "dh-adv-tiers" });
+          item.tiers.forEach(t => {
+            const isSel = t.weight === item.selectedWeight;
+            const isRec = t.weight === item.recommendedWeight;
+            const btn = tiersRow.createEl("button", {
+              cls: "dh-adv-tier-btn" + (isSel ? " is-active" : ""),
+              text: t.label + (isRec ? " · рек." : ""),
+              attr: {
+                type: "button",
+                title: `Последний раз: ${t.lastAny.date.toFormat("dd.MM")} (${t.daysSince} дн. назад)`
+              }
+            });
+            btn.onclick = () => {
+              if (advTierOverrides.get(item.name) === t.weight) return;
+              advTierOverrides.set(item.name, t.weight);
+              renderWorkoutInsights();
+            };
+          });
+        }
       });
 
       const importBtn = advCard.createEl("button", {

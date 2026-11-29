@@ -3504,6 +3504,77 @@
       height: 40px;
       min-height: 40px;
     }
+    .dashboard-home .dh-adv-item.is-stack {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+    }
+    .dashboard-home .dh-adv-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .dashboard-home .dh-adv-item-title-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .dashboard-home .dh-adv-tag {
+      padding: 1px 7px;
+      border-radius: var(--pill-radius, var(--radius-l, 18px));
+      font-size: 0.67rem;
+      font-weight: var(--font-semibold, 600);
+      background: color-mix(in oklab, var(--adv-accent, var(--interactive-accent)) 14%, transparent);
+      color: var(--adv-accent, var(--interactive-accent));
+      white-space: nowrap;
+    }
+    .dashboard-home .dh-adv-why {
+      font-size: 0.72rem;
+      color: var(--text-normal);
+      line-height: 1.32;
+    }
+    .dashboard-home .dh-adv-tiers {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      padding-top: 4px;
+      border-top: 1px solid var(--trans-faint-15, var(--background-modifier-border));
+    }
+    .dashboard-home button.dh-adv-tier-btn {
+      appearance: none;
+      height: 24px !important;
+      min-height: 24px !important;
+      padding: 0 9px !important;
+      border: none !important;
+      border-radius: var(--pill-radius, var(--radius-l, 18px));
+      background: var(--background-primary) !important;
+      box-shadow: inset 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)) !important;
+      color: var(--icon-color, var(--text-muted));
+      font-size: 0.7rem;
+      font-weight: var(--font-semi-medium, 500);
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .dashboard-home button.dh-adv-tier-btn:hover {
+      color: var(--text-normal);
+    }
+    .dashboard-home button.dh-adv-tier-btn.is-active {
+      color: var(--color-base-100, var(--text-normal));
+      font-weight: var(--font-semibold, 600);
+      background: color-mix(in oklab, var(--adv-accent, var(--interactive-accent)) 16%, var(--background-primary)) !important;
+      box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--adv-accent, var(--interactive-accent)) 55%, transparent) !important;
+    }
+    body.is-mobile .dashboard-home button.dh-adv-tier-btn,
+    body.is-tablet .dashboard-home button.dh-adv-tier-btn {
+      height: 32px !important;
+      min-height: 32px !important;
+      padding: 0 11px !important;
+    }
     @media (max-width: 920px) {
       .dashboard-home .dh-health-insights-layout {
         grid-template-columns: minmax(0, 1fr);
