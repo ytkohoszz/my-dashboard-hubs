@@ -120,50 +120,77 @@ function parseMealsFromDiaryContent(content) {
 }
 
 function computeActualTdee(today, weightMap, caloriesMap, fallbackCalorieGoal) {
-  const span = (map, startOffset, length) => {
-    const out = [];
-    for (let i = 0; i < length; i++) {
-      const iso = today.minus({ days: startOffset + i }).toISODate();
-      if (map.has(iso)) out.push(map.get(iso));
-    }
-    return out;
-  };
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+  const median = (arr) => {
+    if (!arr.length) return null;
+    const s = [...arr].sort((a, b) => a - b);
+    const mid = Math.floor(s.length / 2);
+    return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  };
 
-  // Сначала пробуем окно 28 дней (14д против пред. 14д), затем 14 дней (7д против пред. 7д)
-  const windows = [
-    { half: 14, minW: 4, minC: 10 },
-    { half: 7, minW: 4, minC: 5 }
-  ];
-  for (const w of windows) {
-    const wRecent = span(weightMap, 1, w.half);
-    const wPrev = span(weightMap, 1 + w.half, w.half);
-    const cSpan = span(caloriesMap, 1, w.half * 2);
-    if (wRecent.length >= w.minW && wPrev.length >= w.minW && cSpan.length >= w.minC) {
-      const recentMean = avg(wRecent);
-      const prevMean = avg(wPrev);
-      const avgCal = avg(cSpan);
-      const weeklyDeltaKg = (recentMean - prevMean) / (w.half / 7);
-      const rawTdee = avgCal - (weeklyDeltaKg * 7700) / 7;
-      if (Number.isFinite(rawTdee) && rawTdee >= 1200 && rawTdee <= 5500 && Math.abs(weeklyDeltaKg) <= 2.0) {
-        return {
-          tdee: Math.round(rawTdee / 10) * 10,
-          source: "actual",
-          windowDays: w.half * 2,
-          avgCal: Math.round(avgCal),
-          weeklyDeltaKg: Math.round(weeklyDeltaKg * 100) / 100
-        };
+  // Берём завершённые дни за последние 56 дней (без сегодняшнего незавершённого дня)
+  const MAX_DAYS = 56;
+  const wPts = [];
+  const rawCals = [];
+  for (let offset = MAX_DAYS; offset >= 1; offset--) {
+    const iso = today.minus({ days: offset }).toISODate();
+    const dayIdx = MAX_DAYS - offset; // 0 .. 55
+    if (weightMap.has(iso)) wPts.push({ x: dayIdx, y: weightMap.get(iso) });
+    if (caloriesMap.has(iso)) rawCals.push({ x: dayIdx, y: caloriesMap.get(iso) });
+  }
+
+  // Сужаем окно калорий до фактического интервала взвешиваний (чтобы сравнивать один и тот же период)
+  if (wPts.length >= 8) {
+    const firstX = wPts[0].x;
+    const lastX = wPts[wPts.length - 1].x;
+    const spanDays = lastX - firstX + 1;
+    const alignedCals = rawCals
+      .filter(c => c.x >= firstX && c.x <= lastX)
+      .map(c => c.y);
+
+    if (spanDays >= 14 && alignedCals.length >= 10) {
+      // Отсекаем явно неполные дни по калориям (ниже 65% от медианы)
+      const calMedian = median(alignedCals);
+      const minCleanCal = Math.max(1000, calMedian * 0.65);
+      const cleanCals = alignedCals.filter(v => v >= minCleanCal);
+      const usedCals = cleanCals.length >= 8 ? cleanCals : alignedCals;
+      const avgCal = avg(usedCals);
+
+      // Медианный наклон веса (Тейл–Сен) по парам с шагом >= 7 дней — устойчив к пикам воды
+      const slopes = [];
+      const minGap = spanDays >= 21 ? 7 : 3;
+      for (let i = 0; i < wPts.length; i++) {
+        for (let j = i + 1; j < wPts.length; j++) {
+          const dx = wPts[j].x - wPts[i].x;
+          if (dx >= minGap) {
+            slopes.push(((wPts[j].y - wPts[i].y) / dx) * 7);
+          }
+        }
+      }
+
+      const weeklyDeltaKg = median(slopes);
+      if (weeklyDeltaKg !== null && Number.isFinite(weeklyDeltaKg)) {
+        const rawTdee = avgCal - (weeklyDeltaKg * 7700) / 7;
+        if (Number.isFinite(rawTdee) && rawTdee >= 1200 && rawTdee <= 5500 && Math.abs(weeklyDeltaKg) <= 1.8) {
+          return {
+            tdee: Math.round(rawTdee / 10) * 10,
+            source: "actual",
+            windowDays: spanDays,
+            avgCal: Math.round(avgCal),
+            weeklyDeltaKg: Math.round(weeklyDeltaKg * 100) / 100
+          };
+        }
       }
     }
   }
 
-  const c14 = span(caloriesMap, 1, 14);
-  const cAvg = avg(c14);
+  const recentCals = rawCals.slice(-14).map(c => c.y);
+  const cAvg = avg(recentCals);
   const base = fallbackCalorieGoal || (cAvg ? Math.round(cAvg / 10) * 10 : null);
   return {
     tdee: base,
     source: fallbackCalorieGoal ? "goal" : cAvg ? "avg" : "none",
-    windowDays: 14,
+    windowDays: recentCals.length || 14,
     avgCal: cAvg ? Math.round(cAvg) : null,
     weeklyDeltaKg: null
   };
@@ -1588,7 +1615,13 @@ function parseNum(v) {
 
     const right = goalBar.createDiv({ cls: "dh-goal-metrics" });
     if (tdeeInfo.tdee) {
-      const tdeePill = right.createSpan({ cls: "dh-goal-pill" });
+      const tdeeTooltip = tdeeInfo.source === "actual" && tdeeInfo.avgCal != null && tdeeInfo.weeklyDeltaKg != null
+        ? `Окно ${tdeeInfo.windowDays} дн.: ср. ${fmt(tdeeInfo.avgCal, 0, 0)} ккал, тренд веса ${tdeeInfo.weeklyDeltaKg > 0 ? "+" : ""}${fmt(tdeeInfo.weeklyDeltaKg, 2, 2)} кг/нед`
+        : "Оценка по средним калориям или текущей цели";
+      const tdeePill = right.createSpan({
+        cls: "dh-goal-pill",
+        attr: { title: tdeeTooltip }
+      });
       const tdeeLbl = tdeeInfo.source === "actual"
         ? `Факт. TDEE (${tdeeInfo.windowDays}д): `
         : "Ориентир расхода: ";

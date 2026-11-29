@@ -1,6 +1,6 @@
 {
     "name":  "my-dashboard-hubs",
-    "version":  "0.1.96",
+    "version":  "0.1.97",
     "description":  "Нативный движок для главных страниц и хабов системы",
     "main":  "main.js",
     "scripts":  {
