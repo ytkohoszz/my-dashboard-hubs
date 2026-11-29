@@ -3264,6 +3264,128 @@
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 8px;
     }
+    .dashboard-home .dh-qbar-card {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm, 10px);
+      background: var(--background-primary);
+      box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .dashboard-home .dh-qbar-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 0.76rem;
+    }
+    .dashboard-home .dh-qbar-title {
+      font-weight: var(--font-semibold, 600);
+      color: var(--color-base-100, var(--text-normal));
+    }
+    .dashboard-home .dh-qbar-meta {
+      font-size: 0.73rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--icon-color, var(--text-muted));
+    }
+    .dashboard-home .dh-qbar-meta.is-warn {
+      color: var(--color-orange, #e5a158);
+      font-weight: var(--font-semibold, 600);
+    }
+    .dashboard-home .dh-qbar-track {
+      height: 8px;
+      border-radius: var(--radius-l, 18px);
+      background: var(--trans-faint-10, var(--background-secondary));
+      overflow: hidden;
+      display: flex;
+    }
+    .dashboard-home .dh-qbar-base {
+      height: 100%;
+      background: var(--color-green, #4aab80);
+      transition: width 220ms var(--vl-ease-out, ease-out);
+    }
+    .dashboard-home .dh-qbar-treat {
+      height: 100%;
+      background: var(--color-orange, #e5a158);
+      transition: width 220ms var(--vl-ease-out, ease-out);
+    }
+    .dashboard-home .dh-qbar-legend {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.71rem;
+      color: var(--icon-color, var(--text-muted));
+      font-variant-numeric: tabular-nums;
+    }
+    .dashboard-home .dh-pattern-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .dashboard-home .dh-pattern-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: var(--radius-s, 8px);
+      background: var(--background-primary);
+      box-shadow:
+        inset 2.5px 0 0 0 var(--p-accent, var(--interactive-accent)),
+        var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
+    }
+    .dashboard-home .dh-pattern-card.is-warn {
+      --p-accent: var(--color-orange, #e5a158);
+    }
+    .dashboard-home .dh-pattern-card.is-good {
+      --p-accent: var(--color-green, #4aab80);
+    }
+    .dashboard-home .dh-pattern-card.is-info {
+      --p-accent: var(--color-blue, #599ed6);
+    }
+    .dashboard-home .dh-pattern-icon {
+      color: var(--p-accent, var(--text-muted));
+      margin-top: 1px;
+    }
+    .dashboard-home .dh-pattern-body {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .dashboard-home .dh-pattern-title {
+      font-size: 0.77rem;
+      font-weight: var(--font-semibold, 600);
+      color: var(--color-base-100, var(--text-normal));
+      line-height: 1.25;
+    }
+    .dashboard-home .dh-pattern-desc {
+      font-size: 0.72rem;
+      color: var(--icon-color, var(--text-muted));
+      line-height: 1.35;
+      font-variant-numeric: tabular-nums;
+    }
+    .dashboard-home .dh-ins-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .dashboard-home .dh-qtag {
+      flex-shrink: 0;
+      padding: 1px 6px;
+      border-radius: var(--pill-radius, var(--radius-l, 18px));
+      font-size: 0.66rem;
+      font-weight: var(--font-semibold, 600);
+    }
+    .dashboard-home .dh-qtag.is-base {
+      background: color-mix(in oklab, var(--color-green, #4aab80) 13%, transparent);
+      color: var(--color-green, #4aab80);
+    }
+    .dashboard-home .dh-qtag.is-treat {
+      background: color-mix(in oklab, var(--color-orange, #e5a158) 16%, transparent);
+      color: var(--color-orange, #e5a158);
+    }
     @media (max-width: 920px) {
       .dashboard-home .dh-health-insights-layout {
         grid-template-columns: minmax(0, 1fr);
