@@ -53,10 +53,26 @@ const DEFAULT_EXERCISE_MUSCLES = {
   "Уголок на паралетсах": { primary: ["Кор"], secondary: ["Трицепс", "Плечи"] }
 };
 
-const MEAL_LINE_REGEX = /^[-*]\s*(?:(\d{1,2}:\d{2})\s*[·•|]\s*)?(.+?)\s*[·•|]\s*([\d.,]+)\s*(г|мл|шт|порц\.?)?\s*[·•|]\s*([\d.,]+)\s*ккал(?:\s*[·•|]\s*Б:\s*([\d.,]+)\s*г?\s*[·•|]\s*Ж:\s*([\d.,]+)\s*г?\s*[·•|]\s*У:\s*([\d.,]+)\s*г?)?/i;
+const MEAL_LINE_REGEX = /^[-*]\s*(?:(\d{1,2}:\d{2})\s*[·•|]\s*)?(.+?)\s*[·•|]\s*([\d.,]+)\s*(г|мл|шт|порц\.?)?(?:\s*\([^)]*\))?\s*[·•|]\s*([\d.,]+)\s*ккал(?:\s*[·•|]\s*Б:\s*([\d.,]+)\s*г?\s*[·•|]\s*Ж:\s*([\d.,]+)\s*г?\s*[·•|]\s*У:\s*([\d.,]+)\s*г?)?/i;
 
-const NUT_TREAT_NAME_RE = /сникерс|милки|твикс|марс|баунти|киткат|шоколад|конфет|печень|вафл|пряник|торт|пирожн|пончик|круассан|булочк|чипс|сухарик|бургер|пицц|шаурм|фри|наггетс|кола|пепси|фанта|спрайт|газировк|энергетик|морожен|зефир|мармелад|нутелл|сырок|глазир|фастфуд|майонез|сосиск|колбас|кекс|маффин|брауни|донат|халв|козинак|батончик/i;
-const NUT_BASE_NAME_RE = /протеин|орех|миндал|фундук|кешью|арахис|фисташк|семечк|авокадо|масло|яйц|творог|сырник|рыб|лосос|семг|форел|скумбр|сельд|куриц|курин|индейк|говядин|свинин|мясо|гречк|рис|овсян|макарон|хлеб|банан|яблок|ягод|овощ|капуст|молок|кефир|йогурт|плов|сыр\b/i;
+const NUT_TREAT_NAME_RE = /сникерс|милки|твикс|марс|баунти|киткат|шоколад|конфет|печень|вафл|пряник|торт|пирожн|пончик|круассан|булочк|ватрушк|чипс|сухарик|бургер|пицц|чебупицц|шаурм|фри|наггетс|кола|пепси|фанта|спрайт|газировк|энергетик|морожен|зефир|мармелад|нутелл|сырок|глазир|фастфуд|майонез|сосиск|колбас|кекс|маффин|брауни|донат|халв|козинак|батончик/i;
+const NUT_BASE_NAME_RE = /протеин|орех|миндал|фундук|кешью|арахис|фисташк|семечк|авокадо|масло|яйц|творог|сырник|рыб|лосос|семг|форел|скумбр|сельд|куриц|курин|индейк|говядин|свинин|мясо|гречк|рис|овсян|макарон|хлеб|банан|яблок|ягод|овощ|капуст|молок|кефир|йогурт|плов|сыр(?![а-яё])/i;
+
+function parseClockMinutes(v) {
+  if (typeof v !== "string") return null;
+  const m = v.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  const hh = Number(m[1]), mm = Number(m[2]);
+  if (!Number.isInteger(hh) || !Number.isInteger(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+  return hh * 60 + mm;
+}
+
+function formatClockMinutes(totalMin) {
+  const norm = ((Math.round(totalMin) % 1440) + 1440) % 1440;
+  const hh = String(Math.floor(norm / 60)).padStart(2, "0");
+  const mm = String(norm % 60).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
 
 function inferHealthFoodQuality(name, kcalPer100, pPer100, fPer100, cPer100) {
   const n = String(name || "").trim();
@@ -133,7 +149,7 @@ function parseMealsFromDiaryContent(content) {
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (/^#{1,6}\s+/.test(line)) {
-      inNutrition = /^#{1,6}\s+Питание\b/i.test(line);
+      inNutrition = /^#{1,6}\s+Питание(?:\s|$)/i.test(line);
       continue;
     }
     if (!inNutrition || !line) continue;
@@ -1315,6 +1331,128 @@ function ensureHealthStyles() {
       color: var(--icon-color, var(--text-muted));
       font-variant-numeric: tabular-nums;
     }
+    .dashboard-home .dh-macro-bars {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .dashboard-home .dh-macro-tile {
+      padding: 8px 10px;
+      border-radius: var(--radius-s, 8px);
+      background: var(--background-primary);
+      box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+    .dashboard-home .dh-macro-tile-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 0.73rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .dashboard-home .dh-macro-tile-name {
+      color: var(--icon-color, var(--text-muted));
+      font-weight: var(--font-semi-medium, 500);
+    }
+    .dashboard-home .dh-macro-tile-val {
+      color: var(--color-base-100, var(--text-normal));
+      font-weight: var(--font-semibold, 600);
+      white-space: nowrap;
+    }
+    .dashboard-home .dh-macro-tile-target {
+      color: var(--text-faint);
+      font-weight: var(--font-normal, 400);
+      font-size: 0.69rem;
+    }
+    .dashboard-home .dh-macro-track {
+      height: 5px;
+      border-radius: var(--radius-l, 18px);
+      background: var(--trans-faint-10, var(--background-secondary));
+      overflow: hidden;
+    }
+    .dashboard-home .dh-macro-fill {
+      height: 100%;
+      border-radius: var(--radius-l, 18px);
+      background: var(--color-blue, #599ed6);
+      transition: width 220ms var(--vl-ease-out, ease-out);
+    }
+    .dashboard-home .dh-macro-fill.is-good {
+      background: var(--color-green, #4aab80);
+    }
+    .dashboard-home .dh-macro-fill.is-warn {
+      background: var(--color-orange, #e5a158);
+    }
+    .dashboard-home .dh-macro-fill.is-bad {
+      background: var(--color-red, #d85b57);
+    }
+    .dashboard-home .dh-sig-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .dashboard-home .dh-sig-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 9px;
+      border-radius: var(--radius-s, 8px);
+      background: var(--background-primary);
+      box-shadow:
+        inset 2.5px 0 0 0 var(--p-accent, var(--color-blue, #599ed6)),
+        var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
+      font-size: 0.74rem;
+      color: var(--text-normal);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.25;
+    }
+    .dashboard-home .dh-sig-row.is-warn {
+      --p-accent: var(--color-orange, #e5a158);
+    }
+    .dashboard-home .dh-sig-row.is-good {
+      --p-accent: var(--color-green, #4aab80);
+    }
+    .dashboard-home .dh-sig-row .dh-icon {
+      color: var(--p-accent, var(--text-muted));
+    }
+    .dashboard-home .dh-rules-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .dashboard-home .dh-rule-card {
+      padding: 8px 10px;
+      border-radius: var(--radius-s, 8px);
+      background: var(--background-primary);
+      box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    .dashboard-home .dh-rule-head {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.7rem;
+      color: var(--icon-color, var(--text-muted));
+      font-weight: var(--font-semi-medium, 500);
+    }
+    .dashboard-home .dh-rule-val {
+      font-size: 0.8rem;
+      font-weight: var(--font-semibold, 600);
+      color: var(--color-base-100, var(--text-normal));
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+    .dashboard-home .dh-rule-sub {
+      font-size: 0.69rem;
+      color: var(--text-faint);
+      line-height: 1.2;
+    }
     .dashboard-home .dh-pattern-cards {
       display: flex;
       flex-direction: column;
@@ -1728,9 +1866,14 @@ function parseNum(v) {
   const fats = new Map();
   const carbs = new Map();
   const workoutDays = new Set();
+  const bedtimes = new Map();
 
   for (const [iso, p] of byDate) {
     if (p.тренировка === true) workoutDays.add(iso);
+    if (!empty(p.отбой)) {
+      const bm = parseClockMinutes(p.отбой);
+      if (bm !== null) bedtimes.set(iso, bm);
+    }
     if (!empty(p.вес_кг)) {
       const val = parseNum(p.вес_кг);
       if (val !== null && val >= 20 && val <= 300) weight.set(iso, val);
@@ -2454,6 +2597,7 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
     const dayCals = [];
     const dayProts = [];
     const dayFats = [];
+    const dayCarbs = [];
     const wdCals = [], weCals = [];
     const wdProts = [], weProts = [];
     let wdMealKcal = 0, wdTreatKcal = 0, weMealKcal = 0, weTreatKcal = 0;
@@ -2495,7 +2639,9 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
       }
       if (fats.has(iso)) dayFats.push({ iso, val: fats.get(iso) });
       if (carbs.has(iso)) {
-        (isWorkout ? trainCarbs : restCarbs).push(carbs.get(iso));
+        const v = carbs.get(iso);
+        dayCarbs.push({ iso, val: v });
+        (isWorkout ? trainCarbs : restCarbs).push(v);
       }
 
       const list = mealsByDate.get(iso);
@@ -2567,6 +2713,7 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
     const avgCalP = average(dayCals.map(d => d.val));
     const avgProtP = average(dayProts.map(d => d.val));
     const avgFatP = average(dayFats.map(d => d.val));
+    const avgCarbP = average(dayCarbs.map(d => d.val));
     const protGoalG = targets.targetProteinG || 130;
     const baseShare = totalMealKcal > 0 ? Math.round((baseKcal / totalMealKcal) * 100) : null;
     const treatShare = baseShare !== null ? 100 - baseShare : null;
@@ -2577,94 +2724,108 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
 
     nutSummaryMeta.textContent = baseShare !== null
       ? `${nutPeriod} дн. · база ${baseShare}%`
-      : `${nutPeriod} дн. · нет записей`;
+      : avgCalP !== null
+        ? `${nutPeriod} дн. · ${fmt(avgCalP, 0, 0)} ккал`
+        : `${nutPeriod} дн. · нет записей`;
 
     if (dayCals.length === 0 && loggedMealDays === 0) {
       nutBody.createDiv({
         cls: "dh-chart-empty",
-        text: "За выбранный период нет записей питания в ежедневнике."
+        text: "За выбранный период нет записей питания."
       });
       return;
     }
 
-    // 1. Полоска 80/20 (Цельная база против снеков / вредного)
+    // 1. Четыре визуальные шкалы КБЖУ (факт против цели режима)
+    const macroGrid = nutBody.createDiv({ cls: "dh-macro-bars" });
+    const addMacroBar = (name, val, target, targetLbl, cls) => {
+      const tile = macroGrid.createDiv({ cls: "dh-macro-tile" });
+      const head = tile.createDiv({ cls: "dh-macro-tile-head" });
+      head.createSpan({ cls: "dh-macro-tile-name", text: name });
+      const valSpan = head.createSpan({ cls: "dh-macro-tile-val" });
+      valSpan.createSpan({ text: val != null ? fmt(val, 0, 0) : "—" });
+      if (targetLbl) {
+        valSpan.createSpan({ cls: "dh-macro-tile-target", text: ` / ${targetLbl}` });
+      }
+      const track = tile.createDiv({ cls: "dh-macro-track" });
+      const pct = val != null && target ? Math.min(100, Math.max(4, Math.round((val / target) * 100))) : 0;
+      const fill = track.createDiv({ cls: "dh-macro-fill" + (cls ? " " + cls : "") });
+      fill.style.width = `${pct}%`;
+    };
+
+    const calCls = avgCalP && targets.targetKcal
+      ? (mode === "cut" && avgCalP > targets.targetKcal + 90) || (mode === "bulk" && avgCalP < targets.targetKcal - 110)
+        ? "is-warn"
+        : Math.abs(avgCalP - targets.targetKcal) <= targets.targetKcal * 0.08
+          ? "is-good"
+          : ""
+      : "";
+    const protCls = avgProtP
+      ? avgProtP >= protGoalG * 0.94 ? "is-good" : "is-warn"
+      : "";
+    const isFatOver = Boolean(targets.targetFatMaxG && avgFatP && avgFatP > targets.targetFatMaxG + 4);
+    const fatCls = avgFatP && targets.targetFatMaxG
+      ? avgFatP > targets.targetFatMaxG * 1.25 ? "is-bad" : isFatOver ? "is-warn" : "is-good"
+      : "";
+    const carbCls = avgCarbP && targets.targetCarbsG
+      ? (mode === "cut" && avgCarbP > targets.targetCarbsG * 1.12) || (mode === "bulk" && avgCarbP < targets.targetCarbsG * 0.85)
+        ? "is-warn"
+        : "is-good"
+      : "";
+
+    addMacroBar("Калории", avgCalP, targets.targetKcal, targets.targetKcal ? fmt(targets.targetKcal, 0, 0) : "", calCls);
+    addMacroBar("Белки", avgProtP, protGoalG, `≥${protGoalG} г`, protCls);
+    addMacroBar("Жиры", avgFatP, targets.targetFatMaxG, targets.targetFatMaxG ? `≤${targets.targetFatMaxG} г` : "", fatCls);
+    addMacroBar("Углеводы", avgCarbP, targets.targetCarbsG, targets.targetCarbsG ? `${targets.carbsPrefix}${targets.targetCarbsG} г` : "", carbCls);
+
+    // 2. Полоска качества 80/20 (База против снеков)
     if (baseShare !== null) {
       const treatWarnLimit = mode === "cut" ? 15 : 20;
       const isTreatHigh = treatShare > treatWarnLimit;
       const qCard = nutBody.createDiv({ cls: "dh-qbar-card" });
       const qHead = qCard.createDiv({ cls: "dh-qbar-head" });
-      qHead.createSpan({ cls: "dh-qbar-title", text: "Качество рациона · 80/20" });
+      qHead.createSpan({ cls: "dh-qbar-title", text: `База ${baseShare}%` });
       qHead.createSpan({
         cls: "dh-qbar-meta" + (isTreatHigh ? " is-warn" : ""),
         text: treatShare > 0
           ? `Снеки ${treatShare}% (~${treatKcalPerDay} ккал/д)`
-          : "100% базовая еда"
+          : "Без снеков"
       });
       const qTrack = qCard.createDiv({ cls: "dh-qbar-track" });
       const bFill = qTrack.createDiv({ cls: "dh-qbar-base" });
       bFill.style.width = `${baseShare}%`;
       const tFill = qTrack.createDiv({ cls: "dh-qbar-treat" });
       tFill.style.width = `${treatShare}%`;
-      const qLeg = qCard.createDiv({ cls: "dh-qbar-legend" });
-      qLeg.createSpan({ text: `База · ${baseShare}%` });
-      qLeg.createSpan({ text: `Снеки / вредное · ${treatShare}% (цель ≤ ${treatWarnLimit}%)` });
     }
 
-    // 2. Компактные карточки-инсайты (появляются только при реальных закономерностях)
-    const insights = [];
+    // 3. Короткие однострочные сигналы (только скрытые паттерны, без дублирования шкал)
+    const signals = [];
 
-    // 2a. Отклонение от текущего режима по калориям / белку / жирам
-    const isFatOver = Boolean(targets.targetFatMaxG && avgFatP && avgFatP > targets.targetFatMaxG + 4);
-    if (mode === "cut" && avgCalP && targets.targetKcal && avgCalP > targets.targetKcal + 90) {
-      insights.push({
+    if (morningProtShare !== null && morningProtShare < 25 && timedDays >= 4) {
+      signals.push({
         kind: "warn",
-        icon: "flame",
-        title: `Перебор на сушке: +${fmt(avgCalP - targets.targetKcal, 0, 0)} ккал/день`,
-        desc: `Среднее ${fmt(avgCalP, 0, 0)} ккал при цели ${fmt(targets.targetKcal, 0, 0)} ккал.` +
-          (treatKcalPerDay >= 120 ? ` Урезав снеки (~${treatKcalPerDay} ккал/д), закроешь почти весь разрыв.` : "")
-      });
-    } else if (mode === "bulk" && avgCalP && targets.targetKcal && avgCalP < targets.targetKcal - 110) {
-      insights.push({
-        kind: "warn",
-        icon: "trending-up",
-        title: `Недобор на наборе: −${fmt(targets.targetKcal - avgCalP, 0, 0)} ккал/день`,
-        desc: `Среднее ${fmt(avgCalP, 0, 0)} ккал при цели ${fmt(targets.targetKcal, 0, 0)} ккал.`
-      });
-    }
-
-    if (avgProtP && avgProtP < protGoalG * 0.92) {
-      insights.push({
-        kind: "warn",
-        icon: "beef",
-        title: `Недобор белка: ${fmt(avgProtP, 0, 0)} г из ${protGoalG} г`,
-        desc: morningProtShare !== null && morningProtShare < 28 && timedDays >= 4
-          ? `До 14:00 набирается лишь ${morningProtShare}% белка (~${Math.round(morningProt / timedDays)} г) — усиливай завтрак или обед.`
-          : `Не хватает ~${Math.round(protGoalG - avgProtP)} г/день (примерно +1 порция творога или протеина).`
-      });
-    } else if (morningProtShare !== null && morningProtShare < 22 && timedDays >= 4) {
-      insights.push({
-        kind: "info",
         icon: "clock",
-        title: `Слабый белок в первой половине дня (${morningProtShare}%)`,
-        desc: `До 14:00 в среднем ${Math.round(morningProt / timedDays)} г — почти весь белок уходит на вечер.`
+        text: `До 14:00 лишь ${morningProtShare}% белка (~${Math.round(morningProt / timedDays)} г)`
       });
     }
 
-    if (isFatOver) {
-      const treatFatShare = totalMealFat > 0
-        ? Math.round(([...byFood.values()].filter(f => f.quality === "treat").reduce((s, f) => s + f.f, 0) / totalMealFat) * 100)
-        : 0;
-      insights.push({
-        kind: "warn",
-        icon: "droplet",
-        title: `Жиры выше потолка: ${fmt(avgFatP, 0, 0)} г при лимите ${targets.targetFatMaxG} г`,
-        desc: treatFatShare >= 30
-          ? `${treatFatShare}% жиров дают снеки и вредное — их проще убрать первыми.`
-          : `В основном это полезные жиры из базовых продуктов — достаточно слегка уменьшить порции орехов, масла или яиц.`
-      });
+    if (eveningShare !== null && timedDays >= 4) {
+      const avgEveKcal = Math.round(eveningKcal / timedDays);
+      if (eveningTreatShare >= 30 && avgEveKcal >= 250) {
+        signals.push({
+          kind: "warn",
+          icon: "moon",
+          text: `После 20:00 — ${eveningShare}% ккал (${eveningTreatShare}% из снеков)`
+        });
+      } else if (eveningShare >= 38) {
+        signals.push({
+          kind: "info",
+          icon: "moon",
+          text: `После 20:00 — ${eveningShare}% ккал (~${avgEveKcal} ккал)`
+        });
+      }
     }
 
-    // 2b. Будни vs Выходные
     if (wdCals.length >= 4 && weCals.length >= 2) {
       const wdCalAvg = average(wdCals), weCalAvg = average(weCals);
       const wdProtAvg = average(wdProts), weProtAvg = average(weProts);
@@ -2674,99 +2835,61 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
 
       if (Math.abs(calDiff) >= 220) {
         const sign = calDiff > 0 ? "+" : "−";
-        insights.push({
+        signals.push({
           kind: "info",
           icon: "calendar",
-          title: `Выходные ${sign}${fmt(Math.abs(calDiff), 0, 0)} ккал к будням`,
-          desc: `Сб–Вс: ${fmt(weCalAvg, 0, 0)} ккал (снеки ${weTrPct}%) · Будни: ${fmt(wdCalAvg, 0, 0)} ккал (снеки ${wdTrPct}%).`
+          text: `Выходные ${sign}${fmt(Math.abs(calDiff), 0, 0)} ккал к будням` + (weTrPct > wdTrPct + 5 ? ` · снеки ${weTrPct}%` : "")
         });
       } else if (weTrPct - wdTrPct >= 10 && weMealKcal > 0) {
-        insights.push({
+        signals.push({
           kind: "warn",
           icon: "calendar",
-          title: `Снеки смещены на выходные (${weTrPct}% vs ${wdTrPct}%)`,
-          desc: `В будни рацион чище, а в Сб–Вс доля вредного растёт почти в ${wdTrPct > 0 ? fmt(weTrPct / wdTrPct, 1, 1) : "несколько"} раза.`
+          text: `Снеки в выходные: ${weTrPct}% против ${wdTrPct}% в будни`
         });
       } else if (wdProtAvg && weProtAvg && wdProtAvg - weProtAvg >= 18) {
-        insights.push({
+        signals.push({
           kind: "warn",
           icon: "calendar",
-          title: `Белок проседает в выходные (−${Math.round(wdProtAvg - weProtAvg)} г)`,
-          desc: `В будни в среднем ${fmt(wdProtAvg, 0, 0)} г, в Сб–Вс — ${fmt(weProtAvg, 0, 0)} г.`
+          text: `В выходные белок ниже на ${Math.round(wdProtAvg - weProtAvg)} г`
         });
       }
     }
 
-    // 2c. Тренировки vs Отдых
     if (trainCals.length >= 2 && restCals.length >= 3) {
       const trCarbAvg = average(trainCarbs), reCarbAvg = average(restCarbs);
-      const trCalAvg = average(trainCals), reCalAvg = average(restCals);
       const trProtAvg = average(trainProts), reProtAvg = average(restProts);
-
       if (trCarbAvg && reCarbAvg && reCarbAvg - trCarbAvg >= 25) {
-        insights.push({
+        signals.push({
           kind: "info",
           icon: "dumbbell",
-          title: `В дни тренировок меньше углеводов (−${Math.round(reCarbAvg - trCarbAvg)} г)`,
-          desc: `Тренировки: ${fmt(trCarbAvg, 0, 0)} г углеводов (${fmt(trCalAvg, 0, 0)} ккал) · Отдых: ${fmt(reCarbAvg, 0, 0)} г.`
+          text: `В дни тренировок −${Math.round(reCarbAvg - trCarbAvg)} г углеводов`
         });
       } else if (trProtAvg && reProtAvg && reProtAvg - trProtAvg >= 15) {
-        insights.push({
+        signals.push({
           kind: "warn",
           icon: "dumbbell",
-          title: `Белок ниже в тренировочные дни (${fmt(trProtAvg, 0, 0)} г vs ${fmt(reProtAvg, 0, 0)} г)`,
-          desc: "После силовой нагрузки особенно важно добирать норму белка."
+          text: `В дни тренировок белок ниже на ${Math.round(reProtAvg - trProtAvg)} г`
         });
       }
     }
 
-    // 2d. Ритм по времени суток (вечер)
-    if (eveningShare !== null && timedDays >= 4) {
-      const avgEveKcal = Math.round(eveningKcal / timedDays);
-      if (eveningTreatShare >= 30 && avgEveKcal >= 250) {
-        insights.push({
-          kind: "warn",
-          icon: "moon",
-          title: `Вечерние снеки после 20:00 (${eveningTreatShare}% вечерних ккал)`,
-          desc: `После 20:00 уходит ${eveningShare}% дневных калорий (~${avgEveKcal} ккал/вечер), и заметная часть — из снеков.`
-        });
-      } else if (eveningShare >= 38) {
-        insights.push({
-          kind: "info",
-          icon: "moon",
-          title: `Смещение калорий на вечер (${eveningShare}% после 20:00)`,
-          desc: `В среднем ~${avgEveKcal} ккал съедается поздно вечером.`
-        });
-      }
-    }
-
-    if (insights.length === 0) {
-      insights.push({
-        kind: "good",
-        icon: "check-circle",
-        title: "Ровный рацион без явных перекосов",
-        desc: `Среднее ${fmt(avgCalP, 0, 0)} ккал, белок ${fmt(avgProtP, 0, 0)} г, жиры ${fmt(avgFatP, 0, 0)} г — баланс по дням и качеству держится стабильно.`
+    if (signals.length > 0) {
+      const sigWrap = nutBody.createDiv({ cls: "dh-sig-list" });
+      signals.slice(0, 3).forEach(s => {
+        const row = sigWrap.createDiv({ cls: `dh-sig-row is-${s.kind}` });
+        renderHealthIcon(row, s.icon, "dh-icon dh-icon-sm");
+        row.createSpan({ text: s.text });
       });
     }
 
-    const cardsWrap = nutBody.createDiv({ cls: "dh-pattern-cards" });
-    insights.slice(0, 4).forEach(ins => {
-      const card = cardsWrap.createDiv({ cls: `dh-pattern-card is-${ins.kind}` });
-      renderHealthIcon(card, ins.icon, "dh-icon dh-icon-sm dh-pattern-icon");
-      const body = card.createDiv({ cls: "dh-pattern-body" });
-      body.createDiv({ cls: "dh-pattern-title", text: ins.title });
-      body.createDiv({ cls: "dh-pattern-desc", text: ins.desc });
-    });
-
+    // 4. Виновники перекосов / снеки / опора белка
     const foods = [...byFood.values()].map(item => {
-      const kcalPer100g = item.grams >= 30 ? Math.round((item.gramKcal / item.grams) * 100) : null;
       const protPer100Kcal = item.kcal > 0 ? Math.round((item.p / item.kcal) * 1000) / 10 : 0;
-      const kcalShare = totalMealKcal > 0 ? Math.round((item.kcal / totalMealKcal) * 100) : 0;
       const protShare = totalMealProt > 0 ? Math.round((item.p / totalMealProt) * 100) : 0;
       const fatShare = totalMealFat > 0 ? Math.round((item.f / totalMealFat) * 100) : 0;
       const avgKcalPerDay = loggedMealDays > 0 ? Math.round(item.kcal / loggedMealDays) : 0;
       const avgFatPerEatDay = item.days > 0 ? Math.round((item.f / item.days) * 10) / 10 : 0;
-      return { ...item, kcalPer100g, protPer100Kcal, kcalShare, protShare, fatShare, avgKcalPerDay, avgFatPerEatDay };
+      return { ...item, protPer100Kcal, protShare, fatShare, avgKcalPerDay, avgFatPerEatDay };
     });
 
     const renderFoodRow = (parent, item, subText, badgeText, badgeCls = "") => {
@@ -2783,58 +2906,115 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
     };
 
     if (foods.length > 0) {
-      // 3. Разбор главного перекоса (виновники жиров / утечки на сушке / опора белка)
       if (isFatOver) {
         const fatSection = nutBody.createDiv({ cls: "dh-ins-section" });
         const fh = fatSection.createDiv({ cls: "dh-ins-section-head" });
         fh.createSpan({ cls: "dh-ins-section-title", text: "Откуда лишние жиры" });
-        fh.createSpan({ cls: "dh-ins-section-meta", text: `ср. ${fmt(avgFatP, 0, 0)} г / лимит ${targets.targetFatMaxG} г` });
+        fh.createSpan({ cls: "dh-ins-section-meta", text: `топ-3 · ${fmt(avgFatP, 0, 0)} / ≤${targets.targetFatMaxG} г` });
         const fList = fatSection.createDiv({ cls: "dh-ins-list" });
         [...foods].filter(f => f.f > 0).sort((a, b) => b.f - a.f).slice(0, 3).forEach(item => {
           renderFoodRow(
             fList,
             item,
-            `${item.days} дн. · ~${fmt(item.avgFatPerEatDay, 0, 1)} г жиров в день приёма`,
-            `${item.fatShare}% жиров`,
+            `${item.days} дн. · ~${fmt(item.avgFatPerEatDay, 0, 1)} г/д`,
+            `${item.fatShare}%`,
             item.quality === "treat" ? "is-warn" : ""
           );
         });
       }
 
-      // 4. Вредное / снеки за период (или опора белка, если снеков не было)
       const treatFoods = foods.filter(f => f.quality === "treat").sort((a, b) => b.kcal - a.kcal);
       if (treatFoods.length > 0) {
         const trSection = nutBody.createDiv({ cls: "dh-ins-section" });
         const th = trSection.createDiv({ cls: "dh-ins-section-head" });
-        th.createSpan({ cls: "dh-ins-section-title", text: "Снеки и вредное за период" });
-        th.createSpan({ cls: "dh-ins-section-meta", text: `~${treatKcalPerDay} ккал/день` });
+        th.createSpan({ cls: "dh-ins-section-title", text: "Снеки за период" });
+        th.createSpan({ cls: "dh-ins-section-meta", text: `~${treatKcalPerDay} ккал/д` });
         const tList = trSection.createDiv({ cls: "dh-ins-list" });
-        treatFoods.slice(0, 4).forEach(item => {
+        treatFoods.slice(0, 3).forEach(item => {
           renderFoodRow(
             tList,
             item,
-            `${item.days} дн. · всего ${fmt(item.kcal, 0, 0)} ккал · Ж ${Math.round(item.f)} г · У ${Math.round(item.c)} г`,
+            `${item.days} дн. · Ж ${Math.round(item.f)} г · У ${Math.round(item.c)} г`,
             `~${item.avgKcalPerDay} ккал/д`,
             "is-warn"
           );
         });
-      } else {
+      } else if (!isFatOver) {
         const prSection = nutBody.createDiv({ cls: "dh-ins-section" });
         const ph = prSection.createDiv({ cls: "dh-ins-section-head" });
-        ph.createSpan({ cls: "dh-ins-section-title", text: "Главные источники белка" });
-        ph.createSpan({ cls: "dh-ins-section-meta", text: "доля и плотность" });
+        ph.createSpan({ cls: "dh-ins-section-title", text: "Опора белка" });
+        ph.createSpan({ cls: "dh-ins-section-meta", text: "топ-3" });
         const pList = prSection.createDiv({ cls: "dh-ins-list" });
         [...foods].filter(f => f.p > 0).sort((a, b) => b.p - a.p).slice(0, 3).forEach(item => {
           renderFoodRow(
             pList,
             item,
-            `${item.days} дн. · ${item.protPer100Kcal} г белка на 100 ккал`,
-            `${item.protShare}% белка`,
+            `${item.days} дн. · ${item.protPer100Kcal} г / 100 ккал`,
+            `${item.protShare}%`,
             item.protPer100Kcal >= 10 ? "is-good" : ""
           );
         });
       }
     }
+
+    // 5. База дня (4 коротких правила с привязкой к среднему отбою, весу и режиму)
+    const recentBedMins = [];
+    for (let i = 1; i <= 30; i++) {
+      const iso = today.minus({ days: i }).toISODate();
+      if (bedtimes.has(iso)) {
+        const bm = bedtimes.get(iso);
+        recentBedMins.push(bm < 720 ? bm + 1440 : bm);
+      }
+    }
+    const avgBedRaw = recentBedMins.length >= 3 ? average(recentBedMins) : null;
+    const avgBedRounded = avgBedRaw !== null ? Math.round(avgBedRaw / 15) * 15 : null;
+
+    const waterLiters = lastWeightForCtx ? Math.round(lastWeightForCtx * 0.035 * 10) / 10 : null;
+    const protPerMeal = Math.round(protGoalG / 4);
+
+    const rulesSection = nutBody.createDiv({ cls: "dh-ins-section" });
+    const rh = rulesSection.createDiv({ cls: "dh-ins-section-head" });
+    rh.createSpan({ cls: "dh-ins-section-title", text: "База дня" });
+    rh.createSpan({
+      cls: "dh-ins-section-meta",
+      text: avgBedRounded !== null ? `отбой ~${formatClockMinutes(avgBedRounded)}` : HEALTH_GOAL_META[mode]?.label || ""
+    });
+
+    const rulesGrid = rulesSection.createDiv({ cls: "dh-rules-grid" });
+    const modeRule = mode === "cut"
+      ? { icon: "salad", title: "Сытость", val: "Овощи + белок", sub: "в каждый основной приём" }
+      : mode === "bulk"
+        ? { icon: "zap", title: "Вокруг трен.", val: "Углеводы ±1,5 ч", sub: "до и после нагрузки" }
+        : { icon: "clock", title: "Ритм", val: "Интервал 3–4 ч", sub: "без хаотичных перекусов" };
+
+    [
+      {
+        icon: "moon",
+        title: "Ужин",
+        val: avgBedRounded !== null ? `до ${formatClockMinutes(avgBedRounded - 180)}` : "за 2–3 ч до сна",
+        sub: "без тяжёлой еды на ночь"
+      },
+      {
+        icon: "droplet",
+        title: "Вода",
+        val: waterLiters ? `~${fmt(waterLiters, 1, 1)} л/день` : "35 мл/кг",
+        sub: avgBedRounded !== null ? `сбавить с ${formatClockMinutes(avgBedRounded - 90)}` : "меньше за 1,5 ч до сна"
+      },
+      {
+        icon: "beef",
+        title: "Белок",
+        val: `~${protPerMeal} г × 4`,
+        sub: "ровно в течение дня"
+      },
+      modeRule
+    ].forEach(r => {
+      const card = rulesGrid.createDiv({ cls: "dh-rule-card" });
+      const head = card.createDiv({ cls: "dh-rule-head" });
+      renderHealthIcon(head, r.icon, "dh-icon dh-icon-sm");
+      head.createSpan({ text: r.title });
+      card.createDiv({ cls: "dh-rule-val", text: r.val });
+      card.createDiv({ cls: "dh-rule-sub", text: r.sub });
+    });
   };
 
   nutPanel.ontoggle = () => persistNutState();

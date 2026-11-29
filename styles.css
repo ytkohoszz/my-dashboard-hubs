@@ -3318,6 +3318,128 @@
       color: var(--icon-color, var(--text-muted));
       font-variant-numeric: tabular-nums;
     }
+    .dashboard-home .dh-macro-bars {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .dashboard-home .dh-macro-tile {
+      padding: 8px 10px;
+      border-radius: var(--radius-s, 8px);
+      background: var(--background-primary);
+      box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+    .dashboard-home .dh-macro-tile-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 0.73rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .dashboard-home .dh-macro-tile-name {
+      color: var(--icon-color, var(--text-muted));
+      font-weight: var(--font-semi-medium, 500);
+    }
+    .dashboard-home .dh-macro-tile-val {
+      color: var(--color-base-100, var(--text-normal));
+      font-weight: var(--font-semibold, 600);
+      white-space: nowrap;
+    }
+    .dashboard-home .dh-macro-tile-target {
+      color: var(--text-faint);
+      font-weight: var(--font-normal, 400);
+      font-size: 0.69rem;
+    }
+    .dashboard-home .dh-macro-track {
+      height: 5px;
+      border-radius: var(--radius-l, 18px);
+      background: var(--trans-faint-10, var(--background-secondary));
+      overflow: hidden;
+    }
+    .dashboard-home .dh-macro-fill {
+      height: 100%;
+      border-radius: var(--radius-l, 18px);
+      background: var(--color-blue, #599ed6);
+      transition: width 220ms var(--vl-ease-out, ease-out);
+    }
+    .dashboard-home .dh-macro-fill.is-good {
+      background: var(--color-green, #4aab80);
+    }
+    .dashboard-home .dh-macro-fill.is-warn {
+      background: var(--color-orange, #e5a158);
+    }
+    .dashboard-home .dh-macro-fill.is-bad {
+      background: var(--color-red, #d85b57);
+    }
+    .dashboard-home .dh-sig-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .dashboard-home .dh-sig-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 9px;
+      border-radius: var(--radius-s, 8px);
+      background: var(--background-primary);
+      box-shadow:
+        inset 2.5px 0 0 0 var(--p-accent, var(--color-blue, #599ed6)),
+        var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
+      font-size: 0.74rem;
+      color: var(--text-normal);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.25;
+    }
+    .dashboard-home .dh-sig-row.is-warn {
+      --p-accent: var(--color-orange, #e5a158);
+    }
+    .dashboard-home .dh-sig-row.is-good {
+      --p-accent: var(--color-green, #4aab80);
+    }
+    .dashboard-home .dh-sig-row .dh-icon {
+      color: var(--p-accent, var(--text-muted));
+    }
+    .dashboard-home .dh-rules-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .dashboard-home .dh-rule-card {
+      padding: 8px 10px;
+      border-radius: var(--radius-s, 8px);
+      background: var(--background-primary);
+      box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    .dashboard-home .dh-rule-head {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.7rem;
+      color: var(--icon-color, var(--text-muted));
+      font-weight: var(--font-semi-medium, 500);
+    }
+    .dashboard-home .dh-rule-val {
+      font-size: 0.8rem;
+      font-weight: var(--font-semibold, 600);
+      color: var(--color-base-100, var(--text-normal));
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+    .dashboard-home .dh-rule-sub {
+      font-size: 0.69rem;
+      color: var(--text-faint);
+      line-height: 1.2;
+    }
     .dashboard-home .dh-pattern-cards {
       display: flex;
       flex-direction: column;
