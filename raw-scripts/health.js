@@ -4154,6 +4154,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
             prevFresh,
             daysSince,
             freshDaysSince,
+            isDropOnly: freshAsc.length === 0,
             medianSets,
             maxHistoricalSets,
             allTimeBest: Math.max(...asc.map(x => x.best)),
@@ -4376,43 +4377,52 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       }
     }
 
-    // 3. Подбор конкретных упражнений строго из истории пользователя
+    // 3. Подбор конкретных упражнений строго из регулярной истории пользователя
+    const rankForRotation = (pool) => {
+      const regular = pool.filter(e => e.recent90Count >= 2);
+      const base = regular.length ? regular : pool;
+      return [...base].sort((a, b) => {
+        const scoreA = Math.min(a.daysSince, 21) * 1.4 + Math.min(a.recent90Count, 10) * 1.1;
+        const scoreB = Math.min(b.daysSince, 21) * 1.4 + Math.min(b.recent90Count, 10) * 1.1;
+        return scoreB - scoreA || b.totalSessions - a.totalSessions;
+      });
+    };
+
+    const rankedUpperBoth = rankForRotation(upperBoth);
     const selectedExercises = [];
+
     if (chosenFocus === "legs") {
-      // Берём привычные упражнения на ноги (например, Приседания + Выпады)
-      const list = [...legs.pool]
+      const regularLegs = legs.pool.filter(e => e.recent90Count >= 2);
+      const legsBase = regularLegs.length ? regularLegs : legs.pool;
+      const list = [...legsBase]
         .sort((a, b) => order(a.name) - order(b.name) || b.totalSessions - a.totalSessions)
         .slice(0, 3);
       selectedExercises.push(...list);
     } else if (chosenFocus === "pull") {
-      // Если грудь тоже свежая и давно не было Выходов силой — можно поставить их первым
-      if (push.isFresh && upperBoth.length > 0 && upperBoth[0].daysSince >= 6) {
-        selectedExercises.push(upperBoth[0]);
+      if (push.isFresh && rankedUpperBoth.length > 0 && rankedUpperBoth[0].daysSince >= 6) {
+        selectedExercises.push(rankedUpperBoth[0]);
       }
-      const pullList = [...pull.pool]
-        .sort((a, b) => b.daysSince - a.daysSince || b.totalSessions - a.totalSessions)
-        .slice(0, selectedExercises.length ? 1 : 2);
+      const pullList = rankForRotation(pull.pool).slice(0, selectedExercises.length ? 1 : 2);
       selectedExercises.push(...pullList);
     } else if (chosenFocus === "push") {
-      // Смотрим, сколько жимовых упражнений пользователь обычно делает за одну жимовую сессию
       const pushSessions = pastSessions.filter(s => s.hitPush && !s.hitPull);
       const avgPushCount = pushSessions.length
         ? Math.round(average(pushSessions.slice(0, 6).map(s => s.pushExNames.size)))
         : 1;
       const limit = Math.max(1, Math.min(2, avgPushCount || 1));
-      const pushList = [...push.pool]
-        .sort((a, b) => b.daysSince - a.daysSince || b.totalSessions - a.totalSessions)
-        .slice(0, limit);
-      selectedExercises.push(...pushList);
+      selectedExercises.push(...rankForRotation(push.pool).slice(0, limit));
     } else {
-      // upper_mix: 1 тяговое (или выходы силой) + 1 жимовое (ротация по давности)
-      if (upperBoth.length > 0 && upperBoth[0].daysSince >= 7) {
-        selectedExercises.push(upperBoth[0]);
+      // upper_mix: строго не больше 2 упражнений, чтобы не раздувать длительность
+      const bestPull = rankForRotation(pull.pool)[0];
+      const bestPush = rankForRotation(push.pool)[0];
+      if (rankedUpperBoth.length > 0 && rankedUpperBoth[0].daysSince >= 7) {
+        selectedExercises.push(rankedUpperBoth[0]);
+        const second = pull.weeklyVol <= push.weeklyVol ? bestPull : bestPush;
+        if (second) selectedExercises.push(second);
+      } else {
+        if (bestPull) selectedExercises.push(bestPull);
+        if (bestPush) selectedExercises.push(bestPush);
       }
-      const bestPull = [...pull.pool].sort((a, b) => b.daysSince - a.daysSince || b.totalSessions - a.totalSessions)[0];
-      const bestPush = [...push.pool].sort((a, b) => b.daysSince - a.daysSince || b.totalSessions - a.totalSessions)[0];
-      if (bestPull) selectedExercises.push(bestPull);
-      if (bestPush) selectedExercises.push(bestPush);
     }
 
     // 4. Распознавание структуры подходов (серии-кластеры / MAX+рабочие / ровные) и волновой подбор с контролем длительности ≥ 45 мин
@@ -4430,21 +4440,25 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       const first = values[0];
       const maxV = Math.max(...values);
 
-      // 1) Кластерные серии: например 26·7·6·6·6·6 · 21·6·6·7·6·6 (пик MAX + 4–6 коротких подходов, отдых 60 с, 10 мин между сериями)
-      if (unit !== "с" && n >= 7) {
-        const peakThreshold = Math.max(med * 1.6, med + 5);
+      // 1) Кластерные серии (свой вес: 26·7·6·6·6·6 · 21·6·6·7·6·6; с весом: 17·9·8·7 · 12·8·7·7)
+      if (unit !== "с" && n >= 6) {
         const peakIndices = [];
         for (let i = 0; i < n; i++) {
-          if (values[i] >= peakThreshold) {
-            if (!peakIndices.length || i - peakIndices[peakIndices.length - 1] >= 3) {
-              peakIndices.push(i);
-            }
+          const v = values[i];
+          const isFirstPeak = i === 0 && v >= med * 1.45 && v >= med + 3;
+          const isReboundPeak =
+            i >= 3 &&
+            v >= values[i - 1] + 3 &&
+            v >= med * 1.35 &&
+            (!peakIndices.length || i - peakIndices[peakIndices.length - 1] >= 3);
+          if (isFirstPeak || isReboundPeak) {
+            peakIndices.push(i);
           }
         }
         if (peakIndices.length >= 2 || (peakIndices.length === 1 && peakIndices[0] === 0 && n >= 6 && weight === 0)) {
           const nonPeaks = values.filter((_, idx) => !peakIndices.includes(idx));
           const seriesCount = peakIndices.length;
-          const setsPerSeries = Math.max(4, Math.round(n / seriesCount));
+          const setsPerSeries = Math.max(3, Math.round(n / seriesCount));
           const clusterReps = Math.max(1, Math.round(medianNum(nonPeaks)));
           return {
             kind: "series",
@@ -4452,7 +4466,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
             setsPerSeries,
             peakReps: Math.round(first),
             workReps: clusterReps,
-            restSec: 60
+            restSec: weight > 0 ? 120 : 60
           };
         }
       }
@@ -4559,6 +4573,9 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
           score += 11;
           reasonTag = "stale";
         }
+        if (t.isDropOnly) {
+          score -= 24;
+        }
         if (t.weight === lastTopW && ex.daysSince <= 6) {
           score -= lastWasHard ? 26 : 16;
         }
@@ -4611,7 +4628,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       const pat = analyzeValuesPattern(ref.values, tier.weight, ex.unit);
       const baseRest = restByExercise.get(ex.name.toLowerCase());
       const restSec = pat.kind === "series"
-        ? 60
+        ? pat.restSec
         : (tier.weight > 0 ? (baseRest || 180) : pat.restSec) + (tier.status === "plateau" ? 30 : 0);
 
       let sets = ref.setsCount;
@@ -4782,6 +4799,19 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       } else {
         shortest.sets += 1;
         if (shortest.seriesCount === 1) shortest.setsPerSeries = shortest.sets;
+      }
+    }
+
+    // Верхний потолок для многоупражненческих дней, чтобы план не раздувался до 80+ мин
+    if (plannedGroups.length >= 2) {
+      for (let trim = 0; trim < 4; trim++) {
+        if (estimateSessionMinutes(allCurrentBlocks()) <= 68) break;
+        const longestSeries = allCurrentBlocks()
+          .filter(b => b.seriesCount >= 2)
+          .sort((a, b) => b.sets - a.sets)[0];
+        if (!longestSeries) break;
+        longestSeries.seriesCount -= 1;
+        longestSeries.sets = longestSeries.seriesCount * longestSeries.setsPerSeries;
       }
     }
 
