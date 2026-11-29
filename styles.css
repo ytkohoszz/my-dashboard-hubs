@@ -3386,6 +3386,124 @@
       background: color-mix(in oklab, var(--color-orange, #e5a158) 16%, transparent);
       color: var(--color-orange, #e5a158);
     }
+    .dashboard-home .dh-wi-top-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .dashboard-home .dh-adv-card {
+      padding: 12px 13px;
+      border-radius: var(--radius-sm, 10px);
+      background: var(--background-primary);
+      box-shadow:
+        inset 0 2px 0 0 color-mix(in oklab, var(--adv-accent, var(--interactive-accent)) 65%, transparent),
+        var(--shadow-input, 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      -electron-corner-smoothing: var(--corner-smoothing, 60%);
+    }
+    .dashboard-home .dh-adv-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .dashboard-home .dh-adv-title-col {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    .dashboard-home .dh-adv-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.88rem;
+      font-weight: var(--font-semibold, 600);
+      color: var(--color-base-100, var(--text-normal));
+    }
+    .dashboard-home .dh-adv-title .dh-icon {
+      color: var(--adv-accent, var(--interactive-accent));
+    }
+    .dashboard-home .dh-adv-reason {
+      font-size: 0.74rem;
+      color: var(--icon-color, var(--text-muted));
+      line-height: 1.35;
+    }
+    .dashboard-home .dh-adv-items {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .dashboard-home .dh-adv-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius-s, 8px);
+      background: var(--trans-faint-05, var(--background-secondary));
+      box-shadow: inset 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border));
+    }
+    .dashboard-home .dh-adv-item-main {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .dashboard-home .dh-adv-item-name {
+      font-size: 0.8rem;
+      font-weight: var(--font-semibold, 600);
+      color: var(--color-base-100, var(--text-normal));
+    }
+    .dashboard-home .dh-adv-item-sub {
+      font-size: 0.71rem;
+      color: var(--icon-color, var(--text-muted));
+      font-variant-numeric: tabular-nums;
+    }
+    .dashboard-home .dh-adv-item-load {
+      flex-shrink: 0;
+      padding: 2px 8px;
+      border-radius: var(--pill-radius, var(--radius-l, 18px));
+      font-size: 0.72rem;
+      font-weight: var(--font-semibold, 600);
+      font-variant-numeric: tabular-nums;
+      background: var(--background-primary);
+      color: var(--text-normal);
+      box-shadow: inset 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border));
+    }
+    .dashboard-home button.dh-adv-import-btn {
+      appearance: none;
+      width: 100%;
+      height: 36px;
+      min-height: 36px;
+      padding: 0 14px;
+      border: none;
+      border-radius: var(--radius-s, 8px);
+      background: var(--interactive-accent);
+      color: var(--text-on-accent);
+      font-size: 0.8rem;
+      font-weight: var(--font-semibold, 600);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      touch-action: manipulation;
+      -electron-corner-smoothing: var(--corner-smoothing, 60%);
+      transition: filter var(--anim-super-smooth, 75ms ease-out);
+    }
+    .dashboard-home button.dh-adv-import-btn:hover {
+      filter: brightness(1.06);
+    }
+    body.is-mobile .dashboard-home button.dh-adv-import-btn,
+    body.is-tablet .dashboard-home button.dh-adv-import-btn {
+      height: 40px;
+      min-height: 40px;
+    }
     @media (max-width: 920px) {
       .dashboard-home .dh-health-insights-layout {
         grid-template-columns: minmax(0, 1fr);
