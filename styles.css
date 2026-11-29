@@ -2320,128 +2320,6 @@
       color: var(--icon-color, var(--text-muted));
     }
 
-    /* === Верхние карточки веса и калорий (Velocity Island + Glass Popover) === */
-    .dashboard-home .dh-health-stat-card {
-      position: relative;
-      overflow: visible !important;
-      cursor: pointer;
-      user-select: none;
-      padding: 12px 14px !important;
-      border: none !important;
-      border-radius: var(--radius-ml, 14px) !important;
-      background: var(--trans-faint-05, var(--background-secondary)) !important;
-      box-shadow:
-        inset 0 2px 0 0 color-mix(in oklab, var(--card-accent, var(--interactive-accent)) 65%, transparent),
-        var(--glass-base-m, none),
-        0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)),
-        var(--shadow-setting-items, none) !important;
-      -electron-corner-smoothing: var(--corner-smoothing, 60%);
-      transition:
-        box-shadow var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1)),
-        transform var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1)),
-        background-color var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1));
-    }
-    .dashboard-home .dh-health-stat-card.is-open {
-      transform: translateY(-1px);
-      box-shadow:
-        inset 0 2px 0 0 var(--card-accent, var(--interactive-accent)),
-        0 0 0 1px color-mix(in oklab, var(--card-accent, var(--interactive-accent)) 55%, transparent),
-        var(--shadow-muted, 0 6px 18px rgba(0, 0, 0, 0.2)) !important;
-    }
-    .dashboard-home .dh-health-stat-valrow {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 8px;
-      margin-top: 4px;
-    }
-    .dashboard-home .dh-health-stat-delta {
-      font-size: 0.76rem;
-      font-weight: var(--font-semi-medium, 500);
-      font-variant-numeric: tabular-nums;
-      padding: 2px 9px;
-      border: none;
-      border-radius: var(--pill-radius, var(--radius-l, 18px));
-      white-space: nowrap;
-    }
-    .dashboard-home .dh-health-stat-delta.is-empty {
-      background: transparent;
-      color: var(--text-muted);
-      padding: 0;
-    }
-    .dashboard-home .dh-health-stat-popover {
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: calc(100% + 8px);
-      z-index: 90;
-      padding: 12px 14px;
-      border: 1px solid var(--menu-border-color, var(--trans-faint-30, var(--background-modifier-border)));
-      border-radius: var(--menu-radius, var(--radius-ml, 14px));
-      background: var(--modal-small-background, var(--background-primary-alt, var(--background-secondary)));
-      backdrop-filter: var(--blur-m, blur(12px));
-      -webkit-backdrop-filter: var(--blur-m, blur(12px));
-      box-shadow: var(--glass-base-l, none), var(--menu-shadow, 0 10px 28px rgba(0, 0, 0, 0.32));
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      font-size: 0.75rem;
-      line-height: 1.35;
-      opacity: 0;
-      visibility: hidden;
-      transform: scale(1.02) translateY(-4px);
-      pointer-events: none;
-      -electron-corner-smoothing: var(--corner-smoothing, 60%);
-      transition:
-        opacity var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1)),
-        transform var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1)),
-        visibility var(--anim-duration-fast, 150ms);
-    }
-    .dashboard-home .dh-health-stat-popover.is-open {
-      opacity: 1;
-      visibility: visible;
-      transform: scale(1) translateY(0);
-    }
-    .dashboard-home .dh-health-pop-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
-    .dashboard-home .dh-health-pop-row.has-sep {
-      padding-top: 6px;
-      border-top: 1px solid var(--trans-faint-20, var(--background-modifier-border));
-    }
-    .dashboard-home .dh-health-pop-k { color: var(--text-muted); }
-    .dashboard-home .dh-health-pop-v {
-      font-weight: var(--font-semibold, 600);
-      font-variant-numeric: tabular-nums;
-      color: var(--color-base-100, var(--text-normal));
-      text-align: right;
-    }
-    .dashboard-home .dh-health-pop-mm {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .dashboard-home .dh-health-pop-tag {
-      font-size: 0.72rem;
-      font-weight: var(--font-semi-medium, 500);
-      font-variant-numeric: tabular-nums;
-      padding: 2px 7px;
-      border-radius: var(--radius-xs, 6px);
-      background: var(--trans-faint-10, var(--background-primary));
-      color: var(--text-normal);
-    }
-    .dashboard-home .dh-health-pop-tag.is-min {
-      background: color-mix(in oklab, var(--color-red, #d85b57) 14%, transparent);
-      color: var(--color-red, #d85b57);
-    }
-    .dashboard-home .dh-health-pop-tag.is-max {
-      background: color-mix(in oklab, var(--color-green, #4aab80) 14%, transparent);
-      color: var(--color-green, #4aab80);
-    }
-
     /* === Сетка графиков === */
     .dashboard-home .dh-health-analytics-layout {
       --dh-c-weight: var(--color-orange, #e5a158);
@@ -2457,7 +2335,7 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       align-items: start;
       gap: 14px;
-      margin-top: 16px;
+      margin-top: 14px;
     }
     .dashboard-home .dh-health-analytics-layout > * {
       min-width: 0;
@@ -2834,7 +2712,7 @@
 
     /* === Модуль тренировок, рекордов и истории (Velocity 2.1.0 Island UI) === */
     .dashboard-home .dh-trainings-hub {
-      margin: 20px 0 24px;
+      margin: 36px 0 24px !important;
     }
     .dashboard-home .dh-trainings-hub .dh-panel {
       border: none !important;
@@ -3174,8 +3052,8 @@
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 10px 14px;
-      padding: 10px 14px;
-      margin-bottom: 12px;
+      padding: 11px 14px;
+      margin-bottom: 0;
       border-radius: calc(var(--radius-ml, 14px) + 2px);
       background: var(--trans-faint-05, var(--background-secondary));
       box-shadow:

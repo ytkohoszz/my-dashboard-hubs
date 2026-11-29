@@ -27,9 +27,9 @@ function getWorkoutPlugin() {
 const HEALTH_GOAL_PATH = "_system/health-goal.json";
 const HEALTH_MUSCLE_GROUPS = ["Спина", "Грудь", "Плечи", "Бицепс", "Трицепс", "Хват", "Кор", "Ноги"];
 const HEALTH_GOAL_META = {
-  cut: { label: "Сушка", kcalDelta: -400, proteinPerKg: 2.0, accent: "var(--color-orange, #e5a158)" },
-  maintain: { label: "Поддержание", kcalDelta: 0, proteinPerKg: 1.8, accent: "var(--color-blue, #599ed6)" },
-  bulk: { label: "Набор", kcalDelta: 250, proteinPerKg: 1.8, accent: "var(--color-green, #4aab80)" }
+  cut: { label: "Сушка", kcalDelta: -400, proteinPerKg: 2.0, fatMaxPerKg: 0.85, carbsPrefix: "≤ ", accent: "var(--color-orange, #e5a158)" },
+  maintain: { label: "Поддержание", kcalDelta: 0, proteinPerKg: 1.8, fatMaxPerKg: 0.95, carbsPrefix: "~", accent: "var(--color-blue, #599ed6)" },
+  bulk: { label: "Набор", kcalDelta: 250, proteinPerKg: 1.8, fatMaxPerKg: 1.0, carbsPrefix: "≥ ", accent: "var(--color-green, #4aab80)" }
 };
 
 const DEFAULT_EXERCISE_MUSCLES = {
@@ -206,14 +206,26 @@ function resolveGoalTargets(mode, tdeeInfo, lastWeightKg, goalConfig) {
         : 0;
   const targetKcal = tdeeInfo?.tdee ? Math.max(1400, Math.round((tdeeInfo.tdee + delta) / 10) * 10) : null;
   const targetProteinG = lastWeightKg ? Math.round(lastWeightKg * meta.proteinPerKg) : null;
+  const targetFatMinG = lastWeightKg ? Math.round(lastWeightKg * 0.7) : null;
+  const targetFatMaxG = lastWeightKg ? Math.round(lastWeightKg * meta.fatMaxPerKg) : null;
+  const targetCarbsG =
+    targetKcal && targetProteinG && targetFatMaxG
+      ? Math.max(50, Math.round((targetKcal - targetProteinG * 4 - targetFatMaxG * 9) / 4))
+      : null;
+
   return {
     mode,
     label: meta.label,
     accent: meta.accent,
     deltaKcal: delta,
     proteinPerKg: meta.proteinPerKg,
+    fatMaxPerKg: meta.fatMaxPerKg,
+    carbsPrefix: meta.carbsPrefix,
     targetKcal,
-    targetProteinG
+    targetProteinG,
+    targetFatMinG,
+    targetFatMaxG,
+    targetCarbsG
   };
 }
 
@@ -261,128 +273,6 @@ function ensureHealthStyles() {
       color: var(--icon-color, var(--text-muted));
     }
 
-    /* === Верхние карточки веса и калорий (Velocity Island + Glass Popover) === */
-    .dashboard-home .dh-health-stat-card {
-      position: relative;
-      overflow: visible !important;
-      cursor: pointer;
-      user-select: none;
-      padding: 12px 14px !important;
-      border: none !important;
-      border-radius: var(--radius-ml, 14px) !important;
-      background: var(--trans-faint-05, var(--background-secondary)) !important;
-      box-shadow:
-        inset 0 2px 0 0 color-mix(in oklab, var(--card-accent, var(--interactive-accent)) 65%, transparent),
-        var(--glass-base-m, none),
-        0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)),
-        var(--shadow-setting-items, none) !important;
-      -electron-corner-smoothing: var(--corner-smoothing, 60%);
-      transition:
-        box-shadow var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1)),
-        transform var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1)),
-        background-color var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1));
-    }
-    .dashboard-home .dh-health-stat-card.is-open {
-      transform: translateY(-1px);
-      box-shadow:
-        inset 0 2px 0 0 var(--card-accent, var(--interactive-accent)),
-        0 0 0 1px color-mix(in oklab, var(--card-accent, var(--interactive-accent)) 55%, transparent),
-        var(--shadow-muted, 0 6px 18px rgba(0, 0, 0, 0.2)) !important;
-    }
-    .dashboard-home .dh-health-stat-valrow {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 8px;
-      margin-top: 4px;
-    }
-    .dashboard-home .dh-health-stat-delta {
-      font-size: 0.76rem;
-      font-weight: var(--font-semi-medium, 500);
-      font-variant-numeric: tabular-nums;
-      padding: 2px 9px;
-      border: none;
-      border-radius: var(--pill-radius, var(--radius-l, 18px));
-      white-space: nowrap;
-    }
-    .dashboard-home .dh-health-stat-delta.is-empty {
-      background: transparent;
-      color: var(--text-muted);
-      padding: 0;
-    }
-    .dashboard-home .dh-health-stat-popover {
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: calc(100% + 8px);
-      z-index: 90;
-      padding: 12px 14px;
-      border: 1px solid var(--menu-border-color, var(--trans-faint-30, var(--background-modifier-border)));
-      border-radius: var(--menu-radius, var(--radius-ml, 14px));
-      background: var(--modal-small-background, var(--background-primary-alt, var(--background-secondary)));
-      backdrop-filter: var(--blur-m, blur(12px));
-      -webkit-backdrop-filter: var(--blur-m, blur(12px));
-      box-shadow: var(--glass-base-l, none), var(--menu-shadow, 0 10px 28px rgba(0, 0, 0, 0.32));
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      font-size: 0.75rem;
-      line-height: 1.35;
-      opacity: 0;
-      visibility: hidden;
-      transform: scale(1.02) translateY(-4px);
-      pointer-events: none;
-      -electron-corner-smoothing: var(--corner-smoothing, 60%);
-      transition:
-        opacity var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1)),
-        transform var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1)),
-        visibility var(--anim-duration-fast, 150ms);
-    }
-    .dashboard-home .dh-health-stat-popover.is-open {
-      opacity: 1;
-      visibility: visible;
-      transform: scale(1) translateY(0);
-    }
-    .dashboard-home .dh-health-pop-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
-    .dashboard-home .dh-health-pop-row.has-sep {
-      padding-top: 6px;
-      border-top: 1px solid var(--trans-faint-20, var(--background-modifier-border));
-    }
-    .dashboard-home .dh-health-pop-k { color: var(--text-muted); }
-    .dashboard-home .dh-health-pop-v {
-      font-weight: var(--font-semibold, 600);
-      font-variant-numeric: tabular-nums;
-      color: var(--color-base-100, var(--text-normal));
-      text-align: right;
-    }
-    .dashboard-home .dh-health-pop-mm {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .dashboard-home .dh-health-pop-tag {
-      font-size: 0.72rem;
-      font-weight: var(--font-semi-medium, 500);
-      font-variant-numeric: tabular-nums;
-      padding: 2px 7px;
-      border-radius: var(--radius-xs, 6px);
-      background: var(--trans-faint-10, var(--background-primary));
-      color: var(--text-normal);
-    }
-    .dashboard-home .dh-health-pop-tag.is-min {
-      background: color-mix(in oklab, var(--color-red, #d85b57) 14%, transparent);
-      color: var(--color-red, #d85b57);
-    }
-    .dashboard-home .dh-health-pop-tag.is-max {
-      background: color-mix(in oklab, var(--color-green, #4aab80) 14%, transparent);
-      color: var(--color-green, #4aab80);
-    }
-
     /* === Сетка графиков === */
     .dashboard-home .dh-health-analytics-layout {
       --dh-c-weight: var(--color-orange, #e5a158);
@@ -398,7 +288,7 @@ function ensureHealthStyles() {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       align-items: start;
       gap: 14px;
-      margin-top: 16px;
+      margin-top: 14px;
     }
     .dashboard-home .dh-health-analytics-layout > * {
       min-width: 0;
@@ -775,7 +665,7 @@ function ensureHealthStyles() {
 
     /* === Модуль тренировок, рекордов и истории (Velocity 2.1.0 Island UI) === */
     .dashboard-home .dh-trainings-hub {
-      margin: 20px 0 24px;
+      margin: 36px 0 24px !important;
     }
     .dashboard-home .dh-trainings-hub .dh-panel {
       border: none !important;
@@ -1115,8 +1005,8 @@ function ensureHealthStyles() {
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 10px 14px;
-      padding: 10px 14px;
-      margin-bottom: 12px;
+      padding: 11px 14px;
+      margin-bottom: 0;
       border-radius: calc(var(--radius-ml, 14px) + 2px);
       background: var(--trans-faint-05, var(--background-secondary));
       box-shadow:
@@ -1400,7 +1290,6 @@ function ensureHealthStyles() {
 // ========================================================
 async function renderHealthStats(sharedCtx) {
   const SOURCE = '"' + DIARY_FOLDER_NAME + '"';
-  const MIN_WEEK_DAYS = 4;
 
   const empty = v => v == null || v === "";
   function asDate(v) {
@@ -1473,95 +1362,8 @@ function parseNum(v) {
     }
   }
 
-  const spanCompleted = (map, startOffset, length) => {
-    const values = [];
-    for (let i = 0; i < length; i++) {
-      const iso = today.minus({ days: startOffset + i }).toISODate();
-      if (map.has(iso)) values.push(map.get(iso));
-    }
-    return values;
-  };
-
-  const wCur7 = spanCompleted(weight, 1, 7);
-  const wPrev7 = spanCompleted(weight, 8, 7);
-  const cCur7 = spanCompleted(calories, 1, 7);
-  const cPrev7 = spanCompleted(calories, 8, 7);
-  const pCur7 = spanCompleted(proteins, 1, 7);
-  const fCur7 = spanCompleted(fats, 1, 7);
-  const uCur7 = spanCompleted(carbs, 1, 7);
-
-  const wCurMean = average(wCur7), wPrevMean = average(wPrev7);
-  const cCurMean = average(cCur7), cPrevMean = average(cPrev7);
-  const pCurMean = average(pCur7), fCurMean = average(fCur7), uCurMean = average(uCur7);
-
-  const curWeekRange = today.minus({ days: 7 }).toFormat("dd.MM") + "–" + today.minus({ days: 1 }).toFormat("dd.MM");
-  const prevWeekRange = today.minus({ days: 14 }).toFormat("dd.MM") + "–" + today.minus({ days: 8 }).toFormat("dd.MM");
-
   const weightDates = [...weight.keys()].sort();
   const lastISO = weightDates.length >= 1 ? weightDates[weightDates.length - 1] : null;
-  const prevISO = weightDates.length >= 2 ? weightDates[weightDates.length - 2] : null;
-
-  function formatWeightDelta(rawDiff) {
-    if (rawDiff == null || !Number.isFinite(rawDiff)) return null;
-    const rounded = Math.round(rawDiff * 10) / 10;
-    if (Object.is(rounded, -0) || Math.abs(rounded) < 0.05) {
-      return {
-        text: "0,0 кг",
-        color: "var(--text-muted)",
-        bg: "var(--background-primary)",
-        border: "var(--background-modifier-border)"
-      };
-    }
-    if (rounded > 0) {
-      return {
-        text: "+" + fmt(rounded, 1, 1) + " кг",
-        color: "#4aab80",
-        bg: "#4aab8018",
-        border: "#4aab8044"
-      };
-    }
-    return {
-      text: "−" + fmt(Math.abs(rounded), 1, 1) + " кг",
-      color: "#d85b57",
-      bg: "#d85b5718",
-      border: "#d85b5744"
-    };
-  }
-
-  function formatCaloriesDelta(rawDiff) {
-    if (rawDiff == null || !Number.isFinite(rawDiff)) return null;
-    const rounded = Math.round(rawDiff);
-    if (Object.is(rounded, -0) || rounded === 0) {
-      return {
-        text: "0 ккал/день",
-        color: "var(--text-muted)",
-        bg: "var(--background-primary)",
-        border: "var(--background-modifier-border)"
-      };
-    }
-    const sign = rounded > 0 ? "+" : "−";
-    return {
-      text: sign + fmt(Math.abs(rounded), 0, 0) + " ккал/день",
-      color: "var(--text-muted)",
-      bg: "var(--background-primary)",
-      border: "var(--background-modifier-border)"
-    };
-  }
-
-  dv.container.style.overflow = "visible";
-  const blockStyleSelector = ".block-language-" + "dataview" + "js";
-  const blockEl = dv.container.closest(blockStyleSelector);
-  if (blockEl) {
-    blockEl.style.overflow = "visible";
-    blockEl.style.position = "relative";
-    blockEl.style.zIndex = "30";
-  }
-  const embedEl = dv.container.closest(".cm-embed-block");
-  if (embedEl) {
-    embedEl.style.overflow = "visible";
-    embedEl.style.contain = "none";
-    embedEl.style.zIndex = "30";
-  }
 
   const tdeeInfo = computeActualTdee(today, weight, calories, calorieGoal);
   const lastWeightForCtx = lastISO ? weight.get(lastISO) : null;
@@ -1570,12 +1372,18 @@ function parseNum(v) {
     sharedCtx.lastWeightKg = lastWeightForCtx;
     sharedCtx.tdeeInfo = tdeeInfo;
     sharedCtx.calorieGoal = calorieGoal;
-    sharedCtx.cCurMean = cCurMean;
   }
 
-  const root = dv.container.createDiv({ cls: "dh", attr: { style: "overflow: visible;" } });
+  if (window.__dhHealthDocCleanup) {
+    try { window.__dhHealthDocCleanup(); } catch (_) {}
+    delete window.__dhHealthDocCleanup;
+  }
 
-  // Панель выбора цели (Сушка / Поддержание / Набор) + расчётный TDEE
+  ensureHealthStyles();
+
+  const root = dv.container.createDiv({ cls: "dh" });
+
+  // Панель выбора цели (Сушка / Поддержание / Набор) + расчётный TDEE и ориентиры БЖУ
   const goalBar = root.createDiv({ cls: "dh-goal-bar" });
   const renderGoalBar = () => {
     const mode = sharedCtx?.goalConfig?.mode || "maintain";
@@ -1605,6 +1413,8 @@ function parseNum(v) {
           estimatedTdee: tdeeInfo.tdee,
           targetCalories: nextTargets.targetKcal,
           targetProteinG: nextTargets.targetProteinG,
+          targetFatMaxG: nextTargets.targetFatMaxG,
+          targetCarbsG: nextTargets.targetCarbsG,
           updatedAt: todayISO
         };
         await saveHealthGoalConfig(sharedCtx.goalConfig);
@@ -1623,8 +1433,8 @@ function parseNum(v) {
         attr: { title: tdeeTooltip }
       });
       const tdeeLbl = tdeeInfo.source === "actual"
-        ? `Факт. TDEE (${tdeeInfo.windowDays}д): `
-        : "Ориентир расхода: ";
+        ? `TDEE (${tdeeInfo.windowDays}д): `
+        : "Расход: ";
       tdeePill.createSpan({ text: tdeeLbl });
       tdeePill.createEl("strong", { text: fmt(tdeeInfo.tdee, 0, 0) + " ккал" });
     }
@@ -1634,9 +1444,34 @@ function parseNum(v) {
       targetPill.createEl("strong", { text: fmt(targets.targetKcal, 0, 0) + " ккал" });
     }
     if (targets.targetProteinG) {
-      const protPill = right.createSpan({ cls: "dh-goal-pill" });
-      protPill.createSpan({ text: `Белок (${targets.proteinPerKg} г/кг): ` });
+      const protPill = right.createSpan({
+        cls: "dh-goal-pill",
+        attr: { title: `Минимум белка: ${targets.proteinPerKg} г/кг` }
+      });
+      protPill.createSpan({ text: "Б " });
       protPill.createEl("strong", { text: `≥ ${targets.targetProteinG} г` });
+    }
+    if (targets.targetFatMaxG) {
+      const fatTooltip = `Потолок жиров (${targets.fatMaxPerKg} г/кг), минимум для гормонов ~${targets.targetFatMinG} г`;
+      const fatPill = right.createSpan({
+        cls: "dh-goal-pill",
+        attr: { title: fatTooltip }
+      });
+      fatPill.createSpan({ text: "Ж " });
+      fatPill.createEl("strong", { text: `≤ ${targets.targetFatMaxG} г` });
+    }
+    if (targets.targetCarbsG) {
+      const carbsTooltip = mode === "bulk"
+        ? "Минимум углеводов — остаток калорий для энергии на тренировках"
+        : mode === "cut"
+          ? "Ориентир потолка углеводов (если жиров меньше — можно чуть больше углеводов)"
+          : "Остаток калорий после белка и жиров";
+      const carbsPill = right.createSpan({
+        cls: "dh-goal-pill",
+        attr: { title: carbsTooltip }
+      });
+      carbsPill.createSpan({ text: "У " });
+      carbsPill.createEl("strong", { text: `${targets.carbsPrefix}${targets.targetCarbsG} г` });
     }
     if (tdeeInfo.weeklyDeltaKg != null) {
       const d = tdeeInfo.weeklyDeltaKg;
@@ -1647,236 +1482,6 @@ function parseNum(v) {
     }
   };
   renderGoalBar();
-
-  const stats = root.createDiv({
-    cls: "dh-grid",
-    attr: {
-      style: "display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; position: relative; z-index: 30; overflow: visible;"
-    }
-  });
-
-  let activePinnedCard = null;
-
-  function createMinimalCard({ label, value, deltaBadge, accent, rows }) {
-    const c = stats.createDiv({
-      cls: "dh-card dh-health-stat-card",
-      attr: {
-        role: "button",
-        "aria-expanded": "false"
-      }
-    });
-    c.style.setProperty("--card-accent", accent);
-
-    c.createDiv({ cls: "dh-card-label", text: label });
-
-    const valRow = c.createDiv({ cls: "dh-health-stat-valrow" });
-    valRow.createDiv({ cls: "dh-card-value", text: value });
-
-    if (deltaBadge) {
-      valRow.createSpan({
-        cls: "dh-health-stat-delta",
-        text: deltaBadge.text,
-        attr: {
-          style: "color: " + deltaBadge.color + "; background: " + deltaBadge.bg + ";"
-        }
-      });
-    } else {
-      valRow.createSpan({
-        cls: "dh-health-stat-delta is-empty",
-        text: "—"
-      });
-    }
-
-    const popover = c.createDiv({ cls: "dh-health-stat-popover" });
-
-    rows.forEach((r, idx) => {
-      const rowEl = popover.createDiv({
-        cls: "dh-health-pop-row" + (idx > 0 ? " has-sep" : "")
-      });
-
-      rowEl.createSpan({ cls: "dh-health-pop-k", text: r.k });
-
-      if (r.minMax) {
-        const mmWrap = rowEl.createDiv({ cls: "dh-health-pop-mm" });
-        mmWrap.createSpan({
-          cls: "dh-health-pop-tag" + (r.neutralMinMax ? "" : " is-min"),
-          text: "мин " + r.minMax.min
-        });
-        mmWrap.createSpan({
-          cls: "dh-health-pop-tag" + (r.neutralMinMax ? "" : " is-max"),
-          text: "макс " + r.minMax.max
-        });
-      } else {
-        rowEl.createSpan({
-          cls: "dh-health-pop-v",
-          text: r.v,
-          attr: r.vColor ? { style: "color: " + r.vColor + ";" } : {}
-        });
-      }
-    });
-
-    const setVisualState = (isOpen) => {
-      c.classList.toggle("is-open", isOpen);
-      popover.classList.toggle("is-open", isOpen);
-      c.setAttribute("aria-expanded", String(isOpen));
-    };
-
-    c.onmousedown = (e) => e.preventDefault();
-
-    c.onpointerenter = (e) => {
-      if (e.pointerType === "mouse") setVisualState(true);
-    };
-    c.onpointerleave = (e) => {
-      if (e.pointerType === "mouse" && activePinnedCard !== c) setVisualState(false);
-    };
-
-    c.onclick = (e) => {
-      e.stopPropagation();
-      if (activePinnedCard === c) {
-        activePinnedCard = null;
-        setVisualState(false);
-      } else {
-        if (activePinnedCard) activePinnedCard._closePopover?.();
-        activePinnedCard = c;
-        setVisualState(true);
-      }
-    };
-
-    c._closePopover = () => setVisualState(false);
-  }
-
-  if (window.__dhHealthDocCleanup) {
-    try { window.__dhHealthDocCleanup(); } catch (_) {}
-  }
-  const closePinnedOnOutside = (e) => {
-    if (activePinnedCard && !activePinnedCard.contains(e.target)) {
-      activePinnedCard._closePopover?.();
-      activePinnedCard = null;
-    }
-  };
-  const closePinnedOnEsc = (e) => {
-    if (e.key === "Escape" && activePinnedCard) {
-      activePinnedCard._closePopover?.();
-      activePinnedCard = null;
-    }
-  };
-  document.addEventListener("click", closePinnedOnOutside);
-  document.addEventListener("keydown", closePinnedOnEsc);
-  window.__dhHealthDocCleanup = () => {
-    document.removeEventListener("click", closePinnedOnOutside);
-    document.removeEventListener("keydown", closePinnedOnEsc);
-  };
-
-  const lastWeightVal = lastISO ? weight.get(lastISO) : null;
-  const prevWeightVal = prevISO ? weight.get(prevISO) : null;
-  const lastWeightDelta = lastWeightVal != null && prevWeightVal != null
-    ? formatWeightDelta(lastWeightVal - prevWeightVal)
-    : null;
-
-  createMinimalCard({
-    label: "Последний вес",
-    value: lastWeightVal != null ? fmt(lastWeightVal, 1, 1) + " кг" : "—",
-    deltaBadge: lastWeightDelta,
-    accent: "#e5a158",
-    rows: lastISO
-      ? [
-          { k: "Дата замера", v: dv.date(lastISO).toFormat("dd.MM.yyyy") },
-          {
-            k: "Предыдущий замер",
-            v: prevISO ? fmt(prevWeightVal, 1, 1) + " кг · " + dv.date(prevISO).toFormat("dd.MM.yyyy") : "Нет данных",
-            vColor: prevISO ? undefined : "var(--text-muted)"
-          },
-          {
-            k: "К предыдущему замеру",
-            v: lastWeightDelta ? lastWeightDelta.text : "Нет данных",
-            vColor: lastWeightDelta ? lastWeightDelta.color : "var(--text-muted)"
-          }
-        ]
-      : [
-          { k: "Данные", v: "Взвешиваний пока нет", vColor: "var(--text-muted)" }
-        ]
-  });
-
-  const hasEnoughWeight = wCur7.length >= MIN_WEEK_DAYS && wPrev7.length >= MIN_WEEK_DAYS;
-  const weightWeekDelta = hasEnoughWeight ? formatWeightDelta(wCurMean - wPrevMean) : null;
-
-  createMinimalCard({
-    label: "Средний вес · 7 дней",
-    value: wCurMean !== null ? fmt(wCurMean, 1, 1) + " кг" : "—",
-    deltaBadge: weightWeekDelta,
-    accent: "#599ed6",
-    rows: hasEnoughWeight
-      ? [
-          { k: "Текущие 7 дн. (" + curWeekRange + ")", v: fmt(wCurMean, 1, 1) + " кг · " + wCur7.length + "/7 дн." },
-          { k: "Разброс", minMax: { min: fmt(Math.min(...wCur7), 1, 1), max: fmt(Math.max(...wCur7), 1, 1) } },
-          { k: "Пред. 7 дн. (" + prevWeekRange + ")", v: fmt(wPrevMean, 1, 1) + " кг · " + wPrev7.length + "/7 дн." }
-        ]
-      : [
-          { k: "Статус", v: "Недостаточно данных для сравнения", vColor: "#e5a158" },
-          { k: "Текущие 7 дн. (" + curWeekRange + ")", v: wCur7.length + "/7 дн. (нужно ≥" + MIN_WEEK_DAYS + ")" },
-          ...(wCur7.length
-            ? [{ k: "Разброс", minMax: { min: fmt(Math.min(...wCur7), 1, 1), max: fmt(Math.max(...wCur7), 1, 1) } }]
-            : []),
-          {
-            k: "Пред. 7 дн. (" + prevWeekRange + ")",
-            v: (wPrevMean !== null ? fmt(wPrevMean, 1, 1) + " кг · " : "") + wPrev7.length + "/7 дн. (нужно ≥" + MIN_WEEK_DAYS + ")"
-          }
-        ]
-  });
-
-const hasEnoughCal = cCur7.length >= MIN_WEEK_DAYS && cPrev7.length >= MIN_WEEK_DAYS;
-const calWeekDelta = hasEnoughCal ? formatCaloriesDelta(cCurMean - cPrevMean) : null;
-
-// БЖУ за 7 дней: среднее, доля в калориях БЖУ (4/9/4 ккал на грамм) и сдвиг к прошлой неделе
-const macroDefs = [
-{ k: "Белки", cur: pCur7, prev: spanCompleted(proteins, 8, 7), kcal: 4 },
-{ k: "Жиры", cur: fCur7, prev: spanCompleted(fats, 8, 7), kcal: 9 },
-{ k: "Углеводы", cur: uCur7, prev: spanCompleted(carbs, 8, 7), kcal: 4 }
-].map(m => ({ ...m, mean: average(m.cur), prevMean: average(m.prev) }));
-
-const macroKcalTotal = macroDefs.reduce((s, m) => s + (m.mean ?? 0) * m.kcal, 0);
-
-const macroRows = macroDefs.map(m => {
-if (m.mean === null) {
-return { k: m.k, v: "нет данных", vColor: "var(--text-muted)" };
-}
-const share = macroKcalTotal > 0 ? Math.round((m.mean * m.kcal / macroKcalTotal) * 100) : null;
-const hasDelta = m.cur.length >= MIN_WEEK_DAYS && m.prev.length >= MIN_WEEK_DAYS;
-const diff = hasDelta ? Math.round(m.mean - m.prevMean) : null;
-const deltaText = diff === null ? "" : diff === 0 ? " · 0 г" : " · " + (diff > 0 ? "+" : "−") + fmt(Math.abs(diff), 0, 0) + " г";
-return {
-k: m.k,
-v: fmt(m.mean, 0, 0) + " г" + (share !== null ? " · " + share + "%" : "") + deltaText
-};
-});
-
-createMinimalCard({
-label: "Средние калории · 7 дней",
-value: cCurMean !== null ? fmt(cCurMean, 0, 0) + " ккал" : "—",
-deltaBadge: calWeekDelta,
-accent: "#69b5aa",
-rows: hasEnoughCal
-? [
-{ k: "Текущие 7 дн. (" + curWeekRange + ")", v: fmt(cCurMean, 0, 0) + " ккал · " + cCur7.length + "/7 дн." },
-{ k: "Разброс", minMax: { min: fmt(Math.min(...cCur7), 0, 0), max: fmt(Math.max(...cCur7), 0, 0) }, neutralMinMax: true },
-...macroRows,
-{ k: "Пред. 7 дн. (" + prevWeekRange + ")", v: fmt(cPrevMean, 0, 0) + " ккал · " + cPrev7.length + "/7 дн." }
-]
-: [
-{ k: "Статус", v: "Недостаточно данных для сравнения", vColor: "#e5a158" },
-{ k: "Текущие 7 дн. (" + curWeekRange + ")", v: cCur7.length + "/7 дн. (нужно ≥" + MIN_WEEK_DAYS + ")" },
-...(cCur7.length
-? [{ k: "Разброс", minMax: { min: fmt(Math.min(...cCur7), 0, 0), max: fmt(Math.max(...cCur7), 0, 0) }, neutralMinMax: true }]
-: []),
-...macroRows,
-{
-k: "Пред. 7 дн. (" + prevWeekRange + ")",
-v: (cPrevMean !== null ? fmt(cPrevMean, 0, 0) + " ккал · " : "") + cPrev7.length + "/7 дн. (нужно ≥" + MIN_WEEK_DAYS + ")"
-}
-]
-});
-
-ensureHealthStyles();
 
   // Очистка анимации счётчика при перерисовке блока динамики
   if (window.__dhDynCountRaf) {
@@ -2421,6 +2026,7 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
 
     const dayCals = [];
     const dayProts = [];
+    const dayFats = [];
     const byFood = new Map();
     let totalMealKcal = 0;
     let totalMealProt = 0;
@@ -2431,6 +2037,7 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
     for (const iso of periodISOs) {
       if (calories.has(iso)) dayCals.push({ iso, val: calories.get(iso) });
       if (proteins.has(iso)) dayProts.push({ iso, val: proteins.get(iso) });
+      if (fats.has(iso)) dayFats.push({ iso, val: fats.get(iso) });
       const list = mealsByDate.get(iso);
       if (!list || !list.length) continue;
       loggedMealDays += 1;
@@ -2476,6 +2083,10 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
 
     const avgCalP = average(dayCals.map(d => d.val));
     const avgProtP = average(dayProts.map(d => d.val));
+    const avgFatP = average(dayFats.map(d => d.val));
+    const fatWarnTxt = targets.targetFatMaxG && avgFatP && avgFatP > targets.targetFatMaxG + 5
+      ? ` Жиры в среднем выше потолка (${fmt(avgFatP, 0, 0)} г при лимите ${targets.targetFatMaxG} г).`
+      : "";
     const protGoalG = targets.targetProteinG || 130;
     const protOkDays = dayProts.filter(d => d.val >= protGoalG * 0.92).length;
     const eveningShare = timedKcal > 0 ? Math.round((eveningKcal / timedKcal) * 100) : null;
@@ -2532,7 +2143,7 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
       const eveTxt = eveningShare !== null && eveningShare >= 38
         ? ` ${eveningShare}% калорий приходится на вечер после 20:00.`
         : "";
-      calloutText.textContent = diffTxt + protTxt + eveTxt;
+      calloutText.textContent = diffTxt + protTxt + fatWarnTxt + eveTxt;
     } else if (mode === "bulk") {
       calloutTitle.textContent = "Фокус на наборе";
       const diffTxt = avgCalP && targets.targetKcal
@@ -2544,14 +2155,14 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
         ? dayCals.filter(d => d.val < targets.targetKcal * 0.9).length
         : 0;
       const gapTxt = lowCalDays >= 3 ? ` За ${nutPeriod} дн. было ${lowCalDays} дн. с заметным недобором.` : "";
-      calloutText.textContent = diffTxt + gapTxt;
+      calloutText.textContent = diffTxt + gapTxt + fatWarnTxt;
     } else {
       calloutTitle.textContent = "Фокус на поддержании";
       const diffTxt = avgCalP && targets.targetKcal
         ? `Среднее ${fmt(avgCalP, 0, 0)} ккал при ориентире ${fmt(targets.targetKcal, 0, 0)} ккал.`
         : "Держи ровный суточный ритм и стабильный белок.";
       const protTxt = avgProtP ? ` Белок в среднем ${fmt(avgProtP, 0, 0)} г/день.` : "";
-      calloutText.textContent = diffTxt + protTxt;
+      calloutText.textContent = diffTxt + protTxt + fatWarnTxt;
     }
 
     if (foods.length > 0) {
