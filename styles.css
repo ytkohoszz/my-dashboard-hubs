@@ -3222,7 +3222,7 @@
     }
     .dashboard-home .dh-muscle-row {
       display: grid;
-      grid-template-columns: 74px minmax(0, 1fr) 68px;
+      grid-template-columns: 74px minmax(0, 1fr) 40px;
       align-items: center;
       gap: 8px;
       font-size: 0.76rem;

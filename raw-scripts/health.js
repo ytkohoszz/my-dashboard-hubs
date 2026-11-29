@@ -1219,7 +1219,7 @@ function ensureHealthStyles() {
     }
     .dashboard-home .dh-muscle-row {
       display: grid;
-      grid-template-columns: 74px minmax(0, 1fr) 68px;
+      grid-template-columns: 74px minmax(0, 1fr) 40px;
       align-items: center;
       gap: 8px;
       font-size: 0.76rem;
@@ -4359,15 +4359,15 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
     if (focusOverride === "auto") {
       let restReason = "";
       if (streakDays >= 3) {
-        restReason = `${streakDays} силовых дня подряд — телу и ЦНС нужен день восстановления.`;
+        restReason = `${streakDays} силовых дня подряд`;
       } else if (yesterday && yesterday.difficulty === 5) {
-        restReason = "Вчера была предельная тренировка (5/5) — сегодня лучше полностью восстановиться.";
+        restReason = "Вчера предельная тренировка (5/5)";
       } else if (streakDays >= 2 && yesterday && yesterday.difficulty != null && yesterday.difficulty >= 4) {
-        restReason = `2 силовых дня подряд, вчера была тяжёлая тренировка (${yesterday.difficulty}/5) — день отдыха пойдёт на пользу.`;
+        restReason = `2 дня подряд · вчера сложность ${yesterday.difficulty}/5`;
       } else if (mode === "cut" && streakDays >= 2) {
-        restReason = "На сушке после 2 силовых дней подряд важнее отдых, чтобы не просели рабочие веса.";
+        restReason = "2 силовых дня подряд на сушке";
       } else if (!pull.isFresh && !push.isFresh && !legs.isFresh) {
-        restReason = "Основные мышечные группы ещё восстанавливаются после последних тренировок.";
+        restReason = "Основные группы ещё восстанавливаются";
       }
 
       if (restReason) {
@@ -4395,9 +4395,9 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
             ? `${cSets} раундов по ~${formatWorkDuration(workVal)}`
             : `${cSets} подх. по ~${fmt(workVal)} ${cardioEx.unit}`;
           const prevValsTxt = ref.values.map(v => (isTimedCardio ? formatWorkDuration(v) : fmt(v))).join("·");
-          const cardioWhy = mode === "cut"
-            ? "Опционально: лёгкое кардио поможет удержать дефицит без нагрузки на ЦНС."
-            : "По желанию: спокойное кардио для тонуса и восстановления.";
+          const cardioWhy = cardioEx.daysSince >= 7
+            ? `Не делал ${cardioEx.daysSince} дн.`
+            : "";
 
           return {
             kind: "rest",
@@ -4750,15 +4750,15 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
 
       let why = "";
       if (best.reasonTag === "step_up") {
-        why = `На более лёгком весе повторы выросли — пора поднять нагрузку до ${t.label.toLowerCase()}.`;
+        why = `Повторы выросли — шаг на ${t.label.toLowerCase()}`;
       } else if (t.daysSince >= 14) {
-        why = `${lastSess.date.toFormat("dd.MM")} был вес ${lastWLabel}, а ${t.label.toLowerCase()} не делал ${t.daysSince} дн. — волна на выносливость и разгрузку связок.`;
+        why = `${t.label} не делал ${t.daysSince} дн.`;
       } else if (best.reasonTag === "plateau_switch") {
-        why = `Смена веса для пробоя плато и нового стимула роста.`;
+        why = "Смена веса после плато";
       } else if (t.weight !== lastTopW && lastWasHard) {
-        why = `${lastSess.date.toFormat("dd.MM")} была тяжёлая работа (${lastWLabel}) — сегодня волна на ${t.label.toLowerCase()} для качественного объёма.`;
+        why = `После тяжёлой с ${lastWLabel}`;
       } else if (t.weight !== lastTopW) {
-        why = `Волновая ротация: чередуем ${lastWLabel} и ${t.label.toLowerCase()} для стабильной прогрессии.`;
+        why = `Чередование с ${lastWLabel}`;
       }
       return { tier: t, why };
     };
@@ -4847,7 +4847,12 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         ex,
         activeTier,
         recommendedTier: recTier,
-        whyText: activeTier.weight === recTier.weight ? recWhy : "",
+        whyText:
+          activeTier.weight === recTier.weight
+            ? recWhy
+            : activeTier.daysSince >= 14
+              ? `${activeTier.label} не делал ${activeTier.daysSince} дн.`
+              : "",
         strategyTag: primary.strategyTag,
         blocks: [primary]
       });
@@ -4904,13 +4909,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       .sort((a, b) => b.daysSince - a.daysSince || b.recent90Count - a.recent90Count)[0];
 
     if (matchingSkill && !plannedGroups.some(g => g.ex.name === matchingSkill.name)) {
-      plannedGroups.unshift(
-        buildExtraGroup(
-          matchingSkill,
-          "Скилл · в начале",
-          "Ставим первым блоком на свежую ЦНС перед основной базой."
-        )
-      );
+      plannedGroups.unshift(buildExtraGroup(matchingSkill, "Скилл · в начале", ""));
     }
 
     const matchingAccessory = accessoryExercises
@@ -4934,13 +4933,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       !plannedGroups.some(g => g.ex.name === matchingAccessory.name) &&
       estimateSessionMinutes(allCurrentBlocks()) <= 58
     ) {
-      plannedGroups.push(
-        buildExtraGroup(
-          matchingAccessory,
-          "Добивка · кор/хват",
-          "Короткий финальный блок после основной работы."
-        )
-      );
+      plannedGroups.push(buildExtraGroup(matchingAccessory, "Добивка", ""));
     }
 
     // Дотягиваем общую длительность тренировки до реального минимума (≥ 45 мин) за счёт основной базы
@@ -5094,17 +5087,11 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       upper_mix: { short: "Верх", full: "Сегодня: Верх (тяги + жимы)" }
     };
     const metaTitle = focusTitles[chosenFocus] || { short: "Тренировка", full: "План на сегодня" };
-    const modeNote = mode === "cut"
-      ? " На сушке держим рабочие веса без отказа."
-      : mode === "bulk"
-        ? " На наборе цель — прибавить повторение в рабочих подходах."
-        : "";
-
     return {
       kind: "workout",
       shortLabel: metaTitle.short,
       title: metaTitle.full,
-      reason: reason + modeNote,
+      reason: "",
       estMinutes: totalEstMin,
       totalSets: totalPlannedSets,
       items,
@@ -5176,7 +5163,9 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         text: `~${rec.estMinutes} мин · ${rec.totalSets} подх.`
       });
     }
-    advTitleCol.createDiv({ cls: "dh-adv-reason", text: rec.reason });
+    if (rec.reason) {
+      advTitleCol.createDiv({ cls: "dh-adv-reason", text: rec.reason });
+    }
 
     // Переключатель фокуса: Авто / Верх / Ноги
     const focusSeg = advHead.createDiv({ cls: "dh-seg-group" });
@@ -5208,11 +5197,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         if (item.strategyTag) {
           titleWrap.createSpan({ cls: "dh-adv-tag", text: item.strategyTag });
         }
-        top.createSpan({ cls: "dh-adv-item-load", text: item.loadSummary });
 
-        if (item.whyText) {
-          row.createDiv({ cls: "dh-adv-why", text: item.whyText });
-        }
         if (item.uiBlocks && item.uiBlocks.length > 0) {
           const blocksWrap = row.createDiv({ cls: "dh-adv-blocks" });
           item.uiBlocks.forEach(bl => {
@@ -5221,7 +5206,9 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
             line.createSpan({ cls: "dh-adv-block-right", text: bl.right });
           });
         }
-        row.createDiv({ cls: "dh-adv-item-sub", text: item.subText });
+        if (item.whyText) {
+          row.createDiv({ cls: "dh-adv-item-sub", text: item.whyText });
+        }
 
         if (item.tiers && item.tiers.length > 1) {
           const tiersRow = row.createDiv({ cls: "dh-adv-tiers" });
@@ -5283,7 +5270,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
     const mSection = wiBody.createDiv({ cls: "dh-ins-section" });
     const mHead = mSection.createDiv({ cls: "dh-ins-section-head" });
     mHead.createSpan({ cls: "dh-ins-section-title", text: "Эффективные подходы в неделю" });
-    mHead.createSpan({ cls: "dh-ins-section-meta", text: `за ${wiPeriod} дн. · осн. 1.0 · втор. 0.5` });
+    mHead.createSpan({ cls: "dh-ins-section-meta", text: `за ${wiPeriod} дн.` });
 
     const mGrid = mSection.createDiv({ cls: "dh-muscle-grid" });
     perWeekList.forEach(item => {
@@ -5295,7 +5282,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         cls: "dh-muscle-fill" + (item.weekly === 0 ? " is-zero" : item.weekly < 4 ? " is-low" : "")
       });
       fill.style.width = `${item.weekly > 0 ? Math.max(6, pct) : 0}%`;
-      row.createSpan({ cls: "dh-muscle-val", text: `${fmt(item.weekly)} /нед` });
+      row.createSpan({ cls: "dh-muscle-val", text: fmt(item.weekly) });
     });
   };
 
