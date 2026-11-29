@@ -1544,16 +1544,21 @@ function ensureHealthStyles() {
       align-items: flex-start;
       justify-content: space-between;
       gap: 8px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+    }
+    .dashboard-home .dh-adv-head .dh-seg-group {
+      flex-shrink: 0;
     }
     .dashboard-home .dh-adv-title-col {
+      flex: 1 1 0;
       display: flex;
       flex-direction: column;
       gap: 3px;
       min-width: 0;
     }
     .dashboard-home .dh-adv-title {
-      display: inline-flex;
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 6px;
       font-size: 0.88rem;
