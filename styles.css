@@ -3167,6 +3167,231 @@
       border-left: none;
     }
 
+    /* === Панель режима цели и аналитические острова === */
+    .dashboard-home .dh-goal-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      border-radius: calc(var(--radius-ml, 14px) + 2px);
+      background: var(--trans-faint-05, var(--background-secondary));
+      box-shadow:
+        inset 0 2px 0 0 color-mix(in oklab, var(--goal-accent, var(--interactive-accent)) 65%, transparent),
+        var(--glass-base-m, none),
+        0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)),
+        var(--shadow-setting-items, none);
+      -electron-corner-smoothing: var(--corner-smoothing, 60%);
+    }
+    .dashboard-home .dh-goal-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .dashboard-home .dh-goal-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.84rem;
+      font-weight: var(--font-semibold, 600);
+      color: var(--color-base-100, var(--text-normal));
+    }
+    .dashboard-home .dh-goal-metrics {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .dashboard-home .dh-goal-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: var(--pill-radius, var(--radius-l, 18px));
+      background: var(--background-primary);
+      box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
+      font-size: 0.74rem;
+      font-weight: var(--font-semi-medium, 500);
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+    }
+    .dashboard-home .dh-goal-pill strong {
+      color: var(--color-base-100, var(--text-normal));
+      font-weight: var(--font-semibold, 600);
+    }
+    .dashboard-home .dh-goal-pill.is-accent {
+      background: color-mix(in oklab, var(--goal-accent, var(--interactive-accent)) 14%, var(--background-primary));
+      box-shadow: inset 0 0 0 0.5px color-mix(in oklab, var(--goal-accent, var(--interactive-accent)) 45%, transparent);
+      color: var(--goal-accent, var(--interactive-accent));
+    }
+    .dashboard-home .dh-goal-pill.is-accent strong {
+      color: var(--goal-accent, var(--interactive-accent));
+    }
+
+    .dashboard-home .dh-health-insights-layout {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .dashboard-home .dh-health-insights-layout > * {
+      min-width: 0;
+    }
+    .dashboard-home .dh-ins-callout {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm, 10px);
+      background: color-mix(in oklab, var(--callout-color, var(--interactive-accent)) 10%, var(--background-primary));
+      box-shadow: inset 0 0 0 0.5px color-mix(in oklab, var(--callout-color, var(--interactive-accent)) 35%, transparent);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.78rem;
+      line-height: 1.4;
+      color: var(--text-normal);
+    }
+    .dashboard-home .dh-ins-callout-title {
+      font-weight: var(--font-semibold, 600);
+      color: var(--callout-color, var(--text-normal));
+    }
+    .dashboard-home .dh-ins-section {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding-top: 8px;
+      border-top: 1px solid var(--trans-faint-20, var(--background-modifier-border));
+    }
+    .dashboard-home .dh-ins-section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .dashboard-home .dh-ins-section-title {
+      font-size: 0.76rem;
+      font-weight: var(--font-semibold, 600);
+      color: var(--icon-color, var(--text-muted));
+    }
+    .dashboard-home .dh-ins-section-meta {
+      font-size: 0.72rem;
+      color: var(--text-faint);
+      font-variant-numeric: tabular-nums;
+    }
+    .dashboard-home .dh-ins-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .dashboard-home .dh-ins-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: var(--radius-s, 8px);
+      background: var(--background-primary);
+      box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
+      font-size: 0.78rem;
+    }
+    .dashboard-home .dh-ins-row-main {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .dashboard-home .dh-ins-row-name {
+      font-weight: var(--font-semibold, 600);
+      color: var(--color-base-100, var(--text-normal));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dashboard-home .dh-ins-row-sub {
+      font-size: 0.71rem;
+      color: var(--icon-color, var(--text-muted));
+      font-variant-numeric: tabular-nums;
+    }
+    .dashboard-home .dh-ins-badge {
+      flex-shrink: 0;
+      padding: 2px 8px;
+      border-radius: var(--pill-radius, var(--radius-l, 18px));
+      font-size: 0.72rem;
+      font-weight: var(--font-semibold, 600);
+      font-variant-numeric: tabular-nums;
+      background: var(--pill-background, var(--code-background));
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .dashboard-home .dh-ins-badge.is-good {
+      color: var(--color-green, #4aab80);
+      background: color-mix(in oklab, var(--color-green, #4aab80) 14%, transparent);
+    }
+    .dashboard-home .dh-ins-badge.is-warn {
+      color: var(--color-orange, #e5a158);
+      background: color-mix(in oklab, var(--color-orange, #e5a158) 14%, transparent);
+    }
+    .dashboard-home .dh-ins-badge.is-bad {
+      color: var(--color-red, #d85b57);
+      background: color-mix(in oklab, var(--color-red, #d85b57) 14%, transparent);
+    }
+    .dashboard-home .dh-muscle-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .dashboard-home .dh-muscle-row {
+      display: grid;
+      grid-template-columns: 74px minmax(0, 1fr) 68px;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.76rem;
+    }
+    .dashboard-home .dh-muscle-name {
+      color: var(--text-normal);
+      font-weight: var(--font-semi-medium, 500);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dashboard-home .dh-muscle-track {
+      height: 7px;
+      border-radius: var(--radius-l, 18px);
+      background: var(--background-primary);
+      box-shadow: inset 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border));
+      overflow: hidden;
+    }
+    .dashboard-home .dh-muscle-fill {
+      height: 100%;
+      border-radius: var(--radius-l, 18px);
+      background: var(--color-blue, #599ed6);
+      transition: width 220ms var(--vl-ease-out, ease-out);
+    }
+    .dashboard-home .dh-muscle-fill.is-low {
+      background: var(--color-orange, #e5a158);
+    }
+    .dashboard-home .dh-muscle-fill.is-zero {
+      background: var(--color-red, #d85b57);
+    }
+    .dashboard-home .dh-muscle-val {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: var(--icon-color, var(--text-muted));
+      font-size: 0.72rem;
+    }
+    .dashboard-home .dh-ins-kpis {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 920px) {
+      .dashboard-home .dh-health-insights-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
     /* === Адаптивность и iPadOS / Touch === */
     body.is-mobile .dashboard-home button.dh-dyn-pill,
     body.is-tablet .dashboard-home button.dh-dyn-pill {

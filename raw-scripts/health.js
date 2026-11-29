@@ -24,6 +24,172 @@ function getWorkoutPlugin() {
   return app.plugins?.plugins?.["my-workout-companion"] ?? null;
 }
 
+const HEALTH_GOAL_PATH = "_system/health-goal.json";
+const HEALTH_MUSCLE_GROUPS = ["Спина", "Грудь", "Плечи", "Бицепс", "Трицепс", "Хват", "Кор", "Ноги"];
+const HEALTH_GOAL_META = {
+  cut: { label: "Сушка", kcalDelta: -400, proteinPerKg: 2.0, accent: "var(--color-orange, #e5a158)" },
+  maintain: { label: "Поддержание", kcalDelta: 0, proteinPerKg: 1.8, accent: "var(--color-blue, #599ed6)" },
+  bulk: { label: "Набор", kcalDelta: 250, proteinPerKg: 1.8, accent: "var(--color-green, #4aab80)" }
+};
+
+const DEFAULT_EXERCISE_MUSCLES = {
+  "Выходы силой": { primary: ["Спина", "Грудь", "Трицепс"], secondary: ["Плечи", "Хват"] },
+  "Подтягивания": { primary: ["Спина"], secondary: ["Бицепс", "Хват"] },
+  "Высокие подтягивания": { primary: ["Спина"], secondary: ["Бицепс", "Хват", "Плечи"] },
+  "Брусья": { primary: ["Грудь", "Трицепс"], secondary: ["Плечи"] },
+  "Брусья на кольцах": { primary: ["Грудь", "Трицепс"], secondary: ["Плечи", "Кор"] },
+  "Жим на брусьях": { primary: ["Грудь", "Трицепс"], secondary: ["Плечи"] },
+  "Жим на кольцах": { primary: ["Грудь", "Трицепс"], secondary: ["Плечи", "Кор"] },
+  "Подтягивания на кольцах": { primary: ["Спина"], secondary: ["Бицепс", "Хват"] },
+  "Подводящие к выходу на кольцах": { primary: ["Спина", "Хват"], secondary: ["Бицепс", "Грудь", "Трицепс"] },
+  "Отжимания на кольцах": { primary: ["Грудь"], secondary: ["Трицепс", "Плечи", "Кор"] },
+  "Отжимания от пола": { primary: ["Грудь"], secondary: ["Трицепс", "Плечи", "Кор"] },
+  "Приседания": { primary: ["Ноги"], secondary: ["Кор"] },
+  "Выпады": { primary: ["Ноги"], secondary: ["Кор"] },
+  "Подъёмы на носки": { primary: ["Ноги"], secondary: [] },
+  "Вис на турнике": { primary: ["Хват"], secondary: ["Спина", "Плечи"] },
+  "Передний вис": { primary: ["Спина", "Кор"], secondary: ["Хват", "Плечи"] },
+  "Уголок на турнике": { primary: ["Кор"], secondary: ["Хват", "Плечи"] },
+  "Уголок на паралетсах": { primary: ["Кор"], secondary: ["Трицепс", "Плечи"] }
+};
+
+const MEAL_LINE_REGEX = /^[-*]\s*(?:(\d{1,2}:\d{2})\s*[·•|]\s*)?(.+?)\s*[·•|]\s*([\d.,]+)\s*(г|мл|шт|порц\.?)?\s*[·•|]\s*([\d.,]+)\s*ккал(?:\s*[·•|]\s*Б:\s*([\d.,]+)\s*г?\s*[·•|]\s*Ж:\s*([\d.,]+)\s*г?\s*[·•|]\s*У:\s*([\d.,]+)\s*г?)?/i;
+
+async function loadHealthGoalConfig() {
+  const fallback = { version: 1, mode: "maintain", cutDeltaKcal: -400, bulkDeltaKcal: 250 };
+  try {
+    const adapter = app.vault.adapter;
+    if (await adapter.exists(HEALTH_GOAL_PATH)) {
+      const raw = await adapter.read(HEALTH_GOAL_PATH);
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        const mode = ["cut", "maintain", "bulk"].includes(parsed.mode) ? parsed.mode : "maintain";
+        return { ...fallback, ...parsed, mode };
+      }
+    }
+  } catch {}
+  return fallback;
+}
+
+async function saveHealthGoalConfig(config) {
+  try {
+    const adapter = app.vault.adapter;
+    if (!(await adapter.exists("_system"))) {
+      try { await app.vault.createFolder("_system"); } catch {}
+    }
+    await adapter.write(HEALTH_GOAL_PATH, JSON.stringify(config, null, 2));
+  } catch {}
+}
+
+function parseMealsFromDiaryContent(content) {
+  const meals = [];
+  if (!content) return meals;
+  const lines = content.split(/\r?\n/);
+  let inNutrition = false;
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (/^#{1,6}\s+/.test(line)) {
+      inNutrition = /^#{1,6}\s+Питание\b/i.test(line);
+      continue;
+    }
+    if (!inNutrition || !line) continue;
+    const m = line.match(MEAL_LINE_REGEX);
+    if (!m) continue;
+    const toN = (s) => {
+      if (s == null || s === "") return null;
+      const n = Number(String(s).replace(",", "."));
+      return Number.isFinite(n) ? n : null;
+    };
+    const timeStr = m[1] || "";
+    const name = (m[2] || "").trim();
+    const amount = toN(m[3]);
+    const unit = (m[4] || "г").toLowerCase();
+    const kcal = toN(m[5]);
+    const p = toN(m[6]) ?? 0;
+    const f = toN(m[7]) ?? 0;
+    const c = toN(m[8]) ?? 0;
+    if (!name || kcal == null || kcal <= 0) continue;
+    let hour = null;
+    if (/^\d{1,2}:\d{2}$/.test(timeStr)) {
+      const h = Number(timeStr.split(":")[0]);
+      if (Number.isInteger(h) && h >= 0 && h <= 23) hour = h;
+    }
+    meals.push({ timeStr, hour, name, amount: amount ?? 0, unit, kcal, p, f, c });
+  }
+  return meals;
+}
+
+function computeActualTdee(today, weightMap, caloriesMap, fallbackCalorieGoal) {
+  const span = (map, startOffset, length) => {
+    const out = [];
+    for (let i = 0; i < length; i++) {
+      const iso = today.minus({ days: startOffset + i }).toISODate();
+      if (map.has(iso)) out.push(map.get(iso));
+    }
+    return out;
+  };
+  const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+
+  // Сначала пробуем окно 28 дней (14д против пред. 14д), затем 14 дней (7д против пред. 7д)
+  const windows = [
+    { half: 14, minW: 4, minC: 10 },
+    { half: 7, minW: 4, minC: 5 }
+  ];
+  for (const w of windows) {
+    const wRecent = span(weightMap, 1, w.half);
+    const wPrev = span(weightMap, 1 + w.half, w.half);
+    const cSpan = span(caloriesMap, 1, w.half * 2);
+    if (wRecent.length >= w.minW && wPrev.length >= w.minW && cSpan.length >= w.minC) {
+      const recentMean = avg(wRecent);
+      const prevMean = avg(wPrev);
+      const avgCal = avg(cSpan);
+      const weeklyDeltaKg = (recentMean - prevMean) / (w.half / 7);
+      const rawTdee = avgCal - (weeklyDeltaKg * 7700) / 7;
+      if (Number.isFinite(rawTdee) && rawTdee >= 1200 && rawTdee <= 5500 && Math.abs(weeklyDeltaKg) <= 2.0) {
+        return {
+          tdee: Math.round(rawTdee / 10) * 10,
+          source: "actual",
+          windowDays: w.half * 2,
+          avgCal: Math.round(avgCal),
+          weeklyDeltaKg: Math.round(weeklyDeltaKg * 100) / 100
+        };
+      }
+    }
+  }
+
+  const c14 = span(caloriesMap, 1, 14);
+  const cAvg = avg(c14);
+  const base = fallbackCalorieGoal || (cAvg ? Math.round(cAvg / 10) * 10 : null);
+  return {
+    tdee: base,
+    source: fallbackCalorieGoal ? "goal" : cAvg ? "avg" : "none",
+    windowDays: 14,
+    avgCal: cAvg ? Math.round(cAvg) : null,
+    weeklyDeltaKg: null
+  };
+}
+
+function resolveGoalTargets(mode, tdeeInfo, lastWeightKg, goalConfig) {
+  const meta = HEALTH_GOAL_META[mode] || HEALTH_GOAL_META.maintain;
+  const delta =
+    mode === "cut"
+      ? (typeof goalConfig?.cutDeltaKcal === "number" ? goalConfig.cutDeltaKcal : meta.kcalDelta)
+      : mode === "bulk"
+        ? (typeof goalConfig?.bulkDeltaKcal === "number" ? goalConfig.bulkDeltaKcal : meta.kcalDelta)
+        : 0;
+  const targetKcal = tdeeInfo?.tdee ? Math.max(1400, Math.round((tdeeInfo.tdee + delta) / 10) * 10) : null;
+  const targetProteinG = lastWeightKg ? Math.round(lastWeightKg * meta.proteinPerKg) : null;
+  return {
+    mode,
+    label: meta.label,
+    accent: meta.accent,
+    deltaKcal: delta,
+    proteinPerKg: meta.proteinPerKg,
+    targetKcal,
+    targetProteinG
+  };
+}
+
 function createHealthSvgNode(parent, tagName, attributes = {}) {
   const node = document.createElementNS("http://www.w3.org/2000/svg", tagName);
   for (const [name, value] of Object.entries(attributes)) {
@@ -915,6 +1081,231 @@ function ensureHealthStyles() {
       border-left: none;
     }
 
+    /* === Панель режима цели и аналитические острова === */
+    .dashboard-home .dh-goal-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      border-radius: calc(var(--radius-ml, 14px) + 2px);
+      background: var(--trans-faint-05, var(--background-secondary));
+      box-shadow:
+        inset 0 2px 0 0 color-mix(in oklab, var(--goal-accent, var(--interactive-accent)) 65%, transparent),
+        var(--glass-base-m, none),
+        0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)),
+        var(--shadow-setting-items, none);
+      -electron-corner-smoothing: var(--corner-smoothing, 60%);
+    }
+    .dashboard-home .dh-goal-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .dashboard-home .dh-goal-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.84rem;
+      font-weight: var(--font-semibold, 600);
+      color: var(--color-base-100, var(--text-normal));
+    }
+    .dashboard-home .dh-goal-metrics {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .dashboard-home .dh-goal-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: var(--pill-radius, var(--radius-l, 18px));
+      background: var(--background-primary);
+      box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
+      font-size: 0.74rem;
+      font-weight: var(--font-semi-medium, 500);
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+    }
+    .dashboard-home .dh-goal-pill strong {
+      color: var(--color-base-100, var(--text-normal));
+      font-weight: var(--font-semibold, 600);
+    }
+    .dashboard-home .dh-goal-pill.is-accent {
+      background: color-mix(in oklab, var(--goal-accent, var(--interactive-accent)) 14%, var(--background-primary));
+      box-shadow: inset 0 0 0 0.5px color-mix(in oklab, var(--goal-accent, var(--interactive-accent)) 45%, transparent);
+      color: var(--goal-accent, var(--interactive-accent));
+    }
+    .dashboard-home .dh-goal-pill.is-accent strong {
+      color: var(--goal-accent, var(--interactive-accent));
+    }
+
+    .dashboard-home .dh-health-insights-layout {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .dashboard-home .dh-health-insights-layout > * {
+      min-width: 0;
+    }
+    .dashboard-home .dh-ins-callout {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm, 10px);
+      background: color-mix(in oklab, var(--callout-color, var(--interactive-accent)) 10%, var(--background-primary));
+      box-shadow: inset 0 0 0 0.5px color-mix(in oklab, var(--callout-color, var(--interactive-accent)) 35%, transparent);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.78rem;
+      line-height: 1.4;
+      color: var(--text-normal);
+    }
+    .dashboard-home .dh-ins-callout-title {
+      font-weight: var(--font-semibold, 600);
+      color: var(--callout-color, var(--text-normal));
+    }
+    .dashboard-home .dh-ins-section {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding-top: 8px;
+      border-top: 1px solid var(--trans-faint-20, var(--background-modifier-border));
+    }
+    .dashboard-home .dh-ins-section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .dashboard-home .dh-ins-section-title {
+      font-size: 0.76rem;
+      font-weight: var(--font-semibold, 600);
+      color: var(--icon-color, var(--text-muted));
+    }
+    .dashboard-home .dh-ins-section-meta {
+      font-size: 0.72rem;
+      color: var(--text-faint);
+      font-variant-numeric: tabular-nums;
+    }
+    .dashboard-home .dh-ins-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .dashboard-home .dh-ins-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: var(--radius-s, 8px);
+      background: var(--background-primary);
+      box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
+      font-size: 0.78rem;
+    }
+    .dashboard-home .dh-ins-row-main {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .dashboard-home .dh-ins-row-name {
+      font-weight: var(--font-semibold, 600);
+      color: var(--color-base-100, var(--text-normal));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dashboard-home .dh-ins-row-sub {
+      font-size: 0.71rem;
+      color: var(--icon-color, var(--text-muted));
+      font-variant-numeric: tabular-nums;
+    }
+    .dashboard-home .dh-ins-badge {
+      flex-shrink: 0;
+      padding: 2px 8px;
+      border-radius: var(--pill-radius, var(--radius-l, 18px));
+      font-size: 0.72rem;
+      font-weight: var(--font-semibold, 600);
+      font-variant-numeric: tabular-nums;
+      background: var(--pill-background, var(--code-background));
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .dashboard-home .dh-ins-badge.is-good {
+      color: var(--color-green, #4aab80);
+      background: color-mix(in oklab, var(--color-green, #4aab80) 14%, transparent);
+    }
+    .dashboard-home .dh-ins-badge.is-warn {
+      color: var(--color-orange, #e5a158);
+      background: color-mix(in oklab, var(--color-orange, #e5a158) 14%, transparent);
+    }
+    .dashboard-home .dh-ins-badge.is-bad {
+      color: var(--color-red, #d85b57);
+      background: color-mix(in oklab, var(--color-red, #d85b57) 14%, transparent);
+    }
+    .dashboard-home .dh-muscle-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .dashboard-home .dh-muscle-row {
+      display: grid;
+      grid-template-columns: 74px minmax(0, 1fr) 68px;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.76rem;
+    }
+    .dashboard-home .dh-muscle-name {
+      color: var(--text-normal);
+      font-weight: var(--font-semi-medium, 500);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dashboard-home .dh-muscle-track {
+      height: 7px;
+      border-radius: var(--radius-l, 18px);
+      background: var(--background-primary);
+      box-shadow: inset 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border));
+      overflow: hidden;
+    }
+    .dashboard-home .dh-muscle-fill {
+      height: 100%;
+      border-radius: var(--radius-l, 18px);
+      background: var(--color-blue, #599ed6);
+      transition: width 220ms var(--vl-ease-out, ease-out);
+    }
+    .dashboard-home .dh-muscle-fill.is-low {
+      background: var(--color-orange, #e5a158);
+    }
+    .dashboard-home .dh-muscle-fill.is-zero {
+      background: var(--color-red, #d85b57);
+    }
+    .dashboard-home .dh-muscle-val {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: var(--icon-color, var(--text-muted));
+      font-size: 0.72rem;
+    }
+    .dashboard-home .dh-ins-kpis {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 920px) {
+      .dashboard-home .dh-health-insights-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
     /* === Адаптивность и iPadOS / Touch === */
     body.is-mobile .dashboard-home button.dh-dyn-pill,
     body.is-tablet .dashboard-home button.dh-dyn-pill {
@@ -980,7 +1371,7 @@ function ensureHealthStyles() {
 // ========================================================
 // МОДУЛЬ 1: ВЕС, КАЛОРИИ, БЖУ И ПАНЕЛЬ СЕГОДНЯШНЕГО ДНЯ
 // ========================================================
-function renderHealthStats() {
+async function renderHealthStats(sharedCtx) {
   const SOURCE = '"' + DIARY_FOLDER_NAME + '"';
   const MIN_WEEK_DAYS = 4;
 
@@ -1145,7 +1536,84 @@ function parseNum(v) {
     embedEl.style.zIndex = "30";
   }
 
+  const tdeeInfo = computeActualTdee(today, weight, calories, calorieGoal);
+  const lastWeightForCtx = lastISO ? weight.get(lastISO) : null;
+  if (sharedCtx) {
+    sharedCtx.weightByDate = weight;
+    sharedCtx.lastWeightKg = lastWeightForCtx;
+    sharedCtx.tdeeInfo = tdeeInfo;
+    sharedCtx.calorieGoal = calorieGoal;
+    sharedCtx.cCurMean = cCurMean;
+  }
+
   const root = dv.container.createDiv({ cls: "dh", attr: { style: "overflow: visible;" } });
+
+  // Панель выбора цели (Сушка / Поддержание / Набор) + расчётный TDEE
+  const goalBar = root.createDiv({ cls: "dh-goal-bar" });
+  const renderGoalBar = () => {
+    const mode = sharedCtx?.goalConfig?.mode || "maintain";
+    const targets = resolveGoalTargets(mode, tdeeInfo, lastWeightForCtx, sharedCtx?.goalConfig);
+    goalBar.style.setProperty("--goal-accent", targets.accent);
+    goalBar.replaceChildren();
+
+    const left = goalBar.createDiv({ cls: "dh-goal-left" });
+    const titleEl = left.createSpan({ cls: "dh-goal-title" });
+    renderHealthIcon(titleEl, "target", "dh-icon dh-icon-title");
+    titleEl.createSpan({ text: "Режим" });
+
+    const seg = left.createDiv({ cls: "dh-seg-group" });
+    ["cut", "maintain", "bulk"].forEach(mKey => {
+      const btn = seg.createEl("button", {
+        cls: "dh-seg-item" + (mode === mKey ? " is-active" : ""),
+        text: HEALTH_GOAL_META[mKey].label,
+        attr: { type: "button" }
+      });
+      btn.onclick = async () => {
+        if (!sharedCtx || sharedCtx.goalConfig.mode === mKey) return;
+        const nextTargets = resolveGoalTargets(mKey, tdeeInfo, lastWeightForCtx, sharedCtx.goalConfig);
+        sharedCtx.goalConfig = {
+          ...sharedCtx.goalConfig,
+          version: 1,
+          mode: mKey,
+          estimatedTdee: tdeeInfo.tdee,
+          targetCalories: nextTargets.targetKcal,
+          targetProteinG: nextTargets.targetProteinG,
+          updatedAt: todayISO
+        };
+        await saveHealthGoalConfig(sharedCtx.goalConfig);
+        renderGoalBar();
+        sharedCtx.notifyGoalChange();
+      };
+    });
+
+    const right = goalBar.createDiv({ cls: "dh-goal-metrics" });
+    if (tdeeInfo.tdee) {
+      const tdeePill = right.createSpan({ cls: "dh-goal-pill" });
+      const tdeeLbl = tdeeInfo.source === "actual"
+        ? `Факт. TDEE (${tdeeInfo.windowDays}д): `
+        : "Ориентир расхода: ";
+      tdeePill.createSpan({ text: tdeeLbl });
+      tdeePill.createEl("strong", { text: fmt(tdeeInfo.tdee, 0, 0) + " ккал" });
+    }
+    if (targets.targetKcal) {
+      const targetPill = right.createSpan({ cls: "dh-goal-pill is-accent" });
+      targetPill.createSpan({ text: "Цель: " });
+      targetPill.createEl("strong", { text: fmt(targets.targetKcal, 0, 0) + " ккал" });
+    }
+    if (targets.targetProteinG) {
+      const protPill = right.createSpan({ cls: "dh-goal-pill" });
+      protPill.createSpan({ text: `Белок (${targets.proteinPerKg} г/кг): ` });
+      protPill.createEl("strong", { text: `≥ ${targets.targetProteinG} г` });
+    }
+    if (tdeeInfo.weeklyDeltaKg != null) {
+      const d = tdeeInfo.weeklyDeltaKg;
+      const sign = d > 0 ? "+" : d < 0 ? "−" : "";
+      const trendPill = right.createSpan({ cls: "dh-goal-pill" });
+      trendPill.createSpan({ text: "Темп: " });
+      trendPill.createEl("strong", { text: `${sign}${fmt(Math.abs(d), 2, 2)} кг/нед` });
+    }
+  };
+  renderGoalBar();
 
   const stats = root.createDiv({
     cls: "dh-grid",
@@ -1839,6 +2307,303 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
 
   renderDynamicPanel();
 
+  // ========================================================
+  // ОСТРОВ: ПАТТЕРНЫ ПИТАНИЯ (ИЗ СЕКЦИИ ## Питание И FRONTMATTER)
+  // ========================================================
+  const insightsLayout = root.createDiv({ cls: "dh-health-insights-layout" });
+  const nutUiState = (() => {
+    try {
+      const raw = localStorage.getItem("dh-health-nut-patterns-v1");
+      return raw ? JSON.parse(raw) : {};
+    } catch { return {}; }
+  })();
+
+  let nutPeriod = [14, 30].includes(nutUiState.period) ? nutUiState.period : 14;
+  const nutPanel = insightsLayout.createEl("details", {
+    cls: "dh-dyn-panel dh-nut-patterns-panel",
+    attr: { style: "--dh-block-accent: #69b5aa;" }
+  });
+  nutPanel.open = nutUiState.open === true;
+
+  const persistNutState = () => {
+    try {
+      localStorage.setItem("dh-health-nut-patterns-v1", JSON.stringify({
+        period: nutPeriod,
+        open: nutPanel.open
+      }));
+    } catch {}
+  };
+
+  const nutSummary = nutPanel.createEl("summary", { cls: "dh-dyn-summary" });
+  const nutTitleWrap = nutSummary.createDiv({ cls: "dh-dyn-summary-title" });
+  nutTitleWrap.createSpan({ cls: "dh-dyn-chevron", text: "▶" });
+  renderHealthIcon(nutTitleWrap, "utensils", "dh-icon dh-icon-title");
+  nutTitleWrap.createSpan({ text: "Паттерны питания" });
+  const nutSummaryMeta = nutSummary.createSpan({ cls: "dh-dyn-summary-meta" });
+
+  const nutBody = nutPanel.createDiv({ cls: "dh-dyn-body" });
+
+  // Загружаем записи секции ## Питание за последние 30 дней один раз
+  const mealsByDate = new Map();
+  for (let i = 0; i < 30; i++) {
+    const iso = today.minus({ days: i }).toISODate();
+    const page = byDate.get(iso);
+    if (!page) continue;
+    const tFile = app.vault.getAbstractFileByPath(page.file.path);
+    if (!tFile) continue;
+    try {
+      const content = await app.vault.cachedRead(tFile);
+      const parsedMeals = parseMealsFromDiaryContent(content);
+      if (parsedMeals.length) mealsByDate.set(iso, parsedMeals);
+    } catch {}
+  }
+
+  const renderNutritionPatterns = () => {
+    const mode = sharedCtx?.goalConfig?.mode || "maintain";
+    const targets = resolveGoalTargets(mode, tdeeInfo, lastWeightForCtx, sharedCtx?.goalConfig);
+    nutPanel.style.setProperty("--dh-block-accent", targets.accent);
+    nutBody.replaceChildren();
+
+    // Шапка переключателя периода
+    const topRow = nutBody.createDiv({ cls: "dh-seg-row" });
+    const pGroup = topRow.createDiv({ cls: "dh-seg-group" });
+    [14, 30].forEach(days => {
+      const b = pGroup.createEl("button", {
+        cls: "dh-seg-item" + (nutPeriod === days ? " is-active" : ""),
+        text: `${days} дн.`,
+        attr: { type: "button" }
+      });
+      b.onclick = () => {
+        if (nutPeriod === days) return;
+        nutPeriod = days;
+        persistNutState();
+        renderNutritionPatterns();
+      };
+    });
+
+    const periodISOs = [];
+    for (let i = 1; i <= nutPeriod; i++) {
+      periodISOs.push(today.minus({ days: i }).toISODate());
+    }
+
+    const dayCals = [];
+    const dayProts = [];
+    const byFood = new Map();
+    let totalMealKcal = 0;
+    let totalMealProt = 0;
+    let eveningKcal = 0;
+    let timedKcal = 0;
+    let loggedMealDays = 0;
+
+    for (const iso of periodISOs) {
+      if (calories.has(iso)) dayCals.push({ iso, val: calories.get(iso) });
+      if (proteins.has(iso)) dayProts.push({ iso, val: proteins.get(iso) });
+      const list = mealsByDate.get(iso);
+      if (!list || !list.length) continue;
+      loggedMealDays += 1;
+      const seenToday = new Set();
+      for (const m of list) {
+        totalMealKcal += m.kcal;
+        totalMealProt += m.p;
+        if (m.hour !== null) {
+          timedKcal += m.kcal;
+          if (m.hour >= 20) eveningKcal += m.kcal;
+        }
+        const normKey = m.name.toLowerCase().replace(/\s+/g, " ").trim();
+        let agg = byFood.get(normKey);
+        if (!agg) {
+          agg = {
+            name: m.name,
+            kcal: 0,
+            p: 0,
+            f: 0,
+            c: 0,
+            grams: 0,
+            gramKcal: 0,
+            count: 0,
+            days: 0
+          };
+          byFood.set(normKey, agg);
+        }
+        agg.kcal += m.kcal;
+        agg.p += m.p;
+        agg.f += m.f;
+        agg.c += m.c;
+        agg.count += 1;
+        if ((m.unit === "г" || m.unit === "мл") && m.amount > 0) {
+          agg.grams += m.amount;
+          agg.gramKcal += m.kcal;
+        }
+        if (!seenToday.has(normKey)) {
+          seenToday.add(normKey);
+          agg.days += 1;
+        }
+      }
+    }
+
+    const avgCalP = average(dayCals.map(d => d.val));
+    const avgProtP = average(dayProts.map(d => d.val));
+    const protGoalG = targets.targetProteinG || 130;
+    const protOkDays = dayProts.filter(d => d.val >= protGoalG * 0.92).length;
+    const eveningShare = timedKcal > 0 ? Math.round((eveningKcal / timedKcal) * 100) : null;
+
+    nutSummaryMeta.textContent = loggedMealDays > 0
+      ? `${nutPeriod} дн. · ${byFood.size} прод.`
+      : `${nutPeriod} дн. · нет записей`;
+
+    if (dayCals.length === 0 && loggedMealDays === 0) {
+      nutBody.createDiv({
+        cls: "dh-chart-empty",
+        text: "За выбранный период нет записей питания в ежедневнике."
+      });
+      return;
+    }
+
+    // Компактные KPI
+    const kpiRow = nutBody.createDiv({ cls: "dh-ins-kpis" });
+    [
+      ["Дни с белком", dayProts.length ? `${protOkDays}/${dayProts.length}` : "—"],
+      ["После 20:00", eveningShare !== null ? `${eveningShare}% ккал` : "—"],
+      ["Разброс ккал", dayCals.length >= 2 ? `${fmt(Math.min(...dayCals.map(d => d.val)), 0, 0)}–${fmt(Math.max(...dayCals.map(d => d.val)), 0, 0)}` : "—"]
+    ].forEach(([k, v]) => {
+      const box = kpiRow.createDiv({ cls: "dh-chart-stat" });
+      box.createSpan({ cls: "dh-chart-stat-k", text: k });
+      box.createSpan({ cls: "dh-chart-stat-v", text: v });
+    });
+
+    const foods = [...byFood.values()].map(item => {
+      const kcalPer100g = item.grams >= 30 ? Math.round((item.gramKcal / item.grams) * 100) : null;
+      const protPer100Kcal = item.kcal > 0 ? Math.round((item.p / item.kcal) * 1000) / 10 : 0;
+      const kcalShare = totalMealKcal > 0 ? Math.round((item.kcal / totalMealKcal) * 100) : 0;
+      const protShare = totalMealProt > 0 ? Math.round((item.p / totalMealProt) * 100) : 0;
+      const avgKcalPerDay = loggedMealDays > 0 ? Math.round(item.kcal / loggedMealDays) : 0;
+      return { ...item, kcalPer100g, protPer100Kcal, kcalShare, protShare, avgKcalPerDay };
+    });
+
+    // Рекомендация под текущий режим
+    const callout = nutBody.createDiv({ cls: "dh-ins-callout" });
+    callout.style.setProperty("--callout-color", targets.accent);
+    const calloutTitle = callout.createDiv({ cls: "dh-ins-callout-title" });
+    const calloutText = callout.createDiv();
+
+    if (mode === "cut") {
+      calloutTitle.textContent = "Фокус на сушке";
+      const diffTxt = avgCalP && targets.targetKcal
+        ? (avgCalP > targets.targetKcal + 80
+          ? `Сейчас в среднем +${fmt(avgCalP - targets.targetKcal, 0, 0)} ккал выше цели сушки.`
+          : `Средняя калорийность (${fmt(avgCalP, 0, 0)} ккал) укладывается в коридор дефицита.`)
+        : "Удерживай дефицит 300–500 ккал и белок от 2 г/кг.";
+      const protTxt = avgProtP && avgProtP < protGoalG * 0.92
+        ? ` Белок проседает (${fmt(avgProtP, 0, 0)} г при цели ${protGoalG} г).`
+        : "";
+      const eveTxt = eveningShare !== null && eveningShare >= 38
+        ? ` ${eveningShare}% калорий приходится на вечер после 20:00.`
+        : "";
+      calloutText.textContent = diffTxt + protTxt + eveTxt;
+    } else if (mode === "bulk") {
+      calloutTitle.textContent = "Фокус на наборе";
+      const diffTxt = avgCalP && targets.targetKcal
+        ? (avgCalP < targets.targetKcal - 100
+          ? `Недобор в среднем ${fmt(targets.targetKcal - avgCalP, 0, 0)} ккал/день до цели набора.`
+          : `Средняя калорийность (${fmt(avgCalP, 0, 0)} ккал) покрывает профицит.`)
+        : "Держи стабильный профицит +200–300 ккал без провалов по дням.";
+      const lowCalDays = targets.targetKcal
+        ? dayCals.filter(d => d.val < targets.targetKcal * 0.9).length
+        : 0;
+      const gapTxt = lowCalDays >= 3 ? ` За ${nutPeriod} дн. было ${lowCalDays} дн. с заметным недобором.` : "";
+      calloutText.textContent = diffTxt + gapTxt;
+    } else {
+      calloutTitle.textContent = "Фокус на поддержании";
+      const diffTxt = avgCalP && targets.targetKcal
+        ? `Среднее ${fmt(avgCalP, 0, 0)} ккал при ориентире ${fmt(targets.targetKcal, 0, 0)} ккал.`
+        : "Держи ровный суточный ритм и стабильный белок.";
+      const protTxt = avgProtP ? ` Белок в среднем ${fmt(avgProtP, 0, 0)} г/день.` : "";
+      calloutText.textContent = diffTxt + protTxt;
+    }
+
+    if (foods.length > 0) {
+      // Режимный список: на сушке — что проще урезать; иначе — главные источники калорий
+      const primarySection = nutBody.createDiv({ cls: "dh-ins-section" });
+      const psHead = primarySection.createDiv({ cls: "dh-ins-section-head" });
+      if (mode === "cut") {
+        psHead.createSpan({ cls: "dh-ins-section-title", text: "Что проще урезать на сушке" });
+        psHead.createSpan({ cls: "dh-ins-section-meta", text: "плотные / мало белка" });
+        const cutCandidates = foods
+          .filter(f => f.count >= 2 && ((f.kcalPer100g != null && f.kcalPer100g >= 220 && f.protPer100Kcal < 8) || (f.protPer100Kcal < 5.5 && f.kcalShare >= 4)))
+          .sort((a, b) => b.kcal - a.kcal)
+          .slice(0, 4);
+        const listEl = primarySection.createDiv({ cls: "dh-ins-list" });
+        if (cutCandidates.length) {
+          cutCandidates.forEach(item => {
+            const row = listEl.createDiv({ cls: "dh-ins-row" });
+            const main = row.createDiv({ cls: "dh-ins-row-main" });
+            main.createDiv({ cls: "dh-ins-row-name", text: item.name });
+            const denseTxt = item.kcalPer100g ? `${item.kcalPer100g} ккал/100г · ` : "";
+            main.createDiv({
+              cls: "dh-ins-row-sub",
+              text: `${denseTxt}${item.days} дн. · ~${item.avgKcalPerDay} ккал/день · Б ${item.protPer100Kcal} г/100ккал`
+            });
+            row.createSpan({
+              cls: "dh-ins-badge is-warn",
+              text: `−${Math.round(item.avgKcalPerDay / 2)} ккал/д`
+            });
+          });
+        } else {
+          listEl.createDiv({
+            cls: "dh-ins-row-sub",
+            text: "Явных калорийных «утечек» не найдено — проще слегка уменьшить порции основных углеводов."
+          });
+        }
+      } else {
+        psHead.createSpan({
+          cls: "dh-ins-section-title",
+          text: mode === "bulk" ? "Основа калорий (опора набора)" : "Главные источники калорий"
+        });
+        psHead.createSpan({ cls: "dh-ins-section-meta", text: `${loggedMealDays} дн. с логом` });
+        const topKcal = [...foods].sort((a, b) => b.kcal - a.kcal).slice(0, 5);
+        const listEl = primarySection.createDiv({ cls: "dh-ins-list" });
+        topKcal.forEach(item => {
+          const row = listEl.createDiv({ cls: "dh-ins-row" });
+          const main = row.createDiv({ cls: "dh-ins-row-main" });
+          main.createDiv({ cls: "dh-ins-row-name", text: item.name });
+          main.createDiv({
+            cls: "dh-ins-row-sub",
+            text: `${item.days} дн. · ~${item.avgKcalPerDay} ккал/день · Б ${Math.round(item.p / item.count)} г/приём`
+          });
+          row.createSpan({ cls: "dh-ins-badge", text: `${item.kcalShare}% ккал` });
+        });
+      }
+
+      // Топ источников белка
+      const protSection = nutBody.createDiv({ cls: "dh-ins-section" });
+      const prHead = protSection.createDiv({ cls: "dh-ins-section-head" });
+      prHead.createSpan({ cls: "dh-ins-section-title", text: "Главные источники белка" });
+      prHead.createSpan({ cls: "dh-ins-section-meta", text: "доля и плотность" });
+      const topProt = [...foods].filter(f => f.p > 0).sort((a, b) => b.p - a.p).slice(0, 4);
+      const prList = protSection.createDiv({ cls: "dh-ins-list" });
+      topProt.forEach(item => {
+        const row = prList.createDiv({ cls: "dh-ins-row" });
+        const main = row.createDiv({ cls: "dh-ins-row-main" });
+        main.createDiv({ cls: "dh-ins-row-name", text: item.name });
+        main.createDiv({
+          cls: "dh-ins-row-sub",
+          text: `${item.days} дн. · ${item.protPer100Kcal} г белка на 100 ккал`
+        });
+        row.createSpan({
+          cls: "dh-ins-badge" + (item.protPer100Kcal >= 10 ? " is-good" : ""),
+          text: `${item.protShare}% белка`
+        });
+      });
+    }
+  };
+
+  nutPanel.ontoggle = () => persistNutState();
+  renderNutritionPatterns();
+  sharedCtx?.onGoalChange(() => {
+    renderGoalBar();
+    renderNutritionPatterns();
+  });
+
   if (problems.length) {
     const box = root.createEl("details", { cls: "dh-details", attr: { style: "margin-top: 10px;" } });
     box.createEl("summary", { text: "Ошибки в записях · " + problems.length });
@@ -1849,7 +2614,7 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
 // ========================================================
 // МОДУЛЬ 2: ВИТРИНА ТРЕНИРОВОК (MY-WORKOUT-COMPANION + РЕКОРДЫ И ИСТОРИЯ)
 // ========================================================
-async function renderWorkoutsHub() {
+async function renderWorkoutsHub(sharedCtx) {
   const KNOWLEDGE_FOLDER = "Знания";
   const SOURCE = '"' + KNOWLEDGE_FOLDER + '"';
   const HISTORY_LIMIT = 20;
@@ -2075,10 +2840,12 @@ function formatLoadTextForSummary(loadType, w) {
   let todaySets = [];
   let todayTitle = "";
   let todayDurationMin = null;
+  let todayDifficulty = null;
   if (todayFile) {
     const fm = app.metadataCache.getFileCache(todayFile)?.frontmatter || {};
     todayTitle = text(fm.название_тренировки) || todayFile.basename;
     todayDurationMin = number(fm.длительность_мин);
+    todayDifficulty = number(fm.сложность_тренировки);
     try {
       const rawContent = await app.vault.read(todayFile);
       todaySets = parseSetsFromContent(rawContent);
@@ -2167,6 +2934,7 @@ function formatLoadTextForSummary(loadType, w) {
 
     const start = text(p.начало);
     const durationVal = isTodayLoaded && todayDurationMin !== null ? todayDurationMin : number(p.длительность_мин);
+    const difficultyVal = isTodayLoaded && todayDifficulty !== null ? todayDifficulty : number(p.сложность_тренировки);
     const groups = new Map();
 
     if (isTodayLoaded && todaySets.length > 0) {
@@ -2192,7 +2960,8 @@ function formatLoadTextForSummary(loadType, w) {
             date: d,
             start,
             title: todayTitle || text(p.название_тренировки) || p.file.name,
-            duration: durationVal
+            duration: durationVal,
+            difficulty: difficultyVal
           });
         }
         groups.get(s.key).values.push(s.reps);
@@ -2230,7 +2999,8 @@ function formatLoadTextForSummary(loadType, w) {
             date: d,
             start,
             title: text(p.название_тренировки) || p.file.name,
-            duration: durationVal
+            duration: durationVal,
+            difficulty: difficultyVal
           });
         }
         groups.get(spec.key).values.push(value);
@@ -2271,7 +3041,8 @@ function formatLoadTextForSummary(loadType, w) {
           date: today,
           start: "",
           title: todayTitle,
-          duration: todayDurationMin
+          duration: todayDurationMin,
+          difficulty: todayDifficulty
         });
       }
       groups.get(s.key).values.push(s.reps);
@@ -2913,6 +3684,374 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
     renderProgressBlock();
   }
 
+  // ========================================================
+  // ОСТРОВ: БАЛАНС МЫШЦ, ПРОГРЕСС УПРАЖНЕНИЙ И СВЯЗКА С ЦЕЛЬЮ
+  // ========================================================
+  const insightsLayout = dv.container.querySelector(".dh-health-insights-layout") || root.createDiv({ cls: "dh-health-insights-layout" });
+  const workoutMuscleMap = new Map();
+  for (const [exName, mObj] of Object.entries(DEFAULT_EXERCISE_MUSCLES)) {
+    workoutMuscleMap.set(exName.toLowerCase(), mObj);
+  }
+  for (const item of pluginCatalog) {
+    if (item && item.name && (Array.isArray(item.primaryMuscles) || Array.isArray(item.secondaryMuscles))) {
+      const pList = Array.isArray(item.primaryMuscles) ? item.primaryMuscles : [];
+      const sList = Array.isArray(item.secondaryMuscles) ? item.secondaryMuscles : [];
+      if (pList.length || sList.length) {
+        workoutMuscleMap.set(item.name.toLowerCase(), { primary: pList, secondary: sList });
+      }
+    }
+  }
+  const getMusclesForExercise = (name) => workoutMuscleMap.get(String(name || "").toLowerCase()) || { primary: [], secondary: [] };
+
+  const getNearestBodyweight = (targetDate) => {
+    const wMap = sharedCtx?.weightByDate;
+    if (!wMap || !wMap.size || !targetDate) return sharedCtx?.lastWeightKg ?? null;
+    for (let offset = 0; offset <= 7; offset++) {
+      const isoBack = targetDate.minus({ days: offset }).toISODate();
+      if (wMap.has(isoBack)) return wMap.get(isoBack);
+      if (offset > 0) {
+        const isoFwd = targetDate.plus({ days: offset }).toISODate();
+        if (wMap.has(isoFwd)) return wMap.get(isoFwd);
+      }
+    }
+    return sharedCtx?.lastWeightKg ?? null;
+  };
+
+  const wiUiState = (() => {
+    try {
+      const raw = localStorage.getItem("dh-health-workout-insights-v1");
+      return raw ? JSON.parse(raw) : {};
+    } catch { return {}; }
+  })();
+  let wiPeriod = [14, 30].includes(wiUiState.period) ? wiUiState.period : 14;
+
+  const wiPanel = insightsLayout.createEl("details", {
+    cls: "dh-ex-panel dh-workout-insights-panel",
+    attr: { style: "--dh-block-accent: #7e9ad9;" }
+  });
+  wiPanel.open = wiUiState.open === true;
+  const persistWiState = () => {
+    try {
+      localStorage.setItem("dh-health-workout-insights-v1", JSON.stringify({
+        period: wiPeriod,
+        open: wiPanel.open
+      }));
+    } catch {}
+  };
+
+  const wiSummary = wiPanel.createEl("summary", { cls: "dh-ex-summary" });
+  const wiTitleWrap = wiSummary.createDiv({ cls: "dh-ex-summary-title" });
+  wiTitleWrap.createSpan({ cls: "dh-ex-chevron", text: "▶" });
+  renderHealthIcon(wiTitleWrap, "activity", "dh-icon dh-icon-title");
+  wiTitleWrap.createSpan({ text: "Баланс мышц и прогресс" });
+  const wiSummaryMeta = wiSummary.createSpan({ cls: "dh-ex-summary-meta" });
+  const wiBody = wiPanel.createDiv({ cls: "dh-ex-body" });
+
+  // Расчёт статусов упражнений (рост / плато / спад / пауза)
+  const analyzeExerciseStatuses = () => {
+    const byEx = new Map();
+    for (const g of all) {
+      const k = `${g.name}|${g.variant}`;
+      if (!byEx.has(k)) byEx.set(k, []);
+      byEx.get(k).push(g);
+    }
+    const statuses = [];
+    for (const items of byEx.values()) {
+      const ordered = [...items].sort((a, b) => a.order - b.order);
+      if (!ordered.length) continue;
+      const latest = ordered[ordered.length - 1];
+      const daysAgo = Math.max(0, Math.round(today.diff(latest.date, "days").days));
+
+      if (daysAgo > 14) {
+        if (ordered.length >= 3 && daysAgo <= 75) {
+          statuses.push({
+            name: latest.name,
+            variant: latest.variant,
+            unit: latest.unit,
+            status: "paused",
+            label: `Пауза · ${daysAgo} дн.`,
+            detail: `Последний раз ${latest.date.toFormat("dd.MM")} (${fmt(latest.best)} ${latest.unit})`
+          });
+        }
+        continue;
+      }
+
+      const sameLoad = ordered.filter(
+        x => x.loadType === latest.loadType && (x.weight ?? -1) === (latest.weight ?? -1)
+      );
+      const prevAny = ordered.length >= 2 ? ordered[ordered.length - 2] : null;
+      const loadTag = latest.loadType === "weighted" && latest.weight != null
+        ? `+${fmt(latest.weight)} кг`
+        : latest.loadType === "bw"
+          ? "свой вес"
+          : "";
+
+      // Шаг вверх по рабочему весу
+      if (
+        prevAny &&
+        latest.loadType === "weighted" &&
+        (prevAny.weight ?? 0) < (latest.weight ?? 0) &&
+        sameLoad.length === 1
+      ) {
+        statuses.push({
+          name: latest.name,
+          variant: latest.variant,
+          unit: latest.unit,
+          status: "growth",
+          label: `Новый вес ${loadTag}`,
+          detail: `${fmt(latest.best)} ${latest.unit} (ранее ${prevAny.weight ? "+" + fmt(prevAny.weight) + " кг" : "свой вес"})`
+        });
+        continue;
+      }
+
+      if (sameLoad.length < 2) continue;
+      const prev = sameLoad[sameLoad.length - 2];
+      const bwNow = getNearestBodyweight(latest.date);
+      const bwPrev = getNearestBodyweight(prev.date);
+      const bwDelta = bwNow != null && bwPrev != null ? bwNow - bwPrev : 0;
+
+      const isGrowth =
+        latest.best > prev.best ||
+        (latest.best === prev.best && latest.total >= prev.total * 1.05);
+
+      const repDrop = prev.best - latest.best;
+      const isDrop =
+        latest.best < prev.best &&
+        (repDrop >= 2 || latest.best <= prev.best * 0.88) &&
+        latest.total < prev.total * 0.92 &&
+        !(bwDelta >= 1.5 && repDrop <= 2);
+
+      let isPlateau = false;
+      if (!isGrowth && !isDrop && sameLoad.length >= 3) {
+        const last3 = sameLoad.slice(-3);
+        const first3 = last3[0];
+        if (latest.best <= first3.best && latest.total <= first3.total * 1.03) {
+          isPlateau = true;
+        }
+      }
+
+      if (isDrop) {
+        statuses.push({
+          name: latest.name,
+          variant: latest.variant,
+          unit: latest.unit,
+          status: "drop",
+          label: "Спад",
+          detail: `${loadTag ? loadTag + " · " : ""}${fmt(prev.best)} → ${fmt(latest.best)} ${latest.unit}`
+        });
+      } else if (isPlateau) {
+        statuses.push({
+          name: latest.name,
+          variant: latest.variant,
+          unit: latest.unit,
+          status: "plateau",
+          label: "Плато · 3+ тр.",
+          detail: `${loadTag ? loadTag + " · " : ""}держится около ${fmt(latest.best)} ${latest.unit}`
+        });
+      } else if (isGrowth) {
+        statuses.push({
+          name: latest.name,
+          variant: latest.variant,
+          unit: latest.unit,
+          status: "growth",
+          label: "Рост",
+          detail: `${loadTag ? loadTag + " · " : ""}${fmt(prev.best)} → ${fmt(latest.best)} ${latest.unit}`
+        });
+      }
+    }
+    return statuses;
+  };
+
+  const renderWorkoutInsights = () => {
+    const mode = sharedCtx?.goalConfig?.mode || "maintain";
+    const targets = resolveGoalTargets(mode, sharedCtx?.tdeeInfo, sharedCtx?.lastWeightKg, sharedCtx?.goalConfig);
+    wiPanel.style.setProperty("--dh-block-accent", targets.accent);
+    wiBody.replaceChildren();
+
+    const topRow = wiBody.createDiv({ cls: "dh-seg-row" });
+    const pGroup = topRow.createDiv({ cls: "dh-seg-group" });
+    [14, 30].forEach(days => {
+      const b = pGroup.createEl("button", {
+        cls: "dh-seg-item" + (wiPeriod === days ? " is-active" : ""),
+        text: `${days} дн.`,
+        attr: { type: "button" }
+      });
+      b.onclick = () => {
+        if (wiPeriod === days) return;
+        wiPeriod = days;
+        persistWiState();
+        renderWorkoutInsights();
+      };
+    });
+
+    const periodStart = today.minus({ days: wiPeriod - 1 });
+    const periodItems = all.filter(g => g.date && g.date >= periodStart && g.date <= today);
+    const periodSessions = new Map(periodItems.map(g => [g.path, g]));
+    const weeks = wiPeriod / 7;
+
+    const muscleVolume = new Map(HEALTH_MUSCLE_GROUPS.map(m => [m, 0]));
+    let totalEffectiveSets = 0;
+    for (const g of periodItems) {
+      const setsCount = Array.isArray(g.values) ? g.values.length : 0;
+      if (!setsCount) continue;
+      const mInfo = getMusclesForExercise(g.name);
+      for (const m of mInfo.primary) {
+        if (muscleVolume.has(m)) {
+          muscleVolume.set(m, muscleVolume.get(m) + setsCount);
+          totalEffectiveSets += setsCount;
+        }
+      }
+      for (const m of mInfo.secondary) {
+        if (muscleVolume.has(m)) {
+          muscleVolume.set(m, muscleVolume.get(m) + setsCount * 0.5);
+        }
+      }
+    }
+
+    const perWeekList = HEALTH_MUSCLE_GROUPS.map(m => ({
+      name: m,
+      weekly: Math.round((muscleVolume.get(m) / weeks) * 10) / 10
+    }));
+    const maxWeekly = Math.max(8, ...perWeekList.map(x => x.weekly));
+    const laggingMuscles = perWeekList.filter(x => x.weekly < 4).map(x => x.name);
+
+    const diffs = [...periodSessions.values()]
+      .map(s => s.difficulty)
+      .filter(d => typeof d === "number" && d >= 1 && d <= 5);
+    const avgDifficulty = average(diffs);
+
+    const statuses = analyzeExerciseStatuses();
+    const drops = statuses.filter(s => s.status === "drop");
+    const plateaus = statuses.filter(s => s.status === "plateau");
+    const growths = statuses.filter(s => s.status === "growth");
+    const paused = statuses.filter(s => s.status === "paused");
+
+    wiSummaryMeta.textContent = periodSessions.size > 0
+      ? `${wiPeriod} дн. · отстают: ${laggingMuscles.length}`
+      : `${wiPeriod} дн. · нет тренировок`;
+
+    if (periodSessions.size === 0) {
+      wiBody.createDiv({
+        cls: "dh-chart-empty",
+        text: "За выбранный период тренировок не найдено."
+      });
+      return;
+    }
+
+    // Баланс тяги / жимы и сложность
+    const pullVol = perWeekList.find(x => x.name === "Спина")?.weekly ?? 0;
+    const pushVol = perWeekList.find(x => x.name === "Грудь")?.weekly ?? 0;
+    const legsVol = perWeekList.find(x => x.name === "Ноги")?.weekly ?? 0;
+    const ratioPullPush = pushVol > 0 ? Math.round((pullVol / pushVol) * 10) / 10 : null;
+
+    const kpiRow = wiBody.createDiv({ cls: "dh-ins-kpis" });
+    [
+      ["Тяги / Жимы", ratioPullPush !== null ? `${fmt(ratioPullPush)}:1` : (pullVol > 0 ? "только тяги" : "—")],
+      ["Ноги / нед.", `${fmt(legsVol)} подх.`],
+      ["Сложность", avgDifficulty !== null ? `${fmt(Math.round(avgDifficulty * 10) / 10)}/5` : "—"]
+    ].forEach(([k, v]) => {
+      const box = kpiRow.createDiv({ cls: "dh-chart-stat" });
+      box.createSpan({ cls: "dh-chart-stat-k", text: k });
+      box.createSpan({ cls: "dh-chart-stat-v", text: v });
+    });
+
+    // Рекомендация, связывающая тренировки с режимом питания
+    const callout = wiBody.createDiv({ cls: "dh-ins-callout" });
+    callout.style.setProperty("--callout-color", targets.accent);
+    const cTitle = callout.createDiv({ cls: "dh-ins-callout-title" });
+    const cText = callout.createDiv();
+
+    if (mode === "cut") {
+      cTitle.textContent = "Тренировки на сушке";
+      const parts = [];
+      if (drops.length > 0) {
+        parts.push(`На дефиците просели: ${drops.slice(0, 2).map(d => d.name).join(", ")}. Сохраняй рабочие веса, но срежь 1–2 подхода объёма.`);
+      } else {
+        parts.push("Силовые показатели держатся ровно — текущий дефицит переносится хорошо.");
+      }
+      if (avgDifficulty !== null && avgDifficulty >= 4.0) {
+        parts.push(`Средняя сложность высокая (${fmt(Math.round(avgDifficulty * 10) / 10)}/5) — оставь запас 1–2 повтора до отказа.`);
+      }
+      cText.textContent = parts.join(" ");
+    } else if (mode === "bulk") {
+      cTitle.textContent = "Тренировки на наборе";
+      const parts = [];
+      if (laggingMuscles.length > 0) {
+        parts.push(`Отстают по объёму (<4 подх./нед.): ${laggingMuscles.join(", ")}.`);
+      } else {
+        parts.push("Объём по всем группам ровный.");
+      }
+      if (plateaus.length > 0) {
+        parts.push(`В плато: ${plateaus.slice(0, 2).map(p => p.name).join(", ")} — попробуй добавить шаг веса или +1 подход.`);
+      }
+      cText.textContent = parts.join(" ");
+    } else {
+      cTitle.textContent = "Баланс нагрузки";
+      const parts = [];
+      if (laggingMuscles.length > 0) {
+        parts.push(`Низкий объём: ${laggingMuscles.join(", ")}.`);
+      } else {
+        parts.push("Все мышечные группы получают рабочий объём.");
+      }
+      if (ratioPullPush !== null && (ratioPullPush < 0.7 || ratioPullPush > 1.6)) {
+        parts.push(ratioPullPush < 0.7 ? "Жимов заметно больше тяг — добавь подтягивания." : "Тяг заметно больше жимов — добавь брусья/отжимания.");
+      }
+      cText.textContent = parts.join(" ");
+    }
+
+    // 8 групп мышц (эффективные подходы в неделю)
+    const mSection = wiBody.createDiv({ cls: "dh-ins-section" });
+    const mHead = mSection.createDiv({ cls: "dh-ins-section-head" });
+    mHead.createSpan({ cls: "dh-ins-section-title", text: "Эффективные подходы в неделю" });
+    mHead.createSpan({ cls: "dh-ins-section-meta", text: "осн. 1.0 · втор. 0.5" });
+
+    const mGrid = mSection.createDiv({ cls: "dh-muscle-grid" });
+    perWeekList.forEach(item => {
+      const row = mGrid.createDiv({ cls: "dh-muscle-row" });
+      row.createSpan({ cls: "dh-muscle-name", text: item.name });
+      const track = row.createDiv({ cls: "dh-muscle-track" });
+      const pct = Math.min(100, Math.round((item.weekly / maxWeekly) * 100));
+      const fill = track.createDiv({
+        cls: "dh-muscle-fill" + (item.weekly === 0 ? " is-zero" : item.weekly < 4 ? " is-low" : "")
+      });
+      fill.style.width = `${item.weekly > 0 ? Math.max(6, pct) : 0}%`;
+      row.createSpan({ cls: "dh-muscle-val", text: `${fmt(item.weekly)} /нед` });
+    });
+
+    // Статусы упражнений (приоритет: спад -> плато -> рост -> пауза)
+    const orderedStatuses = [...drops, ...plateaus, ...growths.slice(0, 3), ...paused.slice(0, 2)].slice(0, 6);
+    if (orderedStatuses.length > 0) {
+      const sSection = wiBody.createDiv({ cls: "dh-ins-section" });
+      const sHead = sSection.createDiv({ cls: "dh-ins-section-head" });
+      sHead.createSpan({ cls: "dh-ins-section-title", text: "Сигналы по упражнениям" });
+      sHead.createSpan({
+        cls: "dh-ins-section-meta",
+        text: `рост: ${growths.length} · плато: ${plateaus.length} · спад: ${drops.length}`
+      });
+      const sList = sSection.createDiv({ cls: "dh-ins-list" });
+      orderedStatuses.forEach(item => {
+        const row = sList.createDiv({ cls: "dh-ins-row" });
+        const main = row.createDiv({ cls: "dh-ins-row-main" });
+        const title = item.name + (item.variant !== "Основной" ? ` (${item.variant})` : "");
+        main.createDiv({ cls: "dh-ins-row-name", text: title });
+        main.createDiv({ cls: "dh-ins-row-sub", text: item.detail });
+        const badgeCls =
+          item.status === "growth"
+            ? " is-good"
+            : item.status === "drop"
+              ? " is-bad"
+              : item.status === "plateau"
+                ? " is-warn"
+                : "";
+        row.createSpan({ cls: "dh-ins-badge" + badgeCls, text: item.label });
+      });
+    }
+  };
+
+  wiPanel.ontoggle = () => persistWiState();
+  renderWorkoutInsights();
+  sharedCtx?.onGoalChange(() => renderWorkoutInsights());
+
   const dynamicRecords = sortedVariantGroups.filter(list => list[0].unit === "повт.");
 
   if (dynamicRecords.length) {
@@ -3030,9 +4169,29 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
   }
 }
 
-if (section === "all" || section === "stats") {
-  renderHealthStats();
-}
-if (section === "all" || section === "workouts") {
-  renderWorkoutsHub();
-}
+(async () => {
+  const goalListeners = [];
+  const sharedCtx = {
+    goalConfig: await loadHealthGoalConfig(),
+    weightByDate: new Map(),
+    lastWeightKg: null,
+    tdeeInfo: null,
+    calorieGoal: null,
+    cCurMean: null,
+    onGoalChange(fn) {
+      goalListeners.push(fn);
+    },
+    notifyGoalChange() {
+      for (const fn of goalListeners) {
+        try { fn(); } catch {}
+      }
+    }
+  };
+
+  if (section === "all" || section === "stats") {
+    await renderHealthStats(sharedCtx);
+  }
+  if (section === "all" || section === "workouts") {
+    await renderWorkoutsHub(sharedCtx);
+  }
+})();
