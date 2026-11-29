@@ -4528,9 +4528,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         return {
           left: `${wLabel} · ${serTxt} (MAX + ${subSets}×${b.workReps})`,
           right: `отдых ${formatRestShort(b.rest)}${betweenTxt}`,
-          target: b.seriesCount > 1
-            ? `${b.seriesCount}×(MAX+${subSets}×${b.workReps})`
-            : `MAX+${subSets}×${b.workReps}`
+          target: `MAX→${b.workReps}`
         };
       }
       if (b.kind === "max_plus_work") {
@@ -4540,9 +4538,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         return {
           left: `${wLabel} · ${serPrefix} (MAX + ${subSets}×${b.workReps} ${unit})`,
           right: `отдых ${formatRestShort(b.rest)}${betweenTxt}`,
-          target: b.seriesCount > 1
-            ? `${b.seriesCount}×(MAX+${subSets}×${b.workReps})`
-            : `MAX + ${subSets}×${b.workReps}`
+          target: `MAX→${b.workReps}`
         };
       }
       const serPrefix = b.seriesCount > 1 ? `${b.seriesCount} сер. × ${b.setsPerSeries}` : `${b.sets} подх.`;
@@ -4824,13 +4820,17 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
     for (const g of plannedGroups) {
       const uiBlocks = g.blocks.map(b => {
         const f = formatBlockUI(b, g.ex.unit);
-        presetPlan.push({
-          name: g.ex.name,
-          weight: b.weight,
-          sets: b.sets,
-          target: f.target,
-          rest: b.rest
-        });
+        const seriesTotal = Math.max(1, b.seriesCount || 1);
+        const setsPerCard = seriesTotal > 1 ? b.setsPerSeries : b.sets;
+        for (let sIdx = 0; sIdx < seriesTotal; sIdx++) {
+          presetPlan.push({
+            name: g.ex.name,
+            weight: b.weight,
+            sets: setsPerCard,
+            target: f.target,
+            rest: b.rest
+          });
+        }
         return f;
       });
 
