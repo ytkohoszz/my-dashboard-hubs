@@ -4174,8 +4174,13 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
   };
 
   const formatRestShort = (sec) => {
-    if (sec < 60) return `${sec} с`;
-    return sec % 60 === 0 ? `${sec / 60} мин` : `${(sec / 60).toFixed(1).replace(".", ",")} мин`;
+    const s = Math.max(0, Math.round(sec));
+    if (s < 60) return `${s} с`;
+    const mins = Math.floor(s / 60);
+    const rem = s % 60;
+    if (rem === 0) return `${mins} мин`;
+    if (rem === 30) return `${mins},5 мин`;
+    return `${mins} мин ${rem} с`;
   };
 
   const formatWorkDuration = (sec) => {
@@ -4192,6 +4197,23 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
     if (hasPull) return "pull";
     if (hasPush) return "push";
     return "other";
+  };
+
+  const getMovementPattern = (name) => {
+    const n = String(name || "").toLowerCase().trim();
+    if (/выход/i.test(n)) return "muscle_up";
+    if (/австралийск|горизонтальн|тяга/i.test(n)) return "horizontal_pull";
+    if (/подтягиван/i.test(n)) return "vertical_pull";
+    if (/брусь|жим на кольц/i.test(n)) return "dip";
+    if (/стойк|пайк|жим стоя|жим вверх/i.test(n)) return "vertical_push";
+    if (/отжиман/i.test(n)) return "horizontal_push";
+    if (/присед/i.test(n)) return "squat";
+    if (/выпад/i.test(n)) return "lunge";
+    if (/носк|икр/i.test(n)) return "calves";
+    if (/передний вис/i.test(n)) return "front_lever";
+    if (/уголок|подъ[её]м ног|пресс/i.test(n)) return "core";
+    if (/вис/i.test(n)) return "grip";
+    return n;
   };
 
   const resolveExerciseRole = (name, unit, bucket, medianVal) => {
@@ -4865,27 +4887,39 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       });
     };
 
+    const pickDistinctPatterns = (rankedList, limit) => {
+      const out = [];
+      const seen = new Set();
+      for (const ex of rankedList) {
+        const pat = getMovementPattern(ex.name);
+        if (seen.has(pat)) continue;
+        seen.add(pat);
+        out.push(ex);
+        if (out.length >= limit) break;
+      }
+      return out;
+    };
+
     const rankedUpperBoth = rankForRotation(upperBoth);
     const selectedExercises = [];
 
     if (chosenFocus === "legs") {
       const regularLegs = legs.pool.filter(e => e.recent90Count >= 2 || e.daysSince <= 14);
       const legsBase = regularLegs.length ? regularLegs : legs.pool;
-      const list = [...legsBase]
-        .sort((a, b) => order(a.name) - order(b.name) || b.totalSessions - a.totalSessions)
-        .slice(0, 3);
-      selectedExercises.push(...list);
+      const sortedLegs = [...legsBase]
+        .sort((a, b) => order(a.name) - order(b.name) || b.totalSessions - a.totalSessions);
+      selectedExercises.push(...pickDistinctPatterns(sortedLegs, highFatigue ? 2 : 3));
     } else if (chosenFocus === "pull") {
-      selectedExercises.push(...rankForRotation(pull.pool).slice(0, 2));
+      selectedExercises.push(...pickDistinctPatterns(rankForRotation(pull.pool), highFatigue ? 1 : 2));
     } else if (chosenFocus === "push") {
       const pushSessions = pastSessions.filter(s => s.hitPush && !s.hitPull);
       const avgPushCount = pushSessions.length
         ? Math.round(average(pushSessions.slice(0, 6).map(s => s.pushExNames.size)))
         : Math.min(2, push.pool.length);
-      const limit = Math.max(1, Math.min(2, avgPushCount || 1));
-      selectedExercises.push(...rankForRotation(push.pool).slice(0, limit));
+      const limit = highFatigue ? 1 : Math.max(1, Math.min(2, avgPushCount || 1));
+      selectedExercises.push(...pickDistinctPatterns(rankForRotation(push.pool), limit));
     } else {
-      // upper_mix: строго не больше 2 базовых упражнений
+      // upper_mix: строго не больше 2 базовых упражнений разных паттернов
       const bestPull = rankForRotation(pull.pool)[0];
       const bestPush = rankForRotation(push.pool)[0];
       if (rankedUpperBoth.length > 0 && rankedUpperBoth[0].daysSince >= 7) {
@@ -5328,8 +5362,13 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       if (grp) plannedGroups.push(grp);
     }
 
-    const hasExName = (name) =>
-      plannedGroups.some(g => g.ex.name.toLowerCase() === String(name || "").toLowerCase());
+    const hasPatternConflict = (name) => {
+      const targetPat = getMovementPattern(name);
+      return plannedGroups.some(g =>
+        g.ex.name.toLowerCase() === String(name || "").toLowerCase() ||
+        getMovementPattern(g.ex.name) === targetPat
+      );
+    };
     const allCurrentBlocks = () => plannedGroups.flatMap(g => g.blocks);
 
     // Скилл-статика в начало (если есть в недавней истории)
@@ -5345,13 +5384,13 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       })
       .sort((a, b) => b.daysSince - a.daysSince || b.recent90Count - a.recent90Count)[0];
 
-    if (matchingSkill && !hasExName(matchingSkill.name)) {
+    if (matchingSkill && !hasPatternConflict(matchingSkill.name)) {
       plannedGroups.unshift(buildExtraGroup(matchingSkill, "Скилл · в начале", ""));
     }
 
-    // Добор сбалансированной тренировки минимум до 45 минут за счёт разных упражнений (без раздувания подходов)
-    const MIN_WORKOUT_MIN = 45;
-    const MAX_EXERCISES = 4;
+    // Добор сбалансированной тренировки до ≥ 45 мин (при разгрузке — до ~32 мин) разными паттернами движений
+    const MIN_WORKOUT_MIN = highFatigue ? 32 : 45;
+    const MAX_EXERCISES = highFatigue ? 3 : 4;
 
     const curatedByFocus = {
       push: [
@@ -5360,9 +5399,9 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         { name: "Отжимания от пола", unit: "повт.", sets: 4, workReps: 15, rest: 120, tag: "Баланс · жим", why: "Дополнительный горизонтальный жим для объёма груди." }
       ],
       pull: [
-        { name: "Подтягивания на кольцах", unit: "повт.", sets: 4, workReps: 10, rest: 150, tag: "Баланс · тяга", why: "Дополнительная тяга на кольцах — мягче для локтей, лучше грузит бицепс." },
         { name: "Уголок на турнике", unit: "с", sets: 4, workReps: 20, rest: 90, tag: "Добивка · кор", why: "Прямая нагрузка на кор и хват в конце тягового дня." },
-        { name: "Вис на турнике", unit: "с", sets: 3, workReps: 45, rest: 90, tag: "Добивка · хват", why: "Укрепление хвата и декомпрессия плеч после тяг." }
+        { name: "Вис на турнике", unit: "с", sets: 3, workReps: 45, rest: 90, tag: "Добивка · хват", why: "Укрепление хвата и декомпрессия плеч после тяг." },
+        { name: "Подтягивания на кольцах", unit: "повт.", sets: 4, workReps: 10, rest: 150, tag: "Баланс · тяга", why: "Вертикальная тяга на кольцах — мягче для локтей, лучше грузит бицепс." }
       ],
       legs: [
         { name: "Подъёмы на носки", unit: "повт.", sets: 4, workReps: 20, rest: 90, tag: "Добивка · икры", why: "Закрывает голень в день ног без лишней усталости ЦНС." },
@@ -5401,9 +5440,9 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       if (estimateSessionMinutes(allCurrentBlocks()) >= MIN_WORKOUT_MIN) break;
       if (plannedGroups.length >= MAX_EXERCISES) break;
 
-      // 1) Второе базовое упражнение из всей истории тренировок
-      if (!addedSecondMain && plannedGroups.filter(g => !g.noAutoExpand).length < 2) {
-        const extraMain = rankForRotation(getExtraMainCandidates()).find(ex => !hasExName(ex.name));
+      // 1) Второе базовое упражнение другого паттерна из истории (пропускаем при разгрузке)
+      if (!highFatigue && !addedSecondMain && plannedGroups.filter(g => !g.noAutoExpand).length < 2) {
+        const extraMain = rankForRotation(getExtraMainCandidates()).find(ex => !hasPatternConflict(ex.name));
         if (extraMain) {
           const grp = buildGroupForExercise(extraMain, "Второе базовое");
           if (grp) {
@@ -5414,18 +5453,18 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         }
       }
 
-      // 2) Добивка из истории (кор / хват / икры)
+      // 2) Добивка из истории (кор / хват / икры) без дублирования паттерна
       const histAcc = accessoryExercises
-        .filter(ex => matchesFocusAccessory(ex) && !hasExName(ex.name))
+        .filter(ex => matchesFocusAccessory(ex) && !hasPatternConflict(ex.name))
         .sort((a, b) => b.daysSince - a.daysSince || b.totalSessions - a.totalSessions)[0];
       if (histAcc) {
         plannedGroups.push(buildExtraGroup(histAcc, "Добивка", "Из истории — закрывает объём и баланс сессии."));
         continue;
       }
 
-      // 3) Дополняющее упражнение из каталога для баланса и выхода на ≥ 45 мин
+      // 3) Дополняющее упражнение из каталога другого паттерна
       const curatedPool = curatedByFocus[chosenFocus] || curatedByFocus.upper_mix;
-      const nextTpl = curatedPool.find(tpl => !hasExName(tpl.name));
+      const nextTpl = curatedPool.find(tpl => !hasPatternConflict(tpl.name));
       if (nextTpl) {
         plannedGroups.push(buildCuratedGroup(nextTpl));
         continue;
@@ -5434,15 +5473,18 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       break;
     }
 
-    // Если после подбора упражнений всё равно чуть ниже 45 мин — мягко добираем максимум по 1 подходу (потолок 5)
-    for (let pad = 0; pad < 3; pad++) {
-      if (estimateSessionMinutes(allCurrentBlocks()) >= MIN_WORKOUT_MIN) break;
-      const targetBlock = allCurrentBlocks()
-        .filter(b => b.kind === "straight" && b.sets < 5)
-        .sort((a, b) => a.sets - b.sets)[0];
-      if (!targetBlock) break;
-      targetBlock.sets += 1;
-      targetBlock.setsPerSeries = targetBlock.sets;
+    // Если после подбора упражнений всё равно чуть ниже цели — мягко добираем максимум по 1 подходу (не на разгрузке)
+    if (!highFatigue) {
+      const padMaxSets = mode === "cut" ? 4 : 5;
+      for (let pad = 0; pad < 3; pad++) {
+        if (estimateSessionMinutes(allCurrentBlocks()) >= MIN_WORKOUT_MIN) break;
+        const targetBlock = allCurrentBlocks()
+          .filter(b => b.kind === "straight" && b.sets < padMaxSets)
+          .sort((a, b) => a.sets - b.sets)[0];
+        if (!targetBlock) break;
+        targetBlock.sets += 1;
+        targetBlock.setsPerSeries = targetBlock.sets;
+      }
     }
 
     const mainGroups = plannedGroups.filter(g => !g.noAutoExpand);
