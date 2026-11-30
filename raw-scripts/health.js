@@ -4662,6 +4662,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       return {
         exists: pool.length > 0,
         pool,
+        allPool: poolAll,
         daysSince,
         lastDiff,
         isFresh: daysSince >= neededDays,
@@ -5070,8 +5071,8 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
           workReps,
           rest: restSec,
           progressivePlus: false,
-          strategyTag: "Новый вес",
-          capHint: `Переход с ${tier.baseTier.label.toLowerCase()} (~${basePat.workReps} повт.): держи ${targetMin}–${targetMax} повт. с запасом 1–2 повт.`
+          strategyTag: "Шаг веса",
+          capHint: `На ${tier.baseTier.label.toLowerCase()} уже ~${basePat.workReps} повт. — шаг на ${tier.label.toLowerCase()} в диапазон ${targetMin}–${targetMax} повт.`
         };
       }
 
@@ -5175,10 +5176,8 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       };
     };
 
-    // Собираем базовые планы по выбранным упражнениям (+ виртуальный шаг веса, если упёрлись в потолок повторений)
-    const plannedGroups = [];
-    for (const ex of selectedExercises) {
-      if (!ex.tiers || !ex.tiers.length) continue;
+    const buildGroupForExercise = (ex, tagOverride = null, whyOverride = null) => {
+      if (!ex.tiers || !ex.tiers.length) return null;
       const availableTiers = [...ex.tiers];
       const heaviestTier = ex.tiers[ex.tiers.length - 1];
       const heaviestPat = analyzeValuesPattern(heaviestTier.lastFresh.values, heaviestTier.weight, ex.unit);
@@ -5188,8 +5187,9 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
           ? (globalWeights.find(w => w > heaviestTier.weight) ?? null)
           : null;
 
+      let virtualStepTier = null;
       if (nextStepW !== null) {
-        availableTiers.push({
+        virtualStepTier = {
           weight: nextStepW,
           label: `+${fmt(nextStepW)} кг`,
           isVirtualStep: true,
@@ -5199,31 +5199,54 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
           lastAny: heaviestTier.lastAny,
           daysSince: 0,
           status: "steady"
-        });
+        };
+        availableTiers.push(virtualStepTier);
       }
 
-      const { tier: recTier, why: recWhy } = pickRecommendedTier(ex);
+      const { tier: histRecTier, why: recWhy } = pickRecommendedTier(ex);
+      const autoRecommendStep = Boolean(
+        virtualStepTier &&
+        histRecTier.weight === heaviestTier.weight &&
+        mode !== "cut" &&
+        !highFatigue
+      );
+      const recTier = autoRecommendStep ? virtualStepTier : histRecTier;
       const overrideW = advTierOverrides.get(ex.key);
       const activeTier = availableTiers.find(t => t.weight === overrideW) || recTier;
       const primary = buildPrimaryBlock(ex, activeTier);
-      const baseWhy =
-        activeTier.weight === recTier.weight
-          ? recWhy
-          : activeTier.daysSince >= 14
-            ? `${activeTier.label} не делал ${activeTier.daysSince} дн.`
-            : "";
-      plannedGroups.push({
+
+      let whyText = "";
+      if (whyOverride) {
+        whyText = whyOverride;
+      } else if (activeTier.isVirtualStep) {
+        whyText = primary.capHint;
+      } else if (autoRecommendStep && activeTier.weight === heaviestTier.weight) {
+        whyText = `На ${activeTier.label.toLowerCase()} уже ~${heaviestPat.workReps} повт. — для роста лучше выбрать ${recTier.label.toLowerCase()}.`;
+      } else if (primary.capHint) {
+        whyText = primary.capHint;
+      } else if (activeTier.weight === recTier.weight) {
+        whyText = recWhy;
+      } else if (activeTier.daysSince >= 14) {
+        whyText = `${activeTier.label} не делал ${activeTier.daysSince} дн.`;
+      }
+
+      const strategyTag = tagOverride || (
+        autoRecommendStep && activeTier.weight === heaviestTier.weight
+          ? "Потолок повторов"
+          : primary.strategyTag
+      );
+
+      return {
         ex,
         availableTiers,
         activeTier,
         recommendedTier: recTier,
-        whyText: primary.capHint || baseWhy,
-        strategyTag: primary.strategyTag,
+        whyText,
+        strategyTag,
         blocks: [primary]
-      });
-    }
+      };
+    };
 
-    // Подключаем скилл-статику (в начало на свежую ЦНС) и кор/хват/икры (добивкой в конец)
     const buildExtraGroup = (ex, strategyTag, whyText) => {
       const tier = [...ex.tiers].sort((a, b) => a.daysSince - b.daysSince)[0];
       const ref = tier.lastFresh;
@@ -5237,6 +5260,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         (ex.role === "skill_static" ? 120 : 90);
       return {
         ex,
+        availableTiers: ex.tiers,
         activeTier: tier,
         recommendedTier: tier,
         whyText,
@@ -5261,6 +5285,54 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       };
     };
 
+    const buildCuratedGroup = (tpl) => {
+      const sets = highFatigue || mode === "cut" ? Math.min(3, tpl.sets) : tpl.sets;
+      const exStub = {
+        key: `${tpl.name}|Основной`,
+        name: tpl.name,
+        displayName: tpl.name,
+        unit: tpl.unit,
+        bucket: classifyExerciseBucket(tpl.name)
+      };
+      return {
+        ex: exStub,
+        availableTiers: [],
+        activeTier: { weight: 0, lastFresh: null },
+        recommendedTier: { weight: 0 },
+        whyText: tpl.why,
+        strategyTag: tpl.tag,
+        noAutoExpand: true,
+        blocks: [
+          {
+            ex: exStub,
+            tier: null,
+            ref: null,
+            kind: "straight",
+            weight: 0,
+            sets,
+            seriesCount: 1,
+            setsPerSeries: sets,
+            workReps: tpl.workReps,
+            rest: restByExercise.get(tpl.name.toLowerCase()) || tpl.rest,
+            progressivePlus: false,
+            strategyTag: tpl.tag
+          }
+        ]
+      };
+    };
+
+    // Собираем базовые планы по выбранным упражнениям
+    const plannedGroups = [];
+    for (const ex of selectedExercises) {
+      const grp = buildGroupForExercise(ex);
+      if (grp) plannedGroups.push(grp);
+    }
+
+    const hasExName = (name) =>
+      plannedGroups.some(g => g.ex.name.toLowerCase() === String(name || "").toLowerCase());
+    const allCurrentBlocks = () => plannedGroups.flatMap(g => g.blocks);
+
+    // Скилл-статика в начало (если есть в недавней истории)
     const matchingSkill = skillStaticExercises
       .filter(ex => {
         if (ex.daysSince < 2) return false;
@@ -5273,95 +5345,108 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       })
       .sort((a, b) => b.daysSince - a.daysSince || b.recent90Count - a.recent90Count)[0];
 
-    if (matchingSkill && !plannedGroups.some(g => g.ex.key === matchingSkill.key)) {
+    if (matchingSkill && !hasExName(matchingSkill.name)) {
       plannedGroups.unshift(buildExtraGroup(matchingSkill, "Скилл · в начале", ""));
     }
 
-    const matchingAccessory = accessoryExercises
-      .filter(ex => {
-        if (ex.daysSince < 2) return false;
-        if (!(ex.recent90Count >= 2 || ex.daysSince <= 21)) return false;
-        const mInfo = getMusclesForExercise(ex.name);
-        const prim = mInfo.primary || [];
-        const sec = mInfo.secondary || [];
-        if (chosenFocus === "legs") return prim.includes("Кор") || prim.includes("Ноги") || sec.includes("Ноги");
-        if (chosenFocus === "pull") return prim.includes("Хват") || prim.includes("Кор") || prim.includes("Бицепс");
-        if (chosenFocus === "push") return prim.includes("Кор");
-        return prim.includes("Кор") || prim.includes("Хват");
-      })
-      .sort((a, b) => b.daysSince - a.daysSince || b.recent90Count - a.recent90Count)[0];
+    // Добор сбалансированной тренировки минимум до 45 минут за счёт разных упражнений (без раздувания подходов)
+    const MIN_WORKOUT_MIN = 45;
+    const MAX_EXERCISES = 4;
 
-    const allCurrentBlocks = () => plannedGroups.flatMap(g => g.blocks);
-    const mainGroups = plannedGroups.filter(g => !g.noAutoExpand);
-    const mainBlocks = () => mainGroups.flatMap(g => g.blocks);
+    const curatedByFocus = {
+      push: [
+        { name: "Отжимания на кольцах", unit: "повт.", sets: 4, workReps: 12, rest: 120, tag: "Баланс · жим", why: "Горизонтальный жим в пару к брусьям — догружает грудь и стабилизаторы." },
+        { name: "Уголок на паралетсах", unit: "с", sets: 4, workReps: 20, rest: 90, tag: "Добивка · кор", why: "Прямая работа на кор и переднюю дельту — закрывает пробел в балансе." },
+        { name: "Отжимания от пола", unit: "повт.", sets: 4, workReps: 15, rest: 120, tag: "Баланс · жим", why: "Дополнительный горизонтальный жим для объёма груди." }
+      ],
+      pull: [
+        { name: "Подтягивания на кольцах", unit: "повт.", sets: 4, workReps: 10, rest: 150, tag: "Баланс · тяга", why: "Дополнительная тяга на кольцах — мягче для локтей, лучше грузит бицепс." },
+        { name: "Уголок на турнике", unit: "с", sets: 4, workReps: 20, rest: 90, tag: "Добивка · кор", why: "Прямая нагрузка на кор и хват в конце тягового дня." },
+        { name: "Вис на турнике", unit: "с", sets: 3, workReps: 45, rest: 90, tag: "Добивка · хват", why: "Укрепление хвата и декомпрессия плеч после тяг." }
+      ],
+      legs: [
+        { name: "Подъёмы на носки", unit: "повт.", sets: 4, workReps: 20, rest: 90, tag: "Добивка · икры", why: "Закрывает голень в день ног без лишней усталости ЦНС." },
+        { name: "Уголок на турнике", unit: "с", sets: 4, workReps: 20, rest: 90, tag: "Добивка · кор", why: "Прямая работа на кор и хват, пока ноги отдыхают." },
+        { name: "Уголок на паралетсах", unit: "с", sets: 4, workReps: 20, rest: 90, tag: "Добивка · кор", why: "Прямая нагрузка на кор для завершения сессии." }
+      ],
+      upper_mix: [
+        { name: "Отжимания на кольцах", unit: "повт.", sets: 4, workReps: 12, rest: 120, tag: "Баланс · жим", why: "Горизонтальный жим для баланса верха." },
+        { name: "Уголок на паралетсах", unit: "с", sets: 4, workReps: 20, rest: 90, tag: "Добивка · кор", why: "Прямая работа на кор в конце тренировки верха." },
+        { name: "Вис на турнике", unit: "с", sets: 3, workReps: 45, rest: 90, tag: "Добивка · хват", why: "Прямая нагрузка на хват и предплечья." }
+      ]
+    };
 
-    if (
-      matchingAccessory &&
-      !plannedGroups.some(g => g.ex.key === matchingAccessory.key) &&
-      estimateSessionMinutes(allCurrentBlocks()) <= 55
-    ) {
-      plannedGroups.push(buildExtraGroup(matchingAccessory, "Добивка", ""));
-    }
+    const getExtraMainCandidates = () => {
+      if (chosenFocus === "push") return push.allPool || [];
+      if (chosenFocus === "pull") return pull.allPool || [];
+      if (chosenFocus === "legs") return legs.allPool || [];
+      return pull.weeklyVol <= push.weeklyVol
+        ? [...(pull.allPool || []), ...(push.allPool || [])]
+        : [...(push.allPool || []), ...(pull.allPool || [])];
+    };
 
-    // Добор объёма только для одноупражненческого дня на силовых повторах (≤ 12) и без перегруза по недельному объёму
-    if (mainGroups.length === 1 && !highFatigue && mode !== "cut") {
-      const g = mainGroups[0];
-      const mainB = g.blocks[0];
-      const focusWeeklyVol =
-        chosenFocus === "push" ? push.weeklyVol : chosenFocus === "pull" ? pull.weeklyVol : legs.weeklyVol;
-      const currentEff = allCurrentBlocks().reduce((s, b) => s + estimateBlockEffSets(b), 0);
-      if (currentEff < 6.5 && mainB && mainB.workReps <= 12 && focusWeeklyVol < 14) {
-        if (mainB && mainB.kind === "series" && mainB.seriesCount < 2) {
-          mainB.seriesCount = 2;
-          mainB.sets = mainB.seriesCount * mainB.setsPerSeries;
-        } else {
-          const usedWeights = new Set(g.blocks.map(b => b.weight));
-          const lighterWeighted = [...g.ex.tiers]
-            .filter(t => t.weight > 0 && t.weight < g.activeTier.weight && !usedWeights.has(t.weight))
-            .sort((a, b) => b.weight - a.weight)[0];
+    const matchesFocusAccessory = (ex) => {
+      if (ex.daysSince < 2) return false;
+      const mInfo = getMusclesForExercise(ex.name);
+      const prim = mInfo.primary || [];
+      const sec = mInfo.secondary || [];
+      if (chosenFocus === "legs") return prim.includes("Кор") || prim.includes("Ноги") || sec.includes("Ноги");
+      if (chosenFocus === "pull") return prim.includes("Хват") || prim.includes("Кор") || prim.includes("Бицепс");
+      if (chosenFocus === "push") return prim.includes("Кор");
+      return prim.includes("Кор") || prim.includes("Хват");
+    };
 
-          if (lighterWeighted) {
-            const refL = lighterWeighted.lastAny;
-            const setsL = Math.max(3, Math.min(4, refL.setsCount || 3));
-            const repsL = Math.max(1, Math.round(refL.avg));
-            g.blocks.push({
-              ex: g.ex,
-              tier: lighterWeighted,
-              ref: refL,
-              kind: "straight",
-              weight: lighterWeighted.weight,
-              sets: setsL,
-              seriesCount: 1,
-              setsPerSeries: setsL,
-              workReps: repsL,
-              rest: 150,
-              progressivePlus: false,
-              strategyTag: "Дроп-блок"
-            });
-          } else {
-            const bwTier = g.ex.tiers.find(t => t.weight === 0 && !usedWeights.has(0));
-            if (bwTier) {
-              const bwPat = analyzeValuesPattern(bwTier.lastFresh.values, 0, g.ex.unit);
-              const finSets = bwPat.kind === "series" ? bwPat.setsPerSeries : 3;
-              g.blocks.push({
-                ex: g.ex,
-                tier: bwTier,
-                ref: bwTier.lastFresh,
-                kind: bwPat.kind === "series" ? "series" : "straight",
-                weight: 0,
-                sets: finSets,
-                seriesCount: 1,
-                setsPerSeries: finSets,
-                workReps: bwPat.workReps,
-                rest: bwPat.kind === "series" ? 60 : 120,
-                progressivePlus: false,
-                strategyTag: "Добивка"
-              });
-            }
+    let addedSecondMain = false;
+    for (let step = 0; step < 5; step++) {
+      if (estimateSessionMinutes(allCurrentBlocks()) >= MIN_WORKOUT_MIN) break;
+      if (plannedGroups.length >= MAX_EXERCISES) break;
+
+      // 1) Второе базовое упражнение из всей истории тренировок
+      if (!addedSecondMain && plannedGroups.filter(g => !g.noAutoExpand).length < 2) {
+        const extraMain = rankForRotation(getExtraMainCandidates()).find(ex => !hasExName(ex.name));
+        if (extraMain) {
+          const grp = buildGroupForExercise(extraMain, "Второе базовое");
+          if (grp) {
+            plannedGroups.push(grp);
+            addedSecondMain = true;
+            continue;
           }
         }
       }
+
+      // 2) Добивка из истории (кор / хват / икры)
+      const histAcc = accessoryExercises
+        .filter(ex => matchesFocusAccessory(ex) && !hasExName(ex.name))
+        .sort((a, b) => b.daysSince - a.daysSince || b.totalSessions - a.totalSessions)[0];
+      if (histAcc) {
+        plannedGroups.push(buildExtraGroup(histAcc, "Добивка", "Из истории — закрывает объём и баланс сессии."));
+        continue;
+      }
+
+      // 3) Дополняющее упражнение из каталога для баланса и выхода на ≥ 45 мин
+      const curatedPool = curatedByFocus[chosenFocus] || curatedByFocus.upper_mix;
+      const nextTpl = curatedPool.find(tpl => !hasExName(tpl.name));
+      if (nextTpl) {
+        plannedGroups.push(buildCuratedGroup(nextTpl));
+        continue;
+      }
+
+      break;
     }
+
+    // Если после подбора упражнений всё равно чуть ниже 45 мин — мягко добираем максимум по 1 подходу (потолок 5)
+    for (let pad = 0; pad < 3; pad++) {
+      if (estimateSessionMinutes(allCurrentBlocks()) >= MIN_WORKOUT_MIN) break;
+      const targetBlock = allCurrentBlocks()
+        .filter(b => b.kind === "straight" && b.sets < 5)
+        .sort((a, b) => a.sets - b.sets)[0];
+      if (!targetBlock) break;
+      targetBlock.sets += 1;
+      targetBlock.setsPerSeries = targetBlock.sets;
+    }
+
+    const mainGroups = plannedGroups.filter(g => !g.noAutoExpand);
+    const mainBlocks = () => mainGroups.flatMap(g => g.blocks);
 
     // Верхний потолок для многоупражненческих дней, чтобы план не раздувался
     if (plannedGroups.length >= 2) {
@@ -5399,8 +5484,8 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         return f;
       });
 
-      const ref = g.activeTier.lastFresh;
-      const prevValsTxt = ref.values.map(fmt).join("·");
+      const ref = g.activeTier?.lastFresh || null;
+      const prevValsTxt = ref ? ref.values.map(fmt).join("·") : "";
       const loadSummary = g.blocks
         .map(b => {
           const wTxt = b.weight > 0 ? `+${fmt(b.weight)} кг` : "Свой вес";
@@ -5416,8 +5501,10 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         whyText: g.whyText,
         loadSummary,
         uiBlocks,
-        subText: `Ориентир из истории (${ref.date.toFormat("dd.MM")}): ${prevValsTxt} = ${fmt(ref.total)} ${g.ex.unit}`,
-        tiers: g.availableTiers || g.ex.tiers,
+        subText: ref
+          ? `Ориентир из истории (${ref.date.toFormat("dd.MM")}): ${prevValsTxt} = ${fmt(ref.total)} ${g.ex.unit}`
+          : "Добавлено из каталога для баланса тренировки",
+        tiers: g.availableTiers || [],
         selectedWeight: g.activeTier.weight,
         recommendedWeight: g.recommendedTier.weight
       });
@@ -5573,10 +5660,10 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
           const tiersRow = row.createDiv({ cls: "dh-adv-tiers" });
           item.tiers.forEach(t => {
             const isSel = t.weight === item.selectedWeight;
-            const isRec = !t.isVirtualStep && t.weight === item.recommendedWeight;
+            const isRec = t.weight === item.recommendedWeight;
             const btn = tiersRow.createEl("button", {
               cls: "dh-adv-tier-btn" + (isSel ? " is-active" : "") + (t.isVirtualStep ? " is-virtual" : ""),
-              text: t.isVirtualStep ? `${t.label} · шаг` : t.label + (isRec ? " · рек." : ""),
+              text: t.label + (isRec ? " · рек." : t.isVirtualStep ? " · шаг" : ""),
               attr: {
                 type: "button",
                 title: t.isVirtualStep
