@@ -64,6 +64,7 @@ const DEFAULT_EXERCISE_MUSCLES = {
 };
 
 const MEAL_LINE_REGEX = /^[-*]\s*(?:(\d{1,2}:\d{2})\s*[·•|]\s*)?(.+?)\s*[·•|]\s*([\d.,]+)\s*(г|мл|шт|порц\.?)?(?:\s*\([^)]*\))?\s*[·•|]\s*([\d.,]+)\s*ккал(?:\s*[·•|]\s*Б:\s*([\d.,]+)\s*г?\s*[·•|]\s*Ж:\s*([\d.,]+)\s*г?\s*[·•|]\s*У:\s*([\d.,]+)\s*г?)?/i;
+const FLUID_LINE_REGEX = /^[-*]\s*(?:(\d{1,2}:\d{2})\s*[·•|]\s*)?(.+?)\s*[·•|]\s*([\d.,]+)\s*мл(?:\s*[·•|]\s*=\s*([\d.,]+)\s*мл(?:\s*воды)?)?\s*$/i;
 
 const NUT_TREAT_NAME_RE = /сникерс|милки|твикс|марс|баунти|киткат|шоколад|конфет|печень|вафл|пряник|торт|пирожн|пончик|круассан|булочк|ватрушк|чипс|сухарик|бургер|пицц|чебупицц|шаурм|фри|наггетс|кола|пепси|фанта|спрайт|газировк|энергетик|морожен|зефир|мармелад|нутелл|сырок|глазир|фастфуд|майонез|сосиск|колбас|кекс|маффин|брауни|донат|халв|козинак|батончик/i;
 const NUT_BASE_NAME_RE = /протеин|орех|миндал|фундук|кешью|арахис|фисташк|семечк|авокадо|масло|яйц|творог|сырник|рыб|лосос|семг|форел|скумбр|сельд|куриц|курин|индейк|говядин|свинин|мясо|гречк|рис|овсян|макарон|хлеб|банан|яблок|ягод|овощ|капуст|молок|кефир|йогурт|плов|сыр(?![а-яё])/i;
@@ -189,6 +190,42 @@ function parseMealsFromDiaryContent(content) {
   return meals;
 }
 
+function parseFluidsFromDiaryContent(content) {
+  const fluids = [];
+  if (!content) return fluids;
+  const lines = content.split(/\r?\n/);
+  let inWater = false;
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (/^#{1,6}\s+/.test(line)) {
+      inWater = /^#{1,6}\s+Вода(?:\s|$)/i.test(line);
+      continue;
+    }
+    if (!inWater || !line) continue;
+    const m = line.match(FLUID_LINE_REGEX);
+    if (!m) continue;
+    const timeStr = m[1] || "";
+    const name = (m[2] || "").trim();
+    const volumeMl = Number(String(m[3] || "0").replace(",", "."));
+    const rawWaterMl = m[4] ? Number(String(m[4]).replace(",", ".")) : volumeMl;
+    if (!name || !Number.isFinite(volumeMl) || volumeMl <= 0) continue;
+    const waterMl = Number.isFinite(rawWaterMl) && rawWaterMl > 0 ? rawWaterMl : volumeMl;
+    const minutes = parseClockMinutes(timeStr);
+    const hour = minutes !== null ? Math.floor(minutes / 60) : null;
+    const isPureWater = /^вода\b/i.test(name) || waterMl >= volumeMl * 0.99;
+    fluids.push({
+      timeStr,
+      minutes,
+      hour,
+      name,
+      volumeMl: Math.round(volumeMl),
+      waterMl: Math.round(waterMl),
+      isPureWater
+    });
+  }
+  return fluids;
+}
+
 function computeActualTdee(today, weightMap, caloriesMap, fallbackCalorieGoal) {
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
   const median = (arr) => {
@@ -282,6 +319,9 @@ function resolveGoalTargets(mode, tdeeInfo, lastWeightKg, goalConfig) {
     targetKcal && targetProteinG && targetFatMaxG
       ? Math.max(50, Math.round((targetKcal - targetProteinG * 4 - targetFatMaxG * 9) / 4))
       : null;
+  const targetWaterMl = lastWeightKg
+    ? Math.round((lastWeightKg * 35) / 50) * 50
+    : 2500;
 
   return {
     mode,
@@ -295,7 +335,8 @@ function resolveGoalTargets(mode, tdeeInfo, lastWeightKg, goalConfig) {
     targetProteinG,
     targetFatMinG,
     targetFatMaxG,
-    targetCarbsG
+    targetCarbsG,
+    targetWaterMl
   };
 }
 
@@ -350,6 +391,7 @@ function ensureHealthStyles() {
       --dh-c-proteins: var(--color-green, #4aab80);
       --dh-c-fats: var(--color-yellow, #d78f60);
       --dh-c-carbs: var(--color-blue, #599ed6);
+      --dh-c-water: var(--color-cyan, #46b5d1);
       --dh-c-up: var(--color-green, #4aab80);
       --dh-c-down: var(--color-red, #d85b57);
       --dh-c-flat: var(--color-blue, #7e9ad9);
@@ -1373,6 +1415,9 @@ function ensureHealthStyles() {
       gap: 5px;
       min-width: 0;
     }
+    .dashboard-home .dh-macro-tile.is-wide {
+      grid-column: 1 / -1;
+    }
     .dashboard-home .dh-macro-tile-head {
       display: flex;
       justify-content: space-between;
@@ -1878,10 +1923,12 @@ function parseNum(v) {
     return Number.isFinite(n) ? n : null;
   }
 
-  // Читаем дневную цель калорий напрямую из настроек плагина питания (если отключена — null)
+  // Читаем дневные цели калорий и воды из настроек плагина питания (если отключены — null)
   const nutPlugin = getNutritionPlugin();
   const rawPluginGoal = nutPlugin?.settings ? nutPlugin.settings.dailyCalorieGoal : null;
   const calorieGoal = typeof rawPluginGoal === "number" && rawPluginGoal > 0 ? Math.round(rawPluginGoal) : null;
+  const rawWaterGoal = nutPlugin?.settings ? nutPlugin.settings.dailyWaterGoalMl : null;
+  const waterGoal = typeof rawWaterGoal === "number" && rawWaterGoal > 0 ? Math.round(rawWaterGoal) : null;
 
   const today = dv.date("today").startOf("day");
   const todayISO = today.toISODate();
@@ -1901,6 +1948,7 @@ function parseNum(v) {
   const proteins = new Map();
   const fats = new Map();
   const carbs = new Map();
+  const water = new Map();
   const workoutDays = new Set();
   const bedtimes = new Map();
 
@@ -1931,6 +1979,11 @@ function parseNum(v) {
     if (!empty(p.углеводы_г)) {
       const cb = parseNum(p.углеводы_г);
       if (cb !== null && cb >= 0 && cb <= 2000) carbs.set(iso, cb);
+    }
+    if (!empty(p.вода_мл)) {
+      const wt = parseNum(p.вода_мл);
+      if (wt !== null && wt > 0 && wt <= 15000) water.set(iso, wt);
+      else if (wt !== 0) problems.push([p.file.link, "вода_мл: нужно число от 1 до 15000."]);
     }
   }
 
@@ -1966,7 +2019,8 @@ function parseNum(v) {
       prev.targetCalories !== nextTargets.targetKcal ||
       prev.targetProteinG !== nextTargets.targetProteinG ||
       prev.targetFatMaxG !== nextTargets.targetFatMaxG ||
-      prev.targetCarbsG !== nextTargets.targetCarbsG;
+      prev.targetCarbsG !== nextTargets.targetCarbsG ||
+      prev.targetWaterMl !== nextTargets.targetWaterMl;
 
     sharedCtx.goalConfig = {
       ...prev,
@@ -1977,6 +2031,7 @@ function parseNum(v) {
       targetProteinG: nextTargets.targetProteinG,
       targetFatMaxG: nextTargets.targetFatMaxG,
       targetCarbsG: nextTargets.targetCarbsG,
+      targetWaterMl: nextTargets.targetWaterMl,
       updatedAt: todayISO
     };
     if (changed) {
@@ -2090,13 +2145,14 @@ function parseNum(v) {
     } catch { return {}; }
   })();
 
-const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
+const metricKeys = ["weight", "calories", "proteins", "fats", "carbs", "water"];
   const metricMeta = {
     weight: { label: "Вес", unit: "кг", color: "#e5a158", digits: 1 },
     calories: { label: "Ккал", unit: "ккал", color: "#8b8dff", digits: 0 },
     proteins: { label: "Белки", unit: "г", color: "#4aab80", digits: 0 },
     fats: { label: "Жиры", unit: "г", color: "#d78f60", digits: 0 },
-    carbs: { label: "Углеводы", unit: "г", color: "#599ed6", digits: 0 }
+    carbs: { label: "Углеводы", unit: "г", color: "#599ed6", digits: 0 },
+    water: { label: "Вода", unit: "мл", color: "#46b5d1", digits: 0 }
   };
 
   const getMetricMap = key => {
@@ -2104,6 +2160,7 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
     if (key === "calories") return calories;
     if (key === "proteins") return proteins;
     if (key === "fats") return fats;
+    if (key === "water") return water;
     return carbs;
   };
 
@@ -2111,7 +2168,7 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
     const end = today;
     const start = period === null ? null : end.minus({ days: period - 1 });
     if (!start) {
-      return [...new Set([...weight.keys(), ...calories.keys(), ...proteins.keys(), ...fats.keys(), ...carbs.keys()])].sort();
+      return [...new Set([...weight.keys(), ...calories.keys(), ...proteins.keys(), ...fats.keys(), ...carbs.keys(), ...water.keys()])].sort();
     }
     const dates = [];
     const cursor = start.startOf("day");
@@ -2236,7 +2293,7 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
   const sumTitleWrap = chartSummary.createDiv({ cls: "dh-dyn-summary-title" });
   sumTitleWrap.createSpan({ cls: "dh-dyn-chevron", text: "▶" });
   renderHealthIcon(sumTitleWrap, "scale", "dh-icon dh-icon-title");
-  sumTitleWrap.createSpan({ text: "Вес и БЖУ" });
+  sumTitleWrap.createSpan({ text: "Вес, БЖУ и вода" });
   const chartSummaryMeta = chartSummary.createSpan({ cls: "dh-dyn-summary-meta" });
 
   const chartBody = chartPanel.createDiv({ cls: "dh-dyn-body" });
@@ -2373,8 +2430,10 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
     const plotH = svgH - pad.top - pad.bottom;
 
     const activeCalorieGoal = sharedCtx?.goalConfig?.targetCalories || calorieGoal;
+    const activeWaterGoal = sharedCtx?.goalConfig?.targetWaterMl || waterGoal;
     const scaleValues = [...values];
     if (selectedMetric === "calories" && activeCalorieGoal !== null) scaleValues.push(activeCalorieGoal);
+    if (selectedMetric === "water" && activeWaterGoal !== null) scaleValues.push(activeWaterGoal);
 
     const { yMin, yMax, ticks } = computeDynNiceScale(
       Math.min(...scaleValues),
@@ -2411,6 +2470,13 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
       createHealthSvgNode(svg, "line", {
         x1: pad.left, x2: svgW - pad.right, y1: goalY, y2: goalY,
         stroke: "#e5a158", "stroke-width": "1.3", "stroke-dasharray": "4 4", opacity: "0.8"
+      });
+    }
+    if (selectedMetric === "water" && activeWaterGoal !== null && activeWaterGoal >= yMin && activeWaterGoal <= yMax) {
+      const goalY = yPos(activeWaterGoal);
+      createHealthSvgNode(svg, "line", {
+        x1: pad.left, x2: svgW - pad.right, y1: goalY, y2: goalY,
+        stroke: "#46b5d1", "stroke-width": "1.3", "stroke-dasharray": "4 4", opacity: "0.8"
       });
     }
 
@@ -2576,9 +2642,10 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
 
   const nutBody = nutPanel.createDiv({ cls: "dh-dyn-body" });
 
-  // Загружаем базу качества продуктов и записи секции ## Питание за последние 30 дней
+  // Загружаем базу качества продуктов и записи секций ## Питание и ## Вода за последние 30 дней
   const foodQualityMap = await loadFoodQualityMap();
   const mealsByDate = new Map();
+  const fluidsByDate = new Map();
   for (let i = 0; i < 30; i++) {
     const iso = today.minus({ days: i }).toISODate();
     const page = byDate.get(iso);
@@ -2589,6 +2656,8 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
       const content = await app.vault.cachedRead(tFile);
       const parsedMeals = parseMealsFromDiaryContent(content);
       if (parsedMeals.length) mealsByDate.set(iso, parsedMeals);
+      const parsedFluids = parseFluidsFromDiaryContent(content);
+      if (parsedFluids.length) fluidsByDate.set(iso, parsedFluids);
     } catch {}
   }
 
@@ -2630,10 +2699,23 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
       periodISOs.push(today.minus({ days: i }).toISODate());
     }
 
+    const recentBedMins = [];
+    for (let i = 1; i <= 30; i++) {
+      const iso = today.minus({ days: i }).toISODate();
+      if (bedtimes.has(iso)) {
+        const bm = bedtimes.get(iso);
+        recentBedMins.push(bm < 720 ? bm + 1440 : bm);
+      }
+    }
+    const avgBedRaw = recentBedMins.length >= 3 ? average(recentBedMins) : null;
+    const avgBedRounded = avgBedRaw !== null ? Math.round(avgBedRaw / 15) * 15 : null;
+    const lateWaterCutoffMin = avgBedRounded !== null ? avgBedRounded - 90 : 22 * 60;
+
     const dayCals = [];
     const dayProts = [];
     const dayFats = [];
     const dayCarbs = [];
+    const dayWaters = [];
     const wdCals = [], weCals = [];
     const wdProts = [], weProts = [];
     let wdMealKcal = 0, wdTreatKcal = 0, weMealKcal = 0, weTreatKcal = 0;
@@ -2641,6 +2723,15 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
     const trainCals = [], restCals = [];
     const trainCarbs = [], restCarbs = [];
     const trainProts = [], restProts = [];
+    const trainWaters = [], restWaters = [];
+
+    let totalFluidVol = 0;
+    let totalFluidWaterEq = 0;
+    let pureWaterVol = 0;
+    let timedWaterTotal = 0;
+    let morningWater = 0;
+    let lateWater = 0;
+    let timedWaterDays = 0;
 
     const byFood = new Map();
     let totalMealKcal = 0;
@@ -2678,6 +2769,29 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
         const v = carbs.get(iso);
         dayCarbs.push({ iso, val: v });
         (isWorkout ? trainCarbs : restCarbs).push(v);
+      }
+      if (water.has(iso)) {
+        const v = water.get(iso);
+        dayWaters.push({ iso, val: v });
+        (isWorkout ? trainWaters : restWaters).push(v);
+      }
+
+      const fList = fluidsByDate.get(iso);
+      if (fList && fList.length) {
+        let dayFluidHasTime = false;
+        for (const fl of fList) {
+          totalFluidVol += fl.volumeMl;
+          totalFluidWaterEq += fl.waterMl;
+          if (fl.isPureWater) pureWaterVol += fl.volumeMl;
+          if (fl.minutes !== null) {
+            dayFluidHasTime = true;
+            timedWaterTotal += fl.waterMl;
+            if (fl.hour !== null && fl.hour < 14) morningWater += fl.waterMl;
+            const normMin = fl.minutes < 240 ? fl.minutes + 1440 : fl.minutes;
+            if (normMin >= lateWaterCutoffMin) lateWater += fl.waterMl;
+          }
+        }
+        if (dayFluidHasTime) timedWaterDays += 1;
       }
 
       const list = mealsByDate.get(iso);
@@ -2750,6 +2864,12 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
     const avgProtP = average(dayProts.map(d => d.val));
     const avgFatP = average(dayFats.map(d => d.val));
     const avgCarbP = average(dayCarbs.map(d => d.val));
+    const avgWaterP = average(dayWaters.map(d => d.val));
+    const waterGoalMl = targets.targetWaterMl || waterGoal || 2500;
+    const pureWaterShare = totalFluidVol > 0 ? Math.round((pureWaterVol / totalFluidVol) * 100) : null;
+    const lateWaterShare = timedWaterTotal > 0 ? Math.round((lateWater / timedWaterTotal) * 100) : null;
+    const morningWaterShare = timedWaterTotal > 0 ? Math.round((morningWater / timedWaterTotal) * 100) : null;
+
     const protGoalG = targets.targetProteinG || 130;
     const baseShare = totalMealKcal > 0 ? Math.round((baseKcal / totalMealKcal) * 100) : null;
     const treatShare = baseShare !== null ? 100 - baseShare : null;
@@ -2758,24 +2878,27 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
     const eveningTreatShare = eveningKcal > 0 ? Math.round((eveningTreatKcal / eveningKcal) * 100) : 0;
     const morningProtShare = timedProt > 0 ? Math.round((morningProt / timedProt) * 100) : null;
 
+    const waterMetaPart = avgWaterP !== null ? ` · ${fmt(Math.round(avgWaterP / 100) / 10, 1, 1)} л` : "";
     nutSummaryMeta.textContent = baseShare !== null
-      ? `${nutPeriod} дн. · база ${baseShare}%`
+      ? `${nutPeriod} дн. · база ${baseShare}%${waterMetaPart}`
       : avgCalP !== null
-        ? `${nutPeriod} дн. · ${fmt(avgCalP, 0, 0)} ккал`
-        : `${nutPeriod} дн. · нет записей`;
+        ? `${nutPeriod} дн. · ${fmt(avgCalP, 0, 0)} ккал${waterMetaPart}`
+        : avgWaterP !== null
+          ? `${nutPeriod} дн. · вода ${fmt(avgWaterP, 0, 0)} мл`
+          : `${nutPeriod} дн. · нет записей`;
 
-    if (dayCals.length === 0 && loggedMealDays === 0) {
+    if (dayCals.length === 0 && loggedMealDays === 0 && dayWaters.length === 0) {
       nutBody.createDiv({
         cls: "dh-chart-empty",
-        text: "За выбранный период нет записей питания."
+        text: "За выбранный период нет записей питания и воды."
       });
       return;
     }
 
-    // 1. Четыре визуальные шкалы КБЖУ (факт против цели режима)
+    // 1. Визуальные шкалы КБЖУ и воды (факт против цели режима)
     const macroGrid = nutBody.createDiv({ cls: "dh-macro-bars" });
-    const addMacroBar = (name, val, target, targetLbl, cls) => {
-      const tile = macroGrid.createDiv({ cls: "dh-macro-tile" });
+    const addMacroBar = (name, val, target, targetLbl, cls, isWide = false) => {
+      const tile = macroGrid.createDiv({ cls: "dh-macro-tile" + (isWide ? " is-wide" : "") });
       const head = tile.createDiv({ cls: "dh-macro-tile-head" });
       head.createSpan({ cls: "dh-macro-tile-name", text: name });
       const valSpan = head.createSpan({ cls: "dh-macro-tile-val" });
@@ -2813,6 +2936,16 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
     addMacroBar("Белки", avgProtP, protGoalG, `≥${protGoalG} г`, protCls);
     addMacroBar("Жиры", avgFatP, targets.targetFatMaxG, targets.targetFatMaxG ? `≤${targets.targetFatMaxG} г` : "", fatCls);
     addMacroBar("Углеводы", avgCarbP, targets.targetCarbsG, targets.targetCarbsG ? `${targets.carbsPrefix}${targets.targetCarbsG} г` : "", carbCls);
+
+    const waterCls = avgWaterP != null
+      ? avgWaterP >= waterGoalMl * 0.9
+        ? "is-good"
+        : avgWaterP < waterGoalMl * 0.72
+          ? "is-bad"
+          : "is-warn"
+      : "";
+    const waterTileLabel = pureWaterShare !== null ? `Вода · чистая ${pureWaterShare}%` : "Вода";
+    addMacroBar(waterTileLabel, avgWaterP, waterGoalMl, `≥${fmt(waterGoalMl, 0, 0)} мл`, waterCls, true);
 
     // 2. Полоска качества 80/20 (База против снеков)
     if (baseShare !== null) {
@@ -2909,9 +3042,60 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
       }
     }
 
-    if (signals.length > 0) {
+    // Сигналы по воде (дефицит, тренировки, позднее питьё, доля чистой воды)
+    const waterSignals = [];
+    if (avgWaterP !== null && dayWaters.length >= 3 && avgWaterP < waterGoalMl * 0.88) {
+      const gapMl = Math.round((waterGoalMl - avgWaterP) / 50) * 50;
+      const glasses = Math.max(1, Math.round(gapMl / 250));
+      waterSignals.push({
+        kind: "warn",
+        icon: "droplet",
+        text: `Вода −${fmt(gapMl, 0, 0)} мл к цели · добавь ~${glasses} стак./д`
+      });
+    }
+    if (lateWaterShare !== null && timedWaterDays >= 3 && lateWaterShare >= 28 && lateWater / timedWaterDays >= 350) {
+      waterSignals.push({
+        kind: "warn",
+        icon: "moon",
+        text: `После ${formatClockMinutes(lateWaterCutoffMin)} — ${lateWaterShare}% воды (~${Math.round(lateWater / timedWaterDays)} мл)`
+      });
+    }
+    if (trainWaters.length >= 2 && restWaters.length >= 3) {
+      const trW = average(trainWaters), reW = average(restWaters);
+      if (trW !== null && reW !== null && trW < reW + 100 && trW < waterGoalMl + 250) {
+        const diff = Math.round(reW - trW);
+        waterSignals.push({
+          kind: "info",
+          icon: "dumbbell",
+          text: diff >= 150
+            ? `В дни тренировок воды −${fmt(diff, 0, 0)} мл — закладывай +500 мл`
+            : `В дни тренировок воды без запаса (~${fmt(trW, 0, 0)} мл) — нужен +0,5 л`
+        });
+      }
+    }
+    if (pureWaterShare !== null && totalFluidVol >= 1500 && pureWaterShare < 50) {
+      waterSignals.push({
+        kind: "info",
+        icon: "droplet",
+        text: `Чистая вода лишь ${pureWaterShare}% жидкости (остальное напитки)`
+      });
+    } else if (morningWaterShare !== null && timedWaterDays >= 3 && morningWaterShare < 22) {
+      waterSignals.push({
+        kind: "info",
+        icon: "clock",
+        text: `До 14:00 лишь ${morningWaterShare}% воды — начинай со стакана утром`
+      });
+    }
+
+    const mergedSignals = [...signals.slice(0, 2), ...waterSignals.slice(0, 2)];
+    if (mergedSignals.length < 4) {
+      const restPool = [...signals.slice(2), ...waterSignals.slice(2)];
+      mergedSignals.push(...restPool.slice(0, 4 - mergedSignals.length));
+    }
+
+    if (mergedSignals.length > 0) {
       const sigWrap = nutBody.createDiv({ cls: "dh-sig-list" });
-      signals.slice(0, 3).forEach(s => {
+      mergedSignals.forEach(s => {
         const row = sigWrap.createDiv({ cls: `dh-sig-row is-${s.kind}` });
         renderHealthIcon(row, s.icon, "dh-icon dh-icon-sm");
         row.createSpan({ text: s.text });
@@ -2993,19 +3177,18 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
       }
     }
 
-    // 5. База дня (4 коротких правила с привязкой к среднему отбою, весу и режиму)
-    const recentBedMins = [];
-    for (let i = 1; i <= 30; i++) {
-      const iso = today.minus({ days: i }).toISODate();
-      if (bedtimes.has(iso)) {
-        const bm = bedtimes.get(iso);
-        recentBedMins.push(bm < 720 ? bm + 1440 : bm);
-      }
-    }
-    const avgBedRaw = recentBedMins.length >= 3 ? average(recentBedMins) : null;
-    const avgBedRounded = avgBedRaw !== null ? Math.round(avgBedRaw / 15) * 15 : null;
-
-    const waterLiters = lastWeightForCtx ? Math.round(lastWeightForCtx * 0.035 * 10) / 10 : null;
+    // 5. База дня (4 коротких правила с привязкой к среднему отбою, весу, воде и режиму)
+    const waterLiters = Math.round((waterGoalMl / 1000) * 10) / 10;
+    const avgWaterLiters = avgWaterP !== null ? Math.round((avgWaterP / 1000) * 10) / 10 : null;
+    const waterCutoffStr = formatClockMinutes(lateWaterCutoffMin);
+    const waterRuleVal = avgWaterLiters !== null && avgWaterP < waterGoalMl * 0.9
+      ? `${fmt(avgWaterLiters, 1, 1)} → ${fmt(waterLiters, 1, 1)} л`
+      : `~${fmt(waterLiters, 1, 1)} л/день`;
+    const waterRuleSub = avgWaterP !== null && avgWaterP < waterGoalMl * 0.9
+      ? `+${fmt(Math.round((waterGoalMl - avgWaterP) / 50) * 50, 0, 0)} мл · сбавить с ${waterCutoffStr}`
+      : avgBedRounded !== null
+        ? `сбавить с ${waterCutoffStr}`
+        : "меньше за 1,5 ч до сна";
     const protPerMeal = Math.round(protGoalG / 4);
 
     const rulesSection = nutBody.createDiv({ cls: "dh-ins-section" });
@@ -3033,8 +3216,8 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
       {
         icon: "droplet",
         title: "Вода",
-        val: waterLiters ? `~${fmt(waterLiters, 1, 1)} л/день` : "35 мл/кг",
-        sub: avgBedRounded !== null ? `сбавить с ${formatClockMinutes(avgBedRounded - 90)}` : "меньше за 1,5 ч до сна"
+        val: waterRuleVal,
+        sub: waterRuleSub
       },
       {
         icon: "beef",
@@ -3057,7 +3240,9 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs"];
   renderNutritionPatterns();
   sharedCtx?.onGoalChange(() => {
     renderGoalBar();
-    if (chartPanel.open && selectedMetric === "calories") renderDynamicPanel();
+    if (chartPanel.open && (selectedMetric === "calories" || selectedMetric === "water")) {
+      renderDynamicPanel();
+    }
     renderNutritionPatterns();
   });
 

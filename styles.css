@@ -2327,6 +2327,7 @@
       --dh-c-proteins: var(--color-green, #4aab80);
       --dh-c-fats: var(--color-yellow, #d78f60);
       --dh-c-carbs: var(--color-blue, #599ed6);
+      --dh-c-water: var(--color-cyan, #46b5d1);
       --dh-c-up: var(--color-green, #4aab80);
       --dh-c-down: var(--color-red, #d85b57);
       --dh-c-flat: var(--color-blue, #7e9ad9);
@@ -3349,6 +3350,9 @@
       flex-direction: column;
       gap: 5px;
       min-width: 0;
+    }
+    .dashboard-home .dh-macro-tile.is-wide {
+      grid-column: 1 / -1;
     }
     .dashboard-home .dh-macro-tile-head {
       display: flex;
