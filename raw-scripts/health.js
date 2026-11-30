@@ -6112,7 +6112,32 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
   renderWorkoutInsights();
   sharedCtx?.onGoalChange(() => renderWorkoutInsights());
 
-  const dynamicRecords = sortedVariantGroups.filter(list => list[0].unit === "повт.");
+  const DEFAULT_RECORD_EXERCISES = new Set([
+    "выходы силой",
+    "подтягивания",
+    "высокие подтягивания",
+    "брусья",
+    "брусья на кольцах",
+    "жим на брусьях",
+    "жим на кольцах",
+    "подтягивания на кольцах",
+    "подводящие к выходу на кольцах",
+    "отжимания на кольцах"
+  ]);
+
+  const isRecordTrackedExercise = (name, unit) => {
+    if (unit !== "повт.") return false;
+    const low = String(name || "").toLowerCase();
+    const catItem = pluginCatalogByName.get(low);
+    if (catItem && typeof catItem.trackRecords === "boolean") {
+      return catItem.trackRecords;
+    }
+    return DEFAULT_RECORD_EXERCISES.has(low);
+  };
+
+  const dynamicRecords = sortedVariantGroups.filter(list =>
+    isRecordTrackedExercise(list[0].name, list[0].unit)
+  );
 
   if (dynamicRecords.length) {
     const recordsPanel = root.createDiv({ cls: "dh-panel dh-wh-records-panel" });
