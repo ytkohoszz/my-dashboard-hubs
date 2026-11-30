@@ -26,6 +26,16 @@ function getWorkoutPlugin() {
 
 const HEALTH_GOAL_PATH = "_system/health-goal.json";
 const HEALTH_MUSCLE_GROUPS = ["Спина", "Грудь", "Плечи", "Бицепс", "Трицепс", "Хват", "Кор", "Ноги"];
+const HEALTH_MUSCLE_TARGETS = {
+  "Спина": { min: 10, max: 18, major: true },
+  "Грудь": { min: 10, max: 16, major: true },
+  "Ноги": { min: 8, max: 16, major: true },
+  "Плечи": { min: 6, max: 14, major: false, hint: "пайк / стойка" },
+  "Трицепс": { min: 6, max: 14, major: false },
+  "Бицепс": { min: 6, max: 14, major: false, hint: "обратный хват / кольца" },
+  "Кор": { min: 6, max: 12, major: false, hint: "уголок / подъёмы ног" },
+  "Хват": { min: 4, max: 10, major: false, hint: "вис на турнике" }
+};
 const HEALTH_GOAL_META = {
   cut: { label: "Сушка", kcalDelta: -400, proteinPerKg: 2.0, fatMaxPerKg: 0.85, carbsPrefix: "≤ ", accent: "var(--color-orange, #e5a158)" },
   maintain: { label: "Поддержание", kcalDelta: 0, proteinPerKg: 1.8, fatMaxPerKg: 0.95, carbsPrefix: "~", accent: "var(--color-blue, #599ed6)" },
@@ -1235,17 +1245,25 @@ function ensureHealthStyles() {
     }
     .dashboard-home .dh-muscle-row {
       display: grid;
-      grid-template-columns: 74px minmax(0, 1fr) 40px;
+      grid-template-columns: 102px minmax(0, 1fr) 40px;
       align-items: center;
       gap: 8px;
       font-size: 0.76rem;
     }
     .dashboard-home .dh-muscle-name {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
       color: var(--text-normal);
       font-weight: var(--font-semi-medium, 500);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+    .dashboard-home .dh-muscle-indirect-tag {
+      font-size: 0.64rem;
+      font-weight: var(--font-normal, 400);
+      color: var(--text-faint);
     }
     .dashboard-home .dh-muscle-track {
       height: 7px;
@@ -1744,6 +1762,10 @@ function ensureHealthStyles() {
       font-weight: var(--font-semibold, 600);
       background: color-mix(in oklab, var(--adv-accent, var(--interactive-accent)) 16%, var(--background-primary)) !important;
       box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--adv-accent, var(--interactive-accent)) 55%, transparent) !important;
+    }
+    .dashboard-home button.dh-adv-tier-btn.is-virtual:not(.is-active) {
+      color: var(--adv-accent, var(--interactive-accent));
+      box-shadow: inset 0 0 0 0.5px color-mix(in oklab, var(--adv-accent, var(--interactive-accent)) 45%, transparent) !important;
     }
     body.is-mobile .dashboard-home button.dh-adv-tier-btn,
     body.is-tablet .dashboard-home button.dh-adv-tier-btn {
@@ -4941,6 +4963,12 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       };
     };
 
+    const getRepCeiling = (ex, tier, pat) => {
+      if (ex.unit === "с" || pat.kind === "series") return null;
+      if (tier.weight > 0) return ex.bucket === "legs" ? 18 : 15;
+      return ex.bucket === "legs" ? 25 : 22;
+    };
+
     const pickRecommendedTier = (ex) => {
       const tiers = ex.tiers;
       if (tiers.length <= 1) return { tier: tiers[0], why: "" };
@@ -4948,8 +4976,12 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       const lastSess = ex.lastSession;
       const lastTopW = lastSess.maxWeight;
       const lastWasHard = lastSess.totalSets >= 6 || lastSess.dropOffRatio >= 0.38 || (lastSess.difficulty != null && lastSess.difficulty >= 4);
-      const isLegsEx = ex.bucket === "legs";
-      const isTimedEx = ex.unit === "с";
+
+      const tierMeta = tiers.map(t => {
+        const pat = analyzeValuesPattern(t.lastFresh.values, t.weight, ex.unit);
+        const cap = getRepCeiling(ex, t, pat);
+        return { pat, cap, overCap: cap !== null && pat.workReps >= cap };
+      });
 
       const scored = tiers.map((t, idx) => {
         let score = 0;
@@ -4960,27 +4992,26 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         if (t.isDropOnly) {
           score -= 24;
         }
+        if (tierMeta[idx].overCap && idx < tiers.length - 1 && mode !== "cut" && !highFatigue) {
+          score -= 22;
+        }
+        if (idx > 0 && tierMeta[idx - 1].overCap && !tierMeta[idx].overCap && mode !== "cut" && !highFatigue) {
+          score += 22;
+          reasonTag = "step_up";
+        }
         if (t.weight === lastTopW && ex.daysSince <= 6) {
           if (lastWasHard || t.status === "plateau") {
             score -= 14;
-          } else if (t.status === "growth") {
+          } else if (t.status === "growth" && !tierMeta[idx].overCap) {
             score += 6;
-            reasonTag = "keep_progress";
+            if (!reasonTag) reasonTag = "keep_progress";
           }
         }
         if (t.status === "plateau") {
           score -= 10;
-        } else if (tiers.some(o => o.weight !== t.weight && o.status === "plateau")) {
+        } else if (tiers.some(o => o.weight !== t.weight && o.status === "plateau") && !tierMeta[idx].overCap) {
           score += 8;
           if (!reasonTag) reasonTag = "plateau_switch";
-        }
-        if (!isTimedEx && idx > 0) {
-          const prevTier = tiers[idx - 1];
-          const stepThreshold = isLegsEx ? 18 : prevTier.weight === 0 ? 18 : 14;
-          if (mode !== "cut" && !highFatigue && prevTier.weight === lastTopW && prevTier.lastFresh.avg >= stepThreshold) {
-            score += 18;
-            reasonTag = "step_up";
-          }
         }
         if (mode === "cut") {
           if (t.role === "heavy" || t.role === "volume") score += 7;
@@ -4999,7 +5030,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
 
       let why = "";
       if (best.reasonTag === "step_up") {
-        why = `Повторы выросли — шаг на ${t.label.toLowerCase()}`;
+        why = `На предыдущем весе уже высокий повтор — работаем на ${t.label.toLowerCase()}`;
       } else if (best.reasonTag === "keep_progress") {
         why = `Идёт рост на ${t.label.toLowerCase()} — продолжаем линейно`;
       } else if (best.reasonTag === "plateau_switch") {
@@ -5014,13 +5045,36 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       return { tier: t, why };
     };
 
-    const getRepCeiling = (ex, tier, pat) => {
-      if (ex.unit === "с" || pat.kind === "series") return null;
-      if (tier.weight > 0) return ex.bucket === "legs" ? 18 : 15;
-      return ex.bucket === "legs" ? 25 : 22;
-    };
-
     const buildPrimaryBlock = (ex, tier) => {
+      if (tier.isVirtualStep) {
+        const basePat = tier.basePat;
+        const bw = sharedCtx?.lastWeightKg || 74;
+        const oldLoad = bw + tier.baseTier.weight;
+        const newLoad = bw + tier.weight;
+        const est1rm = oldLoad * (1 + Math.min(basePat.workReps, 35) / 30);
+        const rawEst = Math.round(((est1rm / newLoad) - 1) * 30);
+        const targetMax = ex.bucket === "legs" ? 16 : 12;
+        const targetMin = ex.bucket === "legs" ? 10 : 8;
+        const workReps = Math.max(targetMin, Math.min(targetMax, rawEst));
+        const sets = mode === "cut" || highFatigue ? 3 : 4;
+        const restSec = restByExercise.get(ex.name.toLowerCase()) || 180;
+        return {
+          ex,
+          tier,
+          ref: tier.baseTier.lastFresh,
+          kind: "straight",
+          weight: tier.weight,
+          sets,
+          seriesCount: 1,
+          setsPerSeries: sets,
+          workReps,
+          rest: restSec,
+          progressivePlus: false,
+          strategyTag: "Новый вес",
+          capHint: `Переход с ${tier.baseTier.label.toLowerCase()} (~${basePat.workReps} повт.): держи ${targetMin}–${targetMax} повт. с запасом 1–2 повт.`
+        };
+      }
+
       const ref = tier.lastFresh;
       const pat = analyzeValuesPattern(ref.values, tier.weight, ex.unit);
       const baseRest = restByExercise.get(ex.name.toLowerCase());
@@ -5121,13 +5175,36 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       };
     };
 
-    // Собираем базовые планы по выбранным упражнениям
+    // Собираем базовые планы по выбранным упражнениям (+ виртуальный шаг веса, если упёрлись в потолок повторений)
     const plannedGroups = [];
     for (const ex of selectedExercises) {
       if (!ex.tiers || !ex.tiers.length) continue;
+      const availableTiers = [...ex.tiers];
+      const heaviestTier = ex.tiers[ex.tiers.length - 1];
+      const heaviestPat = analyzeValuesPattern(heaviestTier.lastFresh.values, heaviestTier.weight, ex.unit);
+      const heaviestCap = getRepCeiling(ex, heaviestTier, heaviestPat);
+      const nextStepW =
+        heaviestCap !== null && heaviestPat.workReps >= heaviestCap
+          ? (globalWeights.find(w => w > heaviestTier.weight) ?? null)
+          : null;
+
+      if (nextStepW !== null) {
+        availableTiers.push({
+          weight: nextStepW,
+          label: `+${fmt(nextStepW)} кг`,
+          isVirtualStep: true,
+          baseTier: heaviestTier,
+          basePat: heaviestPat,
+          lastFresh: heaviestTier.lastFresh,
+          lastAny: heaviestTier.lastAny,
+          daysSince: 0,
+          status: "steady"
+        });
+      }
+
       const { tier: recTier, why: recWhy } = pickRecommendedTier(ex);
       const overrideW = advTierOverrides.get(ex.key);
-      const activeTier = ex.tiers.find(t => t.weight === overrideW) || recTier;
+      const activeTier = availableTiers.find(t => t.weight === overrideW) || recTier;
       const primary = buildPrimaryBlock(ex, activeTier);
       const baseWhy =
         activeTier.weight === recTier.weight
@@ -5137,6 +5214,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
             : "";
       plannedGroups.push({
         ex,
+        availableTiers,
         activeTier,
         recommendedTier: recTier,
         whyText: primary.capHint || baseWhy,
@@ -5225,12 +5303,14 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       plannedGroups.push(buildExtraGroup(matchingAccessory, "Добивка", ""));
     }
 
-    // Добор объёма только для одноупражненческого дня (без усталости и не на сушке)
+    // Добор объёма только для одноупражненческого дня на силовых повторах (≤ 12) и без перегруза по недельному объёму
     if (mainGroups.length === 1 && !highFatigue && mode !== "cut") {
       const g = mainGroups[0];
+      const mainB = g.blocks[0];
+      const focusWeeklyVol =
+        chosenFocus === "push" ? push.weeklyVol : chosenFocus === "pull" ? pull.weeklyVol : legs.weeklyVol;
       const currentEff = allCurrentBlocks().reduce((s, b) => s + estimateBlockEffSets(b), 0);
-      if (currentEff < 6.5) {
-        const mainB = g.blocks[0];
+      if (currentEff < 6.5 && mainB && mainB.workReps <= 12 && focusWeeklyVol < 14) {
         if (mainB && mainB.kind === "series" && mainB.seriesCount < 2) {
           mainB.seriesCount = 2;
           mainB.sets = mainB.seriesCount * mainB.setsPerSeries;
@@ -5337,7 +5417,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         loadSummary,
         uiBlocks,
         subText: `Ориентир из истории (${ref.date.toFormat("dd.MM")}): ${prevValsTxt} = ${fmt(ref.total)} ${g.ex.unit}`,
-        tiers: g.ex.tiers,
+        tiers: g.availableTiers || g.ex.tiers,
         selectedWeight: g.activeTier.weight,
         recommendedWeight: g.recommendedTier.weight
       });
@@ -5403,10 +5483,22 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
     });
 
     const topMeta = topRow.createDiv({ cls: "dh-wi-top-meta" });
-    const diffPill = topMeta.createSpan({ cls: "dh-goal-pill" });
+    const diffCount = diffs.length;
+    const diffPill = topMeta.createSpan({
+      cls: "dh-goal-pill",
+      attr: {
+        title: diffCount === 0
+          ? "Оценка сложности пока не выставлялась"
+          : diffCount < 3
+            ? `Оценено тренировок за ${wiPeriod} дн.: ${diffCount}. Авторазгрузка включается от 3 оценённых тренировок.`
+            : `Средняя сложность по ${diffCount} оценённым тренировкам за ${wiPeriod} дн.`
+      }
+    });
     diffPill.createSpan({ text: "Сложность: " });
     diffPill.createEl("strong", {
-      text: avgDifficulty !== null ? `${fmt(Math.round(avgDifficulty * 10) / 10)}/5` : "—"
+      text: avgDifficulty !== null
+        ? `${fmt(Math.round(avgDifficulty * 10) / 10)}/5${diffCount < 3 ? ` · ${diffCount} тр.` : ""}`
+        : "—"
     });
 
     // 1. Карточка советника «План на сегодня»
@@ -5481,13 +5573,15 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
           const tiersRow = row.createDiv({ cls: "dh-adv-tiers" });
           item.tiers.forEach(t => {
             const isSel = t.weight === item.selectedWeight;
-            const isRec = t.weight === item.recommendedWeight;
+            const isRec = !t.isVirtualStep && t.weight === item.recommendedWeight;
             const btn = tiersRow.createEl("button", {
-              cls: "dh-adv-tier-btn" + (isSel ? " is-active" : ""),
-              text: t.label + (isRec ? " · рек." : ""),
+              cls: "dh-adv-tier-btn" + (isSel ? " is-active" : "") + (t.isVirtualStep ? " is-virtual" : ""),
+              text: t.isVirtualStep ? `${t.label} · шаг` : t.label + (isRec ? " · рек." : ""),
               attr: {
                 type: "button",
-                title: `Последний раз: ${t.lastAny.date.toFormat("dd.MM")} (${t.daysSince} дн. назад)`
+                title: t.isVirtualStep
+                  ? "Переход на следующий вес с пересчётом повторений в рабочий диапазон"
+                  : `Последний раз: ${t.lastAny.date.toFormat("dd.MM")} (${t.daysSince} дн. назад)`
               }
             });
             btn.onclick = () => {
@@ -5552,23 +5646,64 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
 
     const mGrid = mSection.createDiv({ cls: "dh-muscle-grid" });
     perWeekList.forEach(item => {
+      const target = HEALTH_MUSCLE_TARGETS[item.name] || { min: 6, max: 14 };
       const indirectOnly = item.weekly > 0 && item.directWeekly === 0;
+      const isLow = item.weekly > 0 && item.weekly < target.min;
       const row = mGrid.createDiv({
         cls: "dh-muscle-row",
-        attr: indirectOnly
-          ? { title: "Только косвенная нагрузка — нет прямых упражнений на эту группу" }
-          : {}
+        attr: {
+          title: indirectOnly
+            ? `Только косвенная нагрузка (цель ${target.min}–${target.max} подх./нед.)`
+            : `Цель для роста: ${target.min}–${target.max} эффективных подходов в неделю`
+        }
       });
-      row.createSpan({ cls: "dh-muscle-name", text: item.name });
+      const nameEl = row.createSpan({ cls: "dh-muscle-name" });
+      nameEl.createSpan({ text: item.name });
+      if (indirectOnly) {
+        nameEl.createSpan({ cls: "dh-muscle-indirect-tag", text: "косв." });
+      }
       const track = row.createDiv({ cls: "dh-muscle-track" });
       const pct = Math.min(100, Math.round((item.weekly / maxWeekly) * 100));
       const fill = track.createDiv({
-        cls: "dh-muscle-fill" + (item.weekly === 0 ? " is-zero" : item.weekly < 4 ? " is-low" : "")
+        cls: "dh-muscle-fill" + (item.weekly === 0 ? " is-zero" : isLow ? " is-low" : "")
       });
       fill.style.width = `${item.weekly > 0 ? Math.max(6, pct) : 0}%`;
       if (indirectOnly) fill.style.opacity = "0.55";
       row.createSpan({ cls: "dh-muscle-val", text: fmt(item.weekly) });
     });
+
+    const muscleSignals = [];
+    const laggingMajor = perWeekList.filter(item => {
+      const t = HEALTH_MUSCLE_TARGETS[item.name];
+      return t?.major && item.weekly < t.min;
+    });
+    if (laggingMajor.length > 0) {
+      const desc = laggingMajor
+        .map(x => `${x.name} (${fmt(x.weekly)} при норме от ${HEALTH_MUSCLE_TARGETS[x.name].min})`)
+        .join(", ");
+      muscleSignals.push({ kind: "warn", icon: "trending-down", text: `Недобор базы: ${desc}` });
+    }
+    const indirectGroups = perWeekList.filter(item => item.weekly > 0 && item.directWeekly === 0);
+    if (indirectGroups.length > 0) {
+      const names = indirectGroups.map(x => x.name).join(", ");
+      const hints = indirectGroups
+        .map(x => HEALTH_MUSCLE_TARGETS[x.name]?.hint)
+        .filter(Boolean)
+        .slice(0, 2);
+      muscleSignals.push({
+        kind: "info",
+        icon: "info",
+        text: `Без прямой работы: ${names}` + (hints.length ? ` · напр. ${hints.join(", ")}` : "")
+      });
+    }
+    if (muscleSignals.length > 0) {
+      const sigWrap = mSection.createDiv({ cls: "dh-sig-list" });
+      muscleSignals.forEach(s => {
+        const sRow = sigWrap.createDiv({ cls: `dh-sig-row is-${s.kind}` });
+        renderHealthIcon(sRow, s.icon, "dh-icon dh-icon-sm");
+        sRow.createSpan({ text: s.text });
+      });
+    }
   };
 
   wiPanel.ontoggle = () => persistWiState();
