@@ -5201,9 +5201,11 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       let capHint = "";
       let plateauHint = "";
 
+      const catItem = pluginCatalogByName.get(ex.name.toLowerCase());
+      const allowsWeight = catItem?.useWeight !== undefined ? catItem.useWeight : ex.unit !== "с";
       const repCap = getRepCeiling(ex, tier, pat);
       const hitRepCap = mode !== "cut" && repCap !== null && pat.workReps >= repCap;
-      const nextGlobalWeight = globalWeights.find(w => w > tier.weight) ?? null;
+      const nextGlobalWeight = allowsWeight ? (globalWeights.find(w => w > tier.weight) ?? null) : null;
       const canStepNextWeight =
         nextGlobalWeight !== null &&
         estimateStepReps(ex, tier.weight, nextGlobalWeight, pat.workReps) >= 6;
@@ -5310,9 +5312,11 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       const availableTiers = [...ex.tiers];
       const heaviestTier = ex.tiers[ex.tiers.length - 1];
       const heaviestPat = analyzeValuesPattern(heaviestTier.lastFresh.values, heaviestTier.weight, ex.unit);
+      const catItem = pluginCatalogByName.get(ex.name.toLowerCase());
+      const allowsWeight = catItem?.useWeight !== undefined ? catItem.useWeight : ex.unit !== "с";
       const heaviestCap = getRepCeiling(ex, heaviestTier, heaviestPat);
       const nextStepW =
-        heaviestCap !== null && heaviestPat.workReps >= heaviestCap
+        allowsWeight && heaviestCap !== null && heaviestPat.workReps >= heaviestCap
           ? (globalWeights.find(w => w > heaviestTier.weight) ?? null)
           : null;
 
@@ -5552,10 +5556,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         if (hasPatternConflict(item.name)) continue;
         const histList = exListByLowerName.get(item.name.toLowerCase()) || [];
         if (histList.some(h => h.daysSince < 2)) continue;
-        const histEx =
-          histList.find(h => h.variant === "Основной") ||
-          [...histList].sort((a, b) => a.daysSince - b.daysSince)[0] ||
-          null;
+        const histEx = histList.find(h => h.variant === "Основной") || null;
 
         const mInfo = getMusclesForExercise(item.name);
         const prim = mInfo.primary || [];
