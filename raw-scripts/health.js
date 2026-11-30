@@ -4601,6 +4601,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
           daysAgo: Math.max(0, Math.round(today.diff(g.date, "days").days)),
           difficulty: g.difficulty ?? null,
           totalSets: 0,
+          totalEffSets: 0,
           maxDropOff: 0,
           hasStrength: false,
           hitCardio: false,
@@ -4624,11 +4625,16 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         continue;
       }
 
+      sess.totalEffSets += effSets;
+
       if (role === "strength") {
         sess.hasStrength = true;
-        const minV = g.values.length ? Math.min(...g.values) : g.best;
-        const dropRatio = g.best > 0 ? (g.best - minV) / g.best : 0;
-        if (dropRatio > sess.maxDropOff) sess.maxDropOff = dropRatio;
+        const gPat = analyzeValuesPattern(g.values, wVal, g.unit || "повт.");
+        if (gPat.kind === "straight") {
+          const minV = g.values.length ? Math.min(...g.values) : g.best;
+          const dropRatio = g.best > 0 ? (g.best - minV) / g.best : 0;
+          if (dropRatio > sess.maxDropOff) sess.maxDropOff = dropRatio;
+        }
         if (bucket === "pull") {
           sess.pullEffSets += effSets;
           sess.pullExNames.add(exKey);
@@ -4709,7 +4715,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
     const recent7Strength = pastSessions.filter(s => s.daysAgo <= 7);
     const recent7HardCount = recent7Strength.filter(s =>
       (s.difficulty != null && s.difficulty >= 4) ||
-      (s.difficulty == null && (s.totalSets >= 14 || s.maxDropOff >= 0.42))
+      (s.difficulty == null && (s.totalEffSets >= 14 || s.maxDropOff >= 0.42))
     ).length;
     const highFatigueByDiff = recent14Diffs.length >= 3 && avgRecentDiff != null && avgRecentDiff >= 4.4;
     const highFatigueByLoad = recent14Diffs.length < 3 && (recent7HardCount >= 4 || recent7Strength.length >= 5);
@@ -4731,7 +4737,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         ? (key === "pull" ? hitSess.pullEffSets : key === "push" ? hitSess.pushEffSets : hitSess.legsEffSets)
         : 0;
       const wasHard = hitSess
-        ? (lastDiff != null ? lastDiff >= 4 : hitVol >= 8 || hitSess.totalSets >= 14 || hitSess.maxDropOff >= 0.42)
+        ? (lastDiff != null ? lastDiff >= 4 : hitVol >= 8 || hitSess.totalEffSets >= 14 || hitSess.maxDropOff >= 0.42)
         : false;
       const neededDays = wasHard ? 3 : 2;
       const poolAll = exercises.filter(e => e.role === "strength" && e.bucket === key);
@@ -4767,11 +4773,11 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         restReason = "Вчера предельная тренировка (5/5)";
       } else if (streakDays >= 2 && yesterday && (
         (yesterday.difficulty != null && yesterday.difficulty >= 4) ||
-        (yesterday.difficulty == null && (yesterday.totalSets >= 14 || yesterday.maxDropOff >= 0.42))
+        (yesterday.difficulty == null && (yesterday.totalEffSets >= 14 || yesterday.maxDropOff >= 0.42))
       )) {
         restReason = yesterday.difficulty != null
           ? `2 дня подряд · вчера сложность ${yesterday.difficulty}/5`
-          : `2 дня подряд · вчера объёмная тренировка (${yesterday.totalSets} подх.)`;
+          : `2 дня подряд · вчера объёмная тренировка (${fmt(Math.round(yesterday.totalEffSets))} эфф. подх.)`;
       } else if (mode === "cut" && streakDays >= 2) {
         restReason = "2 силовых дня подряд на сушке";
       } else if (!pull.isFresh && !push.isFresh && !legs.isFresh) {
@@ -5495,7 +5501,33 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
     const MAX_EXERCISES = highFatigue ? 3 : 4;
     const hasPluginCatalog = pluginCatalogByName.size > 0;
     const isAllowedInCatalog = (name) => !hasPluginCatalog || pluginCatalogByName.has(String(name || "").toLowerCase());
-    const exByLowerName = new Map(exercises.map(e => [e.name.toLowerCase(), e]));
+    const exListByLowerName = new Map();
+    for (const e of exercises) {
+      const k = e.name.toLowerCase();
+      if (!exListByLowerName.has(k)) exListByLowerName.set(k, []);
+      exListByLowerName.get(k).push(e);
+    }
+
+    const simVol14 = { ...vol14 };
+    const simDirectVol14 = { ...directVol14 };
+    const applyGroupToSimVol = (grp) => {
+      if (!grp?.ex) return;
+      const eff = grp.blocks.reduce(
+        (s, b) => s + (b.kind === "series" ? b.seriesCount + Math.max(0, b.sets - b.seriesCount) * 0.45 : b.sets),
+        0
+      );
+      const mInfo = getMusclesForExercise(grp.ex.name, grp.ex.variant);
+      for (const m of mInfo.primary || []) {
+        if (m in simVol14) {
+          simVol14[m] += eff / 2;
+          simDirectVol14[m] += eff / 2;
+        }
+      }
+      for (const m of mInfo.secondary || []) {
+        if (m in simVol14) simVol14[m] += (eff * 0.5) / 2;
+      }
+    };
+    for (const grp of plannedGroups) applyGroupToSimVol(grp);
 
     // Динамический подбор упражнений из каталога my-workout-companion под отстающие или незакрытые группы мышц
     const pickPluginCatalogBalance = () => {
@@ -5518,23 +5550,33 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       for (const item of pluginCatalog) {
         if (!item?.name || CARDIO_NAME_RE.test(item.name)) continue;
         if (hasPatternConflict(item.name)) continue;
-        const histEx = exByLowerName.get(item.name.toLowerCase());
-        if (histEx && histEx.daysSince < 2) continue;
+        const histList = exListByLowerName.get(item.name.toLowerCase()) || [];
+        if (histList.some(h => h.daysSince < 2)) continue;
+        const histEx =
+          histList.find(h => h.variant === "Основной") ||
+          [...histList].sort((a, b) => a.daysSince - b.daysSince)[0] ||
+          null;
 
         const mInfo = getMusclesForExercise(item.name);
         const prim = mInfo.primary || [];
         if (!prim.length) continue;
         if (prim.some(m => forbiddenPrimary.includes(m))) continue;
 
+        const isSec = item.unit === "с" || item.field === "секунды";
+        const unit = isSec ? "с" : "повт.";
+        const bucket = classifyExerciseBucket(item.name);
+        const role = resolveExerciseRole(item.name, unit, bucket, isSec ? 20 : 10);
+        if (highFatigue && (role === "strength" || role === "skill_static")) continue;
+
         let score = 0;
         let closedMuscle = "";
         for (const m of prim) {
           if (!focusMuscles.includes(m)) continue;
           const minT = HEALTH_MUSCLE_TARGETS[m]?.min || 6;
-          if ((directVol14[m] || 0) === 0) {
+          if ((simDirectVol14[m] || 0) === 0) {
             score += 12;
             if (!closedMuscle) closedMuscle = m;
-          } else if ((vol14[m] || 0) < minT) {
+          } else if ((simVol14[m] || 0) < minT) {
             score += 7;
             if (!closedMuscle) closedMuscle = m;
           } else {
@@ -5543,10 +5585,6 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         }
         if (score < 7) continue; // из каталога берем только то, что реально закрывает пробел или недобор
 
-        const isSec = item.unit === "с" || item.field === "секунды";
-        const unit = isSec ? "с" : "повт.";
-        const bucket = classifyExerciseBucket(item.name);
-        const role = resolveExerciseRole(item.name, unit, bucket, isSec ? 20 : 10);
         candidates.push({ item, histEx, score, closedMuscle, unit, isSec, role });
       }
 
@@ -5640,6 +5678,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
           if (grp) {
             grp.isAutoAdded = true;
             plannedGroups.push(grp);
+            applyGroupToSimVol(grp);
             addedSecondMain = true;
             continue;
           }
@@ -5651,6 +5690,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       if (catalogPick) {
         if (catalogPick.isSkill) plannedGroups.unshift(catalogPick.grp);
         else plannedGroups.push(catalogPick.grp);
+        applyGroupToSimVol(catalogPick.grp);
         continue;
       }
 
@@ -5659,7 +5699,9 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         .filter(ex => matchesFocusAccessory(ex) && !hasPatternConflict(ex.name, ex.variant))
         .sort((a, b) => b.daysSince - a.daysSince || b.totalSessions - a.totalSessions)[0];
       if (histAcc) {
-        plannedGroups.push(buildExtraGroup(histAcc, "Добивка", "Из истории — закрывает объём и баланс сессии.", true));
+        const grp = buildExtraGroup(histAcc, "Добивка", "Из истории — закрывает объём и баланс сессии.", true);
+        plannedGroups.push(grp);
+        applyGroupToSimVol(grp);
         continue;
       }
 
@@ -5671,6 +5713,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         const grp = buildCuratedGroup(nextTpl);
         if (nextTpl.isSkill) plannedGroups.unshift(grp);
         else plannedGroups.push(grp);
+        applyGroupToSimVol(grp);
         continue;
       }
 
