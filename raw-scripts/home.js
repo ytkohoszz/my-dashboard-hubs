@@ -1455,39 +1455,64 @@ let selectedISO =
     margin: 2px 0 14px 0 !important;
   }
   body.is-phone .dashboard-home .dh-hub-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 7px;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
   }
   body.is-phone .dashboard-home .dh-hub-card {
-    flex-wrap: wrap;
-    min-height: 46px;
-    padding: 8px 10px !important;
-    gap: 5px 8px;
-  }
-  body.is-phone .dashboard-home .dh-hub-card:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    min-height: 0;
+    padding: 9px 11px !important;
+    gap: 6px 8px !important;
+    box-sizing: border-box !important;
   }
   body.is-phone .dashboard-home .dh-hub-icon {
+    grid-column: 1;
+    grid-row: 1;
     width: 28px;
     height: 28px;
     font-size: 0.96rem;
   }
-  body.is-phone .dashboard-home .dh-hub-title {
-    flex: 1 1 auto;
-    min-width: 68px;
-    font-size: 0.88rem;
-  }
   body.is-phone .dashboard-home .dh-hub-badge {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    margin-left: 0;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: 0.72rem;
     padding: 2px 7px;
   }
+  body.is-phone .dashboard-home .dh-hub-title {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: 0.88rem;
+  }
+  body.is-phone .dashboard-home .dh-hub-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    display: flex !important;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    min-height: 46px;
+  }
+  body.is-phone .dashboard-home .dh-hub-card:last-child:nth-child(odd) .dh-hub-badge {
+    margin-left: auto;
+  }
 
   body.is-phone .dashboard-home .dh-today {
-    padding: 12px;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 12px !important;
     margin: 0 0 14px 0 !important;
+    box-sizing: border-box !important;
+    overflow-x: clip;
+  }
+  body.is-phone .dashboard-home .dh-today * {
+    box-sizing: border-box !important;
   }
   body.is-phone .dashboard-home .dh-today-head {
     flex-direction: column;
@@ -1518,31 +1543,65 @@ let selectedISO =
   body.is-phone .dashboard-home button.dh-date-today-btn {
     height: 32px;
     padding: 0 12px;
+    font-size: 0.78rem !important;
   }
   body.is-phone .dashboard-home .dh-today .dh-actions {
     width: 100%;
   }
   body.is-phone .dashboard-home .dh-today .dh-actions button.dh-btn {
-    width: 100%;
-    min-height: 38px;
+    width: 100% !important;
+    min-height: 38px !important;
+    font-size: 0.85rem !important;
     justify-content: center;
   }
 
   body.is-phone .dashboard-home .dh-today-body {
-    gap: 12px;
-    margin-top: 12px;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    gap: 12px !important;
+    margin: 12px 0 0 0 !important;
+    padding: 0 !important;
   }
+  body.is-phone .dashboard-home .dh-today-section,
+  body.is-phone .dashboard-home .dh-today-row,
+  body.is-phone .dashboard-home .dh-today-row-label,
+  body.is-phone .dashboard-home .dh-ratings-bar,
+  body.is-phone .dashboard-home .dh-today-chips,
+  body.is-phone .dashboard-home .dh-metrics-grid,
+  body.is-phone .dashboard-home .dh-today-bottom-grid {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+
   body.is-phone .dashboard-home .dh-ratings-bar {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
   }
   body.is-phone .dashboard-home button.dh-rating-pill {
-    width: 100%;
-    justify-content: space-between;
-    height: 38px;
-    min-height: 38px;
-    padding: 0 11px;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    justify-content: space-between !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 0 10px !important;
+    gap: 4px !important;
+    font-size: 0.78rem !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+  }
+  body.is-phone .dashboard-home button.dh-rating-pill > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  body.is-phone .dashboard-home .dh-rating-pill-val {
+    flex-shrink: 0;
   }
   body.is-phone .dashboard-home .dh-rating-drawer {
     gap: 5px;
@@ -1550,45 +1609,58 @@ let selectedISO =
   }
   body.is-phone .dashboard-home .dh-today .dh-score {
     flex: 1 0 calc(20% - 5px);
-    min-width: 0;
-    height: 38px;
-    min-height: 38px;
-    padding: 0;
-    font-size: 0.86rem;
+    min-width: 0 !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 0 !important;
+    font-size: 0.84rem !important;
   }
 
-  body.is-phone .dashboard-home .dh-today-row {
-    grid-template-columns: 1fr;
+  body.is-phone .dashboard-home .dh-today-row,
+  body.is-phone .dashboard-home .dh-today-bottom-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
     gap: 6px;
   }
   body.is-phone .dashboard-home .dh-today-chips {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
   }
   body.is-phone .dashboard-home .dh-today .dh-habit-chip {
-    width: 100%;
-    height: 38px;
-    min-height: 38px;
-    padding: 0 10px;
-    font-size: 0.8rem;
-    justify-content: flex-start;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 0 9px !important;
+    gap: 5px !important;
+    font-size: 0.78rem !important;
+    justify-content: flex-start !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
   }
 
   body.is-phone .dashboard-home .dh-metrics-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
   }
   body.is-phone .dashboard-home .dh-metric-item {
-    min-width: 0;
-    padding: 9px 10px;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    padding: 9px 10px !important;
+    overflow: hidden;
   }
   body.is-phone .dashboard-home .dh-metric-sizer {
     font-size: 16px;
     max-width: calc(100% - 28px);
   }
   body.is-phone .dashboard-home .dh-metric-readonly-val {
-    font-size: 1rem;
+    font-size: 0.94rem;
+  }
+  body.is-phone .dashboard-home .dh-metric-unit {
+    font-size: 0.74rem;
   }
   body.is-phone .dashboard-home .dh-sleep-card {
     grid-column: 1 / -1;
