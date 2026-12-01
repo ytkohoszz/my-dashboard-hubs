@@ -22,6 +22,7 @@ const TRANSLATE_TIMEOUT_MS = 10000;
 const EXAMPLE_SEP = " — ";
 
 const WEEKDAYS_SHORT = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+const MONTHS_SHORT = ["Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"];
 const BOOK_STATUSES = ["В планах", "Читаю", "Прочитано"];
 const THOUGHT_LABELS = ["Принцип", "Инсайт", "Правило", "Наблюдение", "Мотивация"];
 
@@ -186,8 +187,10 @@ function ensureHubState() {
     showAllQuotes: false,
     onlyFavorites: false,
     onlyFavoriteBooks: false,
-    finishedBooksOpen: true,
+    finishedBooksOpen: false,
     doneBooksSort: "date",
+    heroQuoteLineIndex: null,
+    chartRange: "14d",
 
     isQuoteFormOpen: false,
     quoteFormType: "Книга",
@@ -1249,54 +1252,85 @@ const HUB_CSS_TEXT = [
   ".dashboard-home .dh-english-hub button.dhe-book-read-btn:active { transform: scale(0.985); }",
   ".dashboard-home .dh-english-hub .dhe-book-card { padding: 12px 14px; background: var(--background-primary); border: none; border-radius: var(--radius-sm, 10px); box-shadow: inset 2.5px 0 0 0 color-mix(in oklab, var(--book-accent, #e5a158) 85%, transparent), var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border))); display: flex; flex-direction: column; justify-content: space-between; gap: 8px; -electron-corner-smoothing: var(--corner-smoothing, 60%); }",
   ".dashboard-home .dh-english-hub .dhe-book-card.is-finished { background: color-mix(in oklab, var(--color-green, #4aab80) 6%, var(--background-primary)); }",
-  ".dashboard-home .dh-english-hub .dhe-quotes-masonry { column-width: 300px; column-gap: 6px; margin: -3px; }",
-  ".dashboard-home .dh-english-hub .dhe-quotes-masonry.is-few { column-width: auto; column-count: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; gap: 6px; }",
-  ".dashboard-home .dh-english-hub .dhe-quotes-masonry.is-single { column-width: auto; column-count: 1; display: block; }",
-  ".dashboard-home .dh-english-hub .dhe-quote-item { break-inside: avoid; -webkit-column-break-inside: avoid; padding: 3px; margin-bottom: 4px; box-sizing: border-box; }",
-  ".dashboard-home .dh-english-hub .dhe-quotes-masonry.is-few .dhe-quote-item, .dashboard-home .dh-english-hub .dhe-quotes-masonry.is-single .dhe-quote-item { margin-bottom: 0; }",
-  ".dashboard-home .dh-english-hub .dhe-quote-card { padding: 14px 16px 12px; background: var(--background-primary); border: none; border-radius: var(--radius-m, 12px); box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border))); display: flex; flex-direction: column; gap: 11px; -electron-corner-smoothing: var(--corner-smoothing, 60%); transition: box-shadow var(--anim-duration-fast, 150ms) var(--dhe-ease); }",
+  ".dashboard-home .dh-english-hub .dhe-quote-hero-wrap { margin-bottom: 12px; }",
+  ".dashboard-home .dh-english-hub .dhe-quotes-masonry { column-width: 380px; column-gap: 10px; margin: -4px; }",
+  ".dashboard-home .dh-english-hub .dhe-quotes-masonry.is-few { column-width: auto; column-count: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); align-items: start; gap: 10px; margin: 0; }",
+  ".dashboard-home .dh-english-hub .dhe-quotes-masonry.is-single { column-width: auto; column-count: 1; display: block; margin: 0; }",
+  ".dashboard-home .dh-english-hub .dhe-quote-item { break-inside: avoid; -webkit-column-break-inside: avoid; padding: 4px; margin-bottom: 4px; box-sizing: border-box; }",
+  ".dashboard-home .dh-english-hub .dhe-quotes-masonry.is-few .dhe-quote-item, .dashboard-home .dh-english-hub .dhe-quotes-masonry.is-single .dhe-quote-item { padding: 0; margin-bottom: 0; }",
+  ".dashboard-home .dh-english-hub .dhe-quote-card { padding: 16px 18px 13px; background: var(--background-primary); border: none; border-radius: var(--radius-m, 12px); box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border))); display: flex; flex-direction: column; gap: 12px; -electron-corner-smoothing: var(--corner-smoothing, 60%); transition: box-shadow var(--anim-duration-fast, 150ms) var(--dhe-ease); }",
+  ".dashboard-home .dh-english-hub .dhe-quote-card.is-fav { box-shadow: inset 2.5px 0 0 0 color-mix(in oklab, var(--color-red, #e06c75) 75%, transparent), var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border))); }",
+  ".dashboard-home .dh-english-hub .dhe-quote-card.is-hero { padding: 20px 24px 15px; background: color-mix(in oklab, var(--interactive-accent) 6%, var(--background-primary)); box-shadow: inset 3px 0 0 0 var(--interactive-accent), var(--shadow-input, 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border))); gap: 14px; }",
+  ".dashboard-home .dh-english-hub .dhe-quote-card.is-hero.is-fav { box-shadow: inset 3px 0 0 0 var(--color-red, #e06c75), var(--shadow-input, 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border))); }",
   ".dashboard-home .dh-english-hub .dhe-quote-card:hover { box-shadow: 0 0 0 0.5px var(--trans-faint-35, var(--background-modifier-border)), var(--shadow-s, none); }",
-  ".dashboard-home .dh-english-hub .dhe-quote-card.is-editing { box-shadow: var(--shadow-input-active, 0 0 0 2px var(--interactive-accent)); }",
-  ".dashboard-home .dh-english-hub .dhe-quote-text { font-size: 0.875rem; line-height: 1.54; color: var(--color-base-100, var(--text-normal)); font-style: normal; letter-spacing: -0.004em; overflow-wrap: anywhere; }",
+  ".dashboard-home .dh-english-hub .dhe-quote-card.is-fav:hover { box-shadow: inset 2.5px 0 0 0 var(--color-red, #e06c75), 0 0 0 0.5px var(--trans-faint-35, var(--background-modifier-border)), var(--shadow-s, none); }",
+  ".dashboard-home .dh-english-hub .dhe-quote-card.is-hero:hover { box-shadow: inset 3px 0 0 0 var(--interactive-accent), 0 0 0 0.5px var(--trans-faint-35, var(--background-modifier-border)), var(--shadow-s, none); }",
+  ".dashboard-home .dh-english-hub .dhe-quote-card.is-hero.is-fav:hover { box-shadow: inset 3px 0 0 0 var(--color-red, #e06c75), 0 0 0 0.5px var(--trans-faint-35, var(--background-modifier-border)), var(--shadow-s, none); }",
+  ".dashboard-home .dh-english-hub .dhe-quote-card.is-editing { box-shadow: var(--shadow-input-active, 0 0 0 2px var(--interactive-accent)) !important; }",
+  ".dashboard-home .dh-english-hub .dhe-quote-text { font-size: 0.91rem; line-height: 1.58; font-weight: 400; color: var(--color-base-100, var(--text-normal)); font-style: normal; letter-spacing: -0.005em; overflow-wrap: anywhere; }",
+  ".dashboard-home .dh-english-hub .dhe-quote-card.is-hero .dhe-quote-text { font-size: 1.06rem; line-height: 1.6; letter-spacing: -0.008em; }",
   ".dashboard-home .dh-english-hub .dhe-quote-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 9px; border-top: 1px solid var(--trans-faint-15, var(--background-modifier-border)); }",
-  ".dashboard-home .dh-english-hub .dhe-quote-source { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: var(--font-semibold, 600); line-height: 1.35; color: var(--text-normal); overflow-wrap: anywhere; }",
+  ".dashboard-home .dh-english-hub .dhe-quote-source { display: inline-flex; align-items: center; gap: 6px; font-size: 0.77rem; font-weight: var(--font-semi-medium, 500); line-height: 1.35; color: var(--text-muted); overflow-wrap: anywhere; }",
+  ".dashboard-home .dh-english-hub .dhe-quote-card.is-hero .dhe-quote-source { color: var(--text-normal); font-weight: var(--font-semibold, 600); }",
   ".dashboard-home .dh-english-hub .dhe-quote-source .dhe-ico { color: var(--icon-color, var(--text-muted)); }",
-  ".dashboard-home .dh-english-hub .dhe-quote-meta { font-size: 0.71rem; line-height: 1.35; color: var(--text-faint); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }",
+  ".dashboard-home .dh-english-hub .dhe-quote-meta { font-size: 0.7rem; line-height: 1.35; color: var(--text-faint); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }",
   ".dashboard-home .dh-english-hub .dhe-quote-actions { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }",
   ".dashboard-home .dh-english-hub .dhe-quote-actions button.dhe-icon-btn:not(.is-fav) { color: var(--text-faint); }",
   ".dashboard-home .dh-english-hub .dhe-quote-card:hover .dhe-quote-actions button.dhe-icon-btn:not(.is-fav) { color: var(--icon-color, var(--text-muted)); }",
   ".dashboard-home .dh-english-hub .dhe-thought-badge { font-size: 0.66rem; font-weight: var(--font-semi-medium, 500); padding: 2px 8px; border-radius: var(--pill-radius, var(--radius-l, 18px)); background: var(--trans-faint-08, var(--background-secondary)); color: var(--icon-color, var(--text-muted)); box-shadow: inset 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)); white-space: nowrap; text-box-trim: trim-both; text-box-edge: cap alphabetic; }",
   ".dashboard-home .dh-english-hub input:not([type='checkbox']), .dashboard-home .dh-english-hub select, .dashboard-home .dh-english-hub textarea { border: none !important; outline: none !important; border-radius: var(--input-radius, var(--radius-s, 8px)); background-color: var(--background-primary); box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-30, var(--background-modifier-border))); transition: box-shadow var(--anim-duration-fast, 150ms) var(--dhe-ease); }",
   ".dashboard-home .dh-english-hub input:not([type='checkbox']):focus, .dashboard-home .dh-english-hub select:focus, .dashboard-home .dh-english-hub textarea:focus { box-shadow: var(--shadow-input-active, 0 0 0 2.5px var(--interactive-accent)) !important; }",
-  ".dashboard-home .dh-english-hub .dhe-chart-tiles { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }",
-  ".dashboard-home .dh-english-hub .dhe-smooth-tile { display: inline-flex; align-items: center; gap: 10px; padding: 6px 13px; border: none; border-radius: var(--radius-m, 12px); background: var(--background-primary); box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border))); -electron-corner-smoothing: var(--corner-smoothing, 60%); }",
+  ".dashboard-home .dh-english-hub .dhe-seg-group { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: var(--radius-s, 8px); background: var(--background-primary); box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border))); }",
+  ".dashboard-home .dh-english-hub button.dhe-seg-btn { appearance: none; border: none; background: transparent; color: var(--text-muted); font-size: 0.72rem; font-weight: var(--font-semi-medium, 500); padding: 3px 9px; height: 24px; border-radius: var(--radius-xs, 6px); cursor: pointer; box-shadow: none; transition: background-color var(--anim-duration-fast, 150ms) var(--dhe-ease), color var(--anim-duration-fast, 150ms) var(--dhe-ease); }",
+  ".dashboard-home .dh-english-hub button.dhe-seg-btn:hover { color: var(--text-normal); }",
+  ".dashboard-home .dh-english-hub button.dhe-seg-btn.is-active { background: var(--color-accent-4, var(--background-modifier-active-hover)); color: var(--color-accent-1, var(--text-accent)); }",
+  ".dashboard-home .dh-english-hub .dhe-chart-tiles { display: flex; flex-wrap: wrap; gap: 7px; align-items: stretch; }",
+  ".dashboard-home .dh-english-hub .dhe-smooth-tile { display: inline-flex; align-items: baseline; gap: 7px; padding: 6px 11px; border: none; border-radius: var(--radius-m, 12px); background: var(--background-primary); box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border))); -electron-corner-smoothing: var(--corner-smoothing, 60%); }",
+  ".dashboard-home .dh-english-hub .dhe-smooth-tile.is-center { align-items: center; }",
   ".dashboard-home .dh-english-hub .dhe-smooth-tile.is-active-target { box-shadow: inset 0 0 0 1px var(--trans-faint-35, var(--background-modifier-border)), var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border))); }",
-  ".dashboard-home .dh-english-hub .dhe-smooth-label { font-size: 0.72rem; font-weight: var(--font-semi-medium, 500); color: var(--icon-color, var(--text-muted)); white-space: nowrap; }",
-  ".dashboard-home .dh-english-hub .dhe-smooth-val { font-size: 0.94rem; font-weight: var(--font-bold, 700); color: var(--color-base-100, var(--text-normal)); font-variant-numeric: tabular-nums; white-space: nowrap; }",
+  ".dashboard-home .dh-english-hub .dhe-smooth-label { font-size: 0.71rem; font-weight: var(--font-semi-medium, 500); color: var(--icon-color, var(--text-muted)); white-space: nowrap; }",
+  ".dashboard-home .dh-english-hub .dhe-smooth-val { font-size: 0.92rem; font-weight: var(--font-bold, 700); color: var(--color-base-100, var(--text-normal)); font-variant-numeric: tabular-nums; white-space: nowrap; }",
+  ".dashboard-home .dh-english-hub .dhe-smooth-sub { font-size: 0.7rem; font-weight: var(--font-semi-medium, 500); color: var(--text-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }",
+  ".dashboard-home .dh-english-hub .dhe-delta { font-size: 0.7rem; font-weight: var(--font-semibold, 600); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-muted); }",
+  ".dashboard-home .dh-english-hub .dhe-delta.is-up { color: var(--color-green, #4aab80); }",
+  ".dashboard-home .dh-english-hub .dhe-delta.is-down { color: var(--color-orange, #e5a158); }",
   ".dashboard-home .dh-english-hub .dhe-target-controls { display: inline-flex; align-items: center; gap: 4px; }",
   ".dashboard-home .dh-english-hub button.dhe-step-btn { appearance: none; width: 24px; height: 24px; min-height: 24px; padding: 0; border: none; border-radius: var(--radius-xxl, 22px); background: var(--trans-faint-10, var(--background-secondary)); color: var(--text-muted); font-size: 0.84rem; font-weight: var(--font-bold, 700); line-height: 1; cursor: pointer; box-shadow: none; transition: background-color var(--anim-super-smooth, 75ms ease-out), color var(--anim-super-smooth, 75ms ease-out); }",
   ".dashboard-home .dh-english-hub button.dhe-step-btn:hover { background: var(--trans-faint-25, var(--background-modifier-hover)); color: var(--text-normal); }",
-  ".dashboard-home .dh-english-hub input.dhe-target-input { width: 54px; height: 24px; padding: 0 4px; border-radius: var(--radius-xs, 6px); background: var(--trans-faint-05, var(--background-secondary)); color: var(--text-muted); font-size: 0.82rem; font-weight: var(--font-bold, 700); text-align: center; font-variant-numeric: tabular-nums; }",
+  ".dashboard-home .dh-english-hub input.dhe-target-input { width: 52px; height: 24px; padding: 0 4px; border-radius: var(--radius-xs, 6px); background: var(--trans-faint-05, var(--background-secondary)); color: var(--text-muted); font-size: 0.82rem; font-weight: var(--font-bold, 700); text-align: center; font-variant-numeric: tabular-nums; }",
   ".dashboard-home .dh-english-hub .dhe-smooth-tile.is-active-target input.dhe-target-input { color: var(--color-base-100, var(--text-normal)); }",
-  ".dashboard-home .dh-english-hub .dhe-chart-stage { padding: 16px 12px 12px; background: var(--background-primary); border: none; border-radius: var(--radius-m, 12px); box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border))); -electron-corner-smoothing: var(--corner-smoothing, 60%); }",
-  ".dashboard-home .dh-english-hub .dhe-chart-plot { position: relative; height: 140px; display: flex; align-items: flex-end; gap: 6px; padding-top: 22px; border-bottom: 1px solid var(--trans-faint-20, var(--background-modifier-border)); }",
-  ".dashboard-home .dh-english-hub .dhe-chart-midline { position: absolute; left: 0; right: 0; bottom: 52px; height: 1px; background: var(--trans-faint-10, transparent); pointer-events: none; z-index: 1; }",
+  ".dashboard-home .dh-english-hub .dhe-chart-stage { padding: 16px 14px 12px; background: var(--background-primary); border: none; border-radius: var(--radius-m, 12px); box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border))); -electron-corner-smoothing: var(--corner-smoothing, 60%); }",
+  ".dashboard-home .dh-english-hub .dhe-chart-plot { position: relative; height: 152px; display: flex; align-items: flex-end; gap: 6px; padding-top: 24px; border-bottom: 1px solid var(--trans-faint-20, var(--background-modifier-border)); }",
+  ".dashboard-home .dh-english-hub .dhe-chart-plot.is-30d { gap: 3px; }",
+  ".dashboard-home .dh-english-hub .dhe-chart-midline { position: absolute; left: 0; right: 0; bottom: 56px; height: 1px; background: var(--trans-faint-10, transparent); pointer-events: none; z-index: 1; }",
   ".dashboard-home .dh-english-hub .dhe-target-line { position: absolute; left: 0; right: 0; height: 1px; background: repeating-linear-gradient(to right, var(--trans-faint-40, var(--text-faint)) 0 3px, transparent 3px 7px); pointer-events: none; z-index: 4; }",
   ".dashboard-home .dh-english-hub .dhe-target-badge { position: absolute; top: -10px; font-size: 0.64rem; font-weight: var(--font-semi-medium, 500); font-variant-numeric: tabular-nums; color: var(--icon-color, var(--text-muted)); background: var(--background-primary); box-shadow: 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)); padding: 2px 6px; border-radius: var(--radius-xs, 6px); line-height: 1.1; }",
   ".dashboard-home .dh-english-hub .dhe-bar-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative; z-index: 2; }",
-  ".dashboard-home .dh-english-hub .dhe-bar-val { font-size: 0.67rem; font-weight: var(--font-semi-medium, 500); font-variant-numeric: tabular-nums; color: var(--text-faint); margin-bottom: 5px; line-height: 1; transition: color var(--anim-duration-fast, 150ms) var(--dhe-ease); }",
-  ".dashboard-home .dh-english-hub .dhe-bar-col.is-reached .dhe-bar-val { color: var(--text-muted); font-weight: var(--font-semibold, 600); }",
+  ".dashboard-home .dh-english-hub .dhe-bar-col.is-week-start::before { content: ''; position: absolute; left: -3px; top: 14px; bottom: 0; width: 1px; background: var(--trans-faint-15, var(--background-modifier-border)); pointer-events: none; }",
+  ".dashboard-home .dh-english-hub .dhe-chart-plot.is-30d .dhe-bar-col.is-week-start::before { left: -2px; }",
+  ".dashboard-home .dh-english-hub .dhe-bar-track { position: absolute; bottom: 0; width: 64%; max-width: 34px; height: 112px; border-radius: 6px 6px 2px 2px; background: var(--trans-faint-05, rgba(127, 127, 127, 0.06)); pointer-events: none; z-index: 0; }",
+  ".dashboard-home .dh-english-hub .dhe-chart-plot.is-30d .dhe-bar-track { width: 80%; max-width: 18px; border-radius: 4px 4px 2px 2px; }",
+  ".dashboard-home .dh-english-hub .dhe-chart-plot.is-months .dhe-bar-track { width: 68%; max-width: 38px; }",
+  ".dashboard-home .dh-english-hub .dhe-bar-val { position: relative; z-index: 2; font-size: 0.68rem; font-weight: var(--font-semi-medium, 500); font-variant-numeric: tabular-nums; color: var(--text-faint); margin-bottom: 5px; line-height: 1; transition: color var(--anim-duration-fast, 150ms) var(--dhe-ease), opacity var(--anim-duration-fast, 150ms) var(--dhe-ease); }",
+  ".dashboard-home .dh-english-hub .dhe-bar-col.is-reached .dhe-bar-val { color: var(--color-green, #4aab80); font-weight: var(--font-semibold, 600); }",
+  ".dashboard-home .dh-english-hub .dhe-bar-col.is-peak .dhe-bar-val { color: var(--color-base-100, var(--text-normal)); font-weight: var(--font-semibold, 600); }",
   ".dashboard-home .dh-english-hub .dhe-bar-col.is-today .dhe-bar-val { color: var(--color-base-100, var(--text-normal)); font-weight: var(--font-bold, 700); }",
+  ".dashboard-home .dh-english-hub .dhe-chart-plot.is-30d .dhe-bar-val { opacity: 0; font-size: 0.63rem; }",
+  ".dashboard-home .dh-english-hub .dhe-chart-plot.is-30d .dhe-bar-col.is-today .dhe-bar-val, .dashboard-home .dh-english-hub .dhe-chart-plot.is-30d .dhe-bar-col.is-peak .dhe-bar-val, .dashboard-home .dh-english-hub .dhe-chart-plot.is-30d .dhe-bar-col:hover .dhe-bar-val { opacity: 1; }",
   ".dashboard-home .dh-english-hub .dhe-bar-col:hover .dhe-bar-val { color: var(--color-base-100, var(--text-normal)); }",
-  ".dashboard-home .dh-english-hub .dhe-bar { width: 100%; max-width: 14px; border-radius: 5px 5px 2px 2px; background: color-mix(in oklab, var(--text-muted) 40%, transparent); opacity: 0.85; transition: opacity var(--anim-duration-fast, 150ms) var(--dhe-ease), background-color var(--anim-duration-fast, 150ms) var(--dhe-ease); -electron-corner-smoothing: var(--corner-smoothing, 60%); }",
+  ".dashboard-home .dh-english-hub .dhe-bar { position: relative; z-index: 1; width: 64%; max-width: 34px; border-radius: 6px 6px 2px 2px; background: color-mix(in oklab, var(--text-muted) 42%, transparent); opacity: 0.88; transition: opacity var(--anim-duration-fast, 150ms) var(--dhe-ease), background-color var(--anim-duration-fast, 150ms) var(--dhe-ease); -electron-corner-smoothing: var(--corner-smoothing, 60%); }",
+  ".dashboard-home .dh-english-hub .dhe-chart-plot.is-30d .dhe-bar { width: 80%; max-width: 18px; border-radius: 4px 4px 2px 2px; }",
+  ".dashboard-home .dh-english-hub .dhe-chart-plot.is-months .dhe-bar { width: 68%; max-width: 38px; background: color-mix(in oklab, var(--color-blue, #599ed6) 56%, var(--background-primary)); }",
+  ".dashboard-home .dh-english-hub .dhe-chart-plot.is-months .dhe-bar.is-peak { background: color-mix(in oklab, var(--color-green, #4aab80) 76%, var(--background-primary)); }",
   ".dashboard-home .dh-english-hub .dhe-bar.is-empty { height: 2px; border-radius: 2px; background: var(--trans-faint-15, var(--background-modifier-border)); opacity: 1; }",
-  ".dashboard-home .dh-english-hub .dhe-bar.is-reached { background: color-mix(in oklab, var(--color-base-100, var(--text-normal)) 64%, transparent); opacity: 0.9; }",
+  ".dashboard-home .dh-english-hub .dhe-bar.is-reached { background: color-mix(in oklab, var(--color-green, #4aab80) 74%, var(--background-primary)); opacity: 0.94; }",
   ".dashboard-home .dh-english-hub .dhe-bar.is-today { background: var(--interactive-accent); opacity: 1; }",
-  ".dashboard-home .dh-english-hub .dhe-bar.is-today.is-reached { background: color-mix(in oklab, var(--color-green, #4aab80) 80%, var(--background-primary)); opacity: 1; }",
+  ".dashboard-home .dh-english-hub .dhe-bar.is-today.is-reached { background: var(--color-green, #4aab80); opacity: 1; }",
   ".dashboard-home .dh-english-hub .dhe-bar-col:hover .dhe-bar:not(.is-empty) { opacity: 1; }",
-  ".dashboard-home .dh-english-hub .dhe-chart-axis { display: flex; gap: 6px; margin-top: 7px; }",
+  ".dashboard-home .dh-english-hub .dhe-chart-axis { display: flex; gap: 6px; margin-top: 8px; }",
+  ".dashboard-home .dh-english-hub .dhe-chart-axis.is-30d { gap: 3px; }",
   ".dashboard-home .dh-english-hub .dhe-axis-col { flex: 1; min-width: 0; text-align: center; display: flex; flex-direction: column; gap: 1px; line-height: 1.2; }",
-  ".dashboard-home .dh-english-hub .dhe-axis-date { font-size: 0.68rem; font-weight: var(--font-semi-medium, 500); font-variant-numeric: tabular-nums; color: var(--text-muted); }",
+  ".dashboard-home .dh-english-hub .dhe-axis-date { font-size: 0.69rem; font-weight: var(--font-semi-medium, 500); font-variant-numeric: tabular-nums; color: var(--text-muted); }",
   ".dashboard-home .dh-english-hub .dhe-axis-col.is-today .dhe-axis-date { color: var(--color-base-100, var(--text-normal)); font-weight: var(--font-semibold, 600); }",
   ".dashboard-home .dh-english-hub .dhe-axis-day { font-size: 0.62rem; color: var(--text-faint); }",
   ".dashboard-home .dh-english-hub .dhe-axis-col.is-today .dhe-axis-day { color: var(--color-accent-1, var(--interactive-accent)); font-weight: var(--font-semi-medium, 500); }",
@@ -1307,6 +1341,10 @@ const HUB_CSS_TEXT = [
   ".dashboard-home .dh-english-hub .dhe-details > summary .dhe-chevron { transition: transform var(--anim-duration-fast, 150ms) var(--dhe-ease); }",
   ".dashboard-home .dh-english-hub .dhe-details[open] > summary .dhe-chevron { transform: rotate(180deg); }",
   ".dashboard-home .dh-english-hub .dhe-details[open] > summary { color: var(--color-base-100, var(--text-normal)); margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--trans-faint-20, var(--background-modifier-border)); }",
+  ".dashboard-home .dh-english-hub .dhe-done-details[open] > summary { margin-bottom: 2px; }",
+  ".dashboard-home .dh-english-hub .dhe-done-sum-right { display: inline-flex; align-items: center; gap: 8px; }",
+  ".dashboard-home .dh-english-hub .dhe-done-details:not([open]) .dhe-done-sort { display: none; }",
+  ".dashboard-home .dh-english-hub select.dhe-done-sort { font-size: 0.73rem; height: 24px; padding: 0 22px 0 8px; }",
   ".dashboard-home .dh-english-hub .dhe-stats-breakdown { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; }",
   ".dashboard-home .dh-english-hub .dhe-mini-stat { padding: 7px 9px; background: var(--trans-faint-05, var(--background-secondary)); border: none; border-radius: var(--radius-s, 8px); box-shadow: inset 0 0 0 0.5px var(--trans-faint-10, transparent); display: flex; flex-direction: column; gap: 2px; }",
   ":is(body.is-mobile, body.is-tablet) .dashboard-home .dh-english-hub button.dhe-btn-primary, :is(body.is-mobile, body.is-tablet) .dashboard-home .dh-english-hub button.dhe-btn-secondary { height: 40px; }",
@@ -1315,14 +1353,19 @@ const HUB_CSS_TEXT = [
   ":is(body.is-mobile, body.is-tablet) .dashboard-home .dh-english-hub button.dhe-icon-btn { width: 36px; height: 36px; min-width: 36px; min-height: 36px; background: var(--trans-faint-05, transparent); }",
   ":is(body.is-mobile, body.is-tablet) .dashboard-home .dh-english-hub button.dhe-book-read-btn { min-height: 40px; }",
   ":is(body.is-mobile, body.is-tablet) .dashboard-home .dh-english-hub button.dhe-step-btn { width: 34px; height: 34px; min-height: 34px; }",
+  ":is(body.is-mobile, body.is-tablet) .dashboard-home .dh-english-hub button.dhe-seg-btn { height: 32px; padding: 0 11px; }",
+  ":is(body.is-mobile, body.is-tablet) .dashboard-home .dh-english-hub select.dhe-done-sort { height: 32px; }",
   ":is(body.is-mobile, body.is-tablet) .dashboard-home .dh-english-hub .dhe-quote-actions button.dhe-icon-btn:not(.is-fav) { color: var(--icon-color, var(--text-muted)); }",
   "@media (max-width: 640px) {",
   "  .dashboard-home .dh-english-hub .dhe-panel { padding: 12px; }",
   "  .dashboard-home .dh-english-hub .dhe-today-bar { grid-template-columns: 1fr; gap: 8px; }",
   "  .dashboard-home .dh-english-hub .dhe-actions-box { padding: 10px; }",
   "  .dashboard-home .dh-english-hub .dhe-quotes-masonry { column-width: auto; column-count: 1; }",
+  "  .dashboard-home .dh-english-hub .dhe-quote-card.is-hero { padding: 15px 16px 12px; }",
+  "  .dashboard-home .dh-english-hub .dhe-quote-card.is-hero .dhe-quote-text { font-size: 0.96rem; }",
   "  .dashboard-home .dh-english-hub .dhe-chart-stage { padding: 12px 8px 10px; }",
-  "  .dashboard-home .dh-english-hub .dhe-bar { max-width: 11px; }",
+  "  .dashboard-home .dh-english-hub .dhe-bar, .dashboard-home .dh-english-hub .dhe-bar-track { max-width: 18px; }",
+  "  .dashboard-home .dh-english-hub .dhe-chart-plot.is-months .dhe-bar-val { font-size: 0.6rem; }",
   "}"
 ].join("\n");
 
@@ -2463,38 +2506,38 @@ createMiniStat(
 
     if (doneBooks.length > 0) {
       const doneDetails = readingPanel.createEl("details", {
-        cls: "dhe-details",
+        cls: "dhe-details dhe-done-details",
         attr: { style: "margin-top: 12px;" }
       });
-      doneDetails.open = ui.finishedBooksOpen !== false;
+      doneDetails.open = Boolean(ui.finishedBooksOpen);
       doneDetails.ontoggle = () => { ui.finishedBooksOpen = doneDetails.open; };
 
       const doneSum = doneDetails.createEl("summary");
       const doneSumLeft = doneSum.createSpan({ attr: { style: "display: inline-flex; align-items: center; gap: 6px;" } });
       renderLucideIcon(doneSumLeft, "check", 13);
       doneSumLeft.createSpan({ text: "Прочитано · " + doneBooks.length });
-      renderLucideIcon(doneSum, "chevron-down", 14, "dhe-chevron");
 
+      const doneSumRight = doneSum.createDiv({ cls: "dhe-done-sum-right" });
       if (doneBooks.length > 1) {
-        const doneTools = doneDetails.createDiv({ attr: { style: "display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin-bottom: 4px;" } });
-        doneTools.createSpan({ text: "Порядок", attr: { style: "font-size: 0.72rem; color: var(--text-muted);" } });
-        const doneSortSel = doneTools.createEl("select", {
-          cls: "dropdown",
-          attr: { style: "font-size: 0.76rem; height: 26px;" }
+        const doneSortSel = doneSumRight.createEl("select", {
+          cls: "dropdown dhe-done-sort",
+          attr: { title: "Сортировка прочитанных книг", "aria-label": "Сортировка прочитанных книг" }
         });
         [
-          { value: "date", text: "По дате завершения" },
-          { value: "fav", text: "Сначала любимые" },
+          { value: "date", text: "По дате" },
+          { value: "fav", text: "Любимые" },
           { value: "title", text: "По названию" }
         ].forEach(opt => {
           const o = doneSortSel.createEl("option", { text: opt.text, value: opt.value });
           if (opt.value === (ui.doneBooksSort || "date")) o.selected = true;
         });
+        doneSortSel.onclick = e => e.stopPropagation();
         doneSortSel.onchange = () => {
           ui.doneBooksSort = doneSortSel.value;
           renderHub();
         };
       }
+      renderLucideIcon(doneSumRight, "chevron-down", 14, "dhe-chevron");
 
       const doneList = doneDetails.createDiv({ attr: { style: "display: flex; flex-direction: column;" } });
 
@@ -3074,20 +3117,41 @@ createMiniStat(
       filteredQuotes = filteredQuotes.filter(q => q.isFavorite);
     }
 
-    const limit = ui.showAllQuotes ? filteredQuotes.length : QUOTES_DISPLAY_LIMIT;
-    let displayedQuotes = filteredQuotes.slice(0, limit);
+    const showHeroQuote = !ui.showRandom && ui.activeFilter === "ALL" && !ui.onlyFavorites && mainQuotes.length > 0;
+    let heroQuote = null;
+    if (showHeroQuote) {
+      if (ui.heroQuoteLineIndex !== null) {
+        heroQuote = mainQuotes.find(q => q.lineIndex === ui.heroQuoteLineIndex) || null;
+      }
+      if (!heroQuote) {
+        const dayNum = Number(todayISO.replace(/-/g, "")) || 1;
+        const hash = Math.imul(dayNum, 2654435761) >>> 0;
+        heroQuote = mainQuotes[hash % mainQuotes.length];
+      }
+    }
+
+    const gridPool = heroQuote
+      ? filteredQuotes.filter(q => q.lineIndex !== heroQuote.lineIndex)
+      : filteredQuotes;
+
+    const limit = ui.showAllQuotes ? gridPool.length : QUOTES_DISPLAY_LIMIT;
+    let displayedQuotes = gridPool.slice(0, limit);
     if (ui.showRandom && filteredQuotes.length > 0) {
       const randomIndex = Math.floor(Math.random() * filteredQuotes.length);
       displayedQuotes = [filteredQuotes[randomIndex]];
     }
 
-    function renderQuoteCard(parentGrid, q) {
+    function renderQuoteCard(parentGrid, q, opts = {}) {
+      const isHero = Boolean(opts.isHero);
       const isBook = q.category === "Книга";
       const isEditing = ui.editingQuoteLineIndex === q.lineIndex;
 
-      const itemWrap = parentGrid.createDiv({ cls: "dhe-quote-item" });
-      const card = itemWrap.createDiv({
-        cls: "dh-card dhe-quote-card" + (isEditing ? " is-editing" : "")
+      const container = isHero ? parentGrid : parentGrid.createDiv({ cls: "dhe-quote-item" });
+      const card = container.createDiv({
+        cls: "dh-card dhe-quote-card" +
+          (isHero ? " is-hero" : "") +
+          (q.isFavorite ? " is-fav" : "") +
+          (isEditing ? " is-editing" : "")
       });
 
       if (isEditing) {
@@ -3235,6 +3299,24 @@ createMiniStat(
         });
       }
 
+      if (isHero && mainQuotes.length > 1) {
+        const nextHeroBtn = rightFooter.createEl("button", {
+          cls: "dhe-icon-btn",
+          attr: {
+            type: "button",
+            title: "Другая цитата",
+            "aria-label": "Другая цитата"
+          }
+        });
+        renderLucideIcon(nextHeroBtn, "shuffle", 13);
+        nextHeroBtn.onclick = () => {
+          const candidates = mainQuotes.filter(x => x.lineIndex !== q.lineIndex);
+          const pick = candidates[Math.floor(Math.random() * candidates.length)];
+          ui.heroQuoteLineIndex = pick ? pick.lineIndex : null;
+          renderHub();
+        };
+      }
+
       const favBtn = rightFooter.createEl("button", {
         cls: "dhe-icon-btn" + (q.isFavorite ? " is-fav" : ""),
         attr: {
@@ -3271,14 +3353,19 @@ createMiniStat(
       };
     }
 
-    if (displayedQuotes.length === 0) {
+    if (heroQuote) {
+      const heroWrap = quotesSection.createDiv({ cls: "dhe-quote-hero-wrap" });
+      renderQuoteCard(heroWrap, heroQuote, { isHero: true });
+    }
+
+    if (!heroQuote && displayedQuotes.length === 0) {
       quotesSection.createDiv({
         cls: "dhe-empty-state",
         text: ui.onlyFavorites
           ? "Любимых записей в этой выборке пока нет. Отметь нужные сердечком на карточке."
           : "В этой выборке пока нет записей."
       });
-    } else {
+    } else if (displayedQuotes.length > 0) {
       const gridCls = ui.showRandom || displayedQuotes.length === 1
         ? "dhe-quotes-masonry is-single"
         : displayedQuotes.length <= 2
@@ -3287,7 +3374,7 @@ createMiniStat(
       const cardsGrid = quotesSection.createDiv({ cls: gridCls });
       displayedQuotes.forEach(q => renderQuoteCard(cardsGrid, q));
 
-      if (!ui.showRandom && filteredQuotes.length > QUOTES_DISPLAY_LIMIT) {
+      if (!ui.showRandom && gridPool.length > QUOTES_DISPLAY_LIMIT) {
         const showMoreQuotesRow = quotesSection.createDiv({ attr: { style: "display: flex; justify-content: center; margin-top: 10px;" } });
         const showMoreQBtn = showMoreQuotesRow.createEl("button", {
           cls: "dh-chip",
@@ -3296,7 +3383,7 @@ createMiniStat(
         setBtnIconLabel(
           showMoreQBtn,
           ui.showAllQuotes ? "chevron-up" : "chevron-down",
-          ui.showAllQuotes ? "Показать последние 6" : "Показать все (" + filteredQuotes.length + ")",
+          ui.showAllQuotes ? "Свернуть" : "Ещё " + (gridPool.length - QUOTES_DISPLAY_LIMIT),
           13
         );
         showMoreQBtn.onclick = () => {
@@ -3330,155 +3417,253 @@ createMiniStat(
     // СЕКЦИЯ 4. ГРАФИК ПОВТОРЕНИЙ
     // =====================================================================
     if (wordsData) {
-      const dailySeries = [];
-      for (let i = CHART_DAYS - 1; i >= 0; i--) {
-        const dObj = todayDate.minus({ days: i });
-        const iso = dObj.toISODate();
-        const dPage = diaryByISO.get(iso);
-        const fromDiary = dPage && typeof dPage.карточек_пройдено === "number" ? dPage.карточек_пройдено : 0;
-        const fromSR = wordsData.srReviewsByDate.get(iso) || 0;
-        const count = iso === todayISO ? savedTodayCount : Math.max(fromDiary, fromSR);
-        dailySeries.push({
-          iso,
-          dateLabel: dObj.toFormat("dd.MM"),
-          weekdayLabel: WEEKDAYS_SHORT[dObj.weekday - 1],
-          count,
-          isToday: iso === todayISO
-        });
-      }
-
       const allDatesSet = new Set([
         ...diaryByISO.keys(),
         ...wordsData.srReviewsByDate.keys(),
         todayISO
       ]);
+
+      const reviewsByDate = new Map();
+      const monthlySums = new Map();
       let allTimeSum = 0;
       let allTimeActiveDays = 0;
       let allTimeRecord = 0;
+
       for (const iso of allDatesSet) {
         const dPage = diaryByISO.get(iso);
         const fromDiary = dPage && typeof dPage.карточек_пройдено === "number" ? dPage.карточек_пройдено : 0;
         const fromSR = wordsData.srReviewsByDate.get(iso) || 0;
         const val = iso === todayISO ? savedTodayCount : Math.max(fromDiary, fromSR);
+        reviewsByDate.set(iso, val);
         if (val > 0) {
           allTimeSum += val;
           allTimeActiveDays++;
           if (val > allTimeRecord) allTimeRecord = val;
+          const mKey = iso.slice(0, 7);
+          monthlySums.set(mKey, (monthlySums.get(mKey) || 0) + val);
         }
       }
+
       const reviewedCardsInDeck = wordsData.learningDirections + wordsData.matureDirections;
       const totalAllTime = Math.max(allTimeSum, reviewedCardsInDeck);
       const avgPerDay = allTimeActiveDays > 0 ? Math.round(allTimeSum / allTimeActiveDays) : 0;
 
+      let last7Sum = 0;
+      let prev7Sum = 0;
+      for (let i = 0; i < 7; i++) {
+        last7Sum += reviewsByDate.get(todayDate.minus({ days: i }).toISODate()) || 0;
+        prev7Sum += reviewsByDate.get(todayDate.minus({ days: i + 7 }).toISODate()) || 0;
+      }
+      const delta7Pct = prev7Sum > 0 ? Math.round(((last7Sum - prev7Sum) / prev7Sum) * 100) : null;
+
+      const curMonthKey = todayDate.toFormat("yyyy-MM");
+      const prevMonthDate = todayDate.startOf("month").minus({ months: 1 });
+      const prevMonthKey = prevMonthDate.toFormat("yyyy-MM");
+      const curMonthSum = monthlySums.get(curMonthKey) || 0;
+      const prevMonthSum = monthlySums.get(prevMonthKey) || 0;
+      const curMonthLabel = MONTHS_SHORT[todayDate.month - 1];
+      const prevMonthLabel = MONTHS_SHORT[prevMonthDate.month - 1];
+
+      const chartRange = ui.chartRange === "30d" || ui.chartRange === "months" ? ui.chartRange : "14d";
+      const isMonthsMode = chartRange === "months";
+      const is30dMode = chartRange === "30d";
+      const dayWindow = is30dMode ? 30 : CHART_DAYS;
+
+      const chartSeries = [];
+      let rhythmHits = 0;
+
+      if (isMonthsMode) {
+        for (let i = 11; i >= 0; i--) {
+          const mObj = todayDate.startOf("month").minus({ months: i });
+          const mKey = mObj.toFormat("yyyy-MM");
+          const count = monthlySums.get(mKey) || 0;
+          chartSeries.push({
+            label: MONTHS_SHORT[mObj.month - 1],
+            subLabel: mObj.month === 1 || i === 11 ? String(mObj.year).slice(-2) : "",
+            count,
+            isToday: mKey === curMonthKey,
+            isWeekStart: false,
+            tooltip: MONTHS_SHORT[mObj.month - 1] + " " + mObj.year + ": " + count.toLocaleString("ru-RU")
+          });
+        }
+      } else {
+        for (let i = dayWindow - 1; i >= 0; i--) {
+          const dObj = todayDate.minus({ days: i });
+          const iso = dObj.toISODate();
+          const count = reviewsByDate.get(iso) || 0;
+          const isToday = iso === todayISO;
+          const isMonday = dObj.weekday === 1;
+          if (currentTarget > 0 && count >= currentTarget) rhythmHits++;
+          chartSeries.push({
+            label: is30dMode ? dObj.toFormat("dd") : dObj.toFormat("dd.MM"),
+            subLabel: is30dMode
+              ? (dObj.day === 1 ? MONTHS_SHORT[dObj.month - 1] : "")
+              : WEEKDAYS_SHORT[dObj.weekday - 1],
+            showAxisLabel: !is30dMode || isToday || isMonday || dObj.day === 1 || i === dayWindow - 1,
+            count,
+            isToday,
+            isWeekStart: isMonday && i !== dayWindow - 1,
+            tooltip: dObj.toFormat("dd.MM") + " (" + WEEKDAYS_SHORT[dObj.weekday - 1] + "): " + count.toLocaleString("ru-RU")
+          });
+        }
+      }
+
+      const seriesPeak = Math.max(...chartSeries.map(d => d.count), 0);
       const maxVal = Math.max(
-        ...dailySeries.map(d => d.count),
-        ui.showDailyTargetLine ? currentTarget : 0,
+        seriesPeak,
+        !isMonthsMode && ui.showDailyTargetLine ? currentTarget : 0,
         20
       );
 
       const chartPanel = root.createDiv({ cls: "dhe-panel" });
       const chartHead = chartPanel.createDiv({ cls: "dhe-section-head" });
 
-      const chartTitleWrap = chartHead.createDiv({ cls: "dhe-section-title" });
-      chartTitleWrap.createSpan({ text: "График повторений" });
+      const chartLeft = chartHead.createDiv({
+        attr: { style: "display: flex; align-items: center; gap: 10px; flex-wrap: wrap;" }
+      });
+      chartLeft.createSpan({ cls: "dhe-section-title", text: "Повторения" });
+
+      const segGroup = chartLeft.createDiv({ cls: "dhe-seg-group" });
+      [
+        { id: "14d", label: "14д" },
+        { id: "30d", label: "30д" },
+        { id: "months", label: "Мес" }
+      ].forEach(seg => {
+        const b = segGroup.createEl("button", {
+          cls: "dhe-seg-btn" + (chartRange === seg.id ? " is-active" : ""),
+          text: seg.label,
+          attr: { type: "button" }
+        });
+        b.onclick = () => {
+          ui.chartRange = seg.id;
+          renderHub();
+        };
+      });
 
       const tilesRow = chartHead.createDiv({ cls: "dhe-chart-tiles" });
 
-      const totalTile = tilesRow.createDiv({ cls: "dhe-smooth-tile" });
-      totalTile.createSpan({ cls: "dhe-smooth-label", text: "За всё время" });
+      const weekTile = tilesRow.createDiv({ cls: "dhe-smooth-tile" });
+      weekTile.createSpan({ cls: "dhe-smooth-label", text: "7д" });
+      weekTile.createSpan({ cls: "dhe-smooth-val", text: last7Sum.toLocaleString("ru-RU") });
+      if (delta7Pct !== null) {
+        weekTile.createSpan({
+          cls: "dhe-delta" + (delta7Pct > 0 ? " is-up" : delta7Pct < 0 ? " is-down" : ""),
+          text: (delta7Pct > 0 ? "+" : "") + delta7Pct + "%"
+        });
+      }
+
+      const monthTile = tilesRow.createDiv({ cls: "dhe-smooth-tile" });
+      monthTile.createSpan({ cls: "dhe-smooth-label", text: curMonthLabel });
+      monthTile.createSpan({ cls: "dhe-smooth-val", text: curMonthSum.toLocaleString("ru-RU") });
+      monthTile.createSpan({
+        cls: "dhe-smooth-sub",
+        text: prevMonthLabel + " " + prevMonthSum.toLocaleString("ru-RU")
+      });
+
+      const rhythmTile = tilesRow.createDiv({ cls: "dhe-smooth-tile" });
+      if (isMonthsMode) {
+        const activeMonths = chartSeries.filter(m => m.count > 0);
+        const avgMonth = activeMonths.length > 0
+          ? Math.round(activeMonths.reduce((s, m) => s + m.count, 0) / activeMonths.length)
+          : 0;
+        rhythmTile.createSpan({ cls: "dhe-smooth-label", text: "Ø мес" });
+        rhythmTile.createSpan({ cls: "dhe-smooth-val", text: avgMonth.toLocaleString("ru-RU") });
+      } else {
+        rhythmTile.createSpan({ cls: "dhe-smooth-label", text: "Ритм" });
+        rhythmTile.createSpan({ cls: "dhe-smooth-val", text: rhythmHits + "/" + dayWindow });
+      }
+
+      const totalTile = tilesRow.createDiv({
+        cls: "dhe-smooth-tile",
+        attr: { title: "Среднее в активный день: " + avgPerDay + " · Рекорд дня: " + allTimeRecord }
+      });
+      totalTile.createSpan({ cls: "dhe-smooth-label", text: "Всего" });
       totalTile.createSpan({ cls: "dhe-smooth-val", text: totalAllTime.toLocaleString("ru-RU") });
+      totalTile.createSpan({ cls: "dhe-smooth-sub", text: "Ø " + avgPerDay + " · макс " + allTimeRecord });
 
-      const avgTile = tilesRow.createDiv({ cls: "dhe-smooth-tile" });
-      avgTile.createSpan({ cls: "dhe-smooth-label", text: "В среднем в день" });
-      avgTile.createSpan({ cls: "dhe-smooth-val", text: String(avgPerDay) });
+      if (!isMonthsMode) {
+        const targetTile = tilesRow.createDiv({
+          cls: "dhe-smooth-tile is-center" + (ui.showDailyTargetLine ? " is-active-target" : "")
+        });
 
-      const recordTile = tilesRow.createDiv({ cls: "dhe-smooth-tile" });
-      recordTile.createSpan({ cls: "dhe-smooth-label", text: "Рекорд за всё время" });
-      recordTile.createSpan({
-        cls: "dhe-smooth-val",
-        text: allTimeRecord.toLocaleString("ru-RU")
-      });
+        const toggleTargetBtn = targetTile.createEl("button", {
+          cls: "dh-chip" + (ui.showDailyTargetLine ? " is-active" : ""),
+          text: "Цель",
+          attr: {
+            type: "button",
+            title: "Показать или скрыть линию цели",
+            style: "font-size: 0.72rem; padding: 2px 8px; height: 22px; cursor: pointer;"
+          }
+        });
+        toggleTargetBtn.onclick = async () => {
+          ui.showDailyTargetLine = !ui.showDailyTargetLine;
+          await writeTargetPref(ui.showDailyTargetLine);
+          renderHub();
+        };
 
-      const targetTile = tilesRow.createDiv({
-        cls: "dhe-smooth-tile" + (ui.showDailyTargetLine ? " is-active-target" : "")
-      });
+        const targetControls = targetTile.createDiv({ cls: "dhe-target-controls" });
 
-      const toggleTargetBtn = targetTile.createEl("button", {
-        cls: "dh-chip" + (ui.showDailyTargetLine ? " is-active" : ""),
-        text: "Цель",
-        attr: {
-          type: "button",
-          title: "Показать или скрыть линию цели на графике",
-          style: "font-size: 0.72rem; padding: 2px 8px; height: 22px; cursor: pointer;"
-        }
-      });
-      toggleTargetBtn.onclick = async () => {
-        ui.showDailyTargetLine = !ui.showDailyTargetLine;
-        await writeTargetPref(ui.showDailyTargetLine);
-        renderHub();
-      };
-
-      const targetControls = targetTile.createDiv({ cls: "dhe-target-controls" });
-
-      const minusBtn = targetControls.createEl("button", {
-        cls: "dhe-step-btn",
-        text: "−",
-        attr: { type: "button", title: "Уменьшить цель на 10" }
-      });
-      minusBtn.onclick = async () => {
-        ui.dailyTarget = await writeTargetValue(currentTarget - 10);
-        ui.showDailyTargetLine = true;
-        renderHub();
-      };
-
-      const targetInput = targetControls.createEl("input", {
-        cls: "dhe-target-input",
-        attr: {
-          type: "number",
-          min: "10",
-          max: "5000",
-          step: "10",
-          value: String(currentTarget),
-          title: "Впиши свою дневную цель и нажми Enter"
-        }
-      });
-      const commitTargetInput = async () => {
-        const nextVal = Number(targetInput.value);
-        if (Number.isFinite(nextVal) && nextVal > 0 && nextVal !== currentTarget) {
-          ui.dailyTarget = await writeTargetValue(nextVal);
+        const minusBtn = targetControls.createEl("button", {
+          cls: "dhe-step-btn",
+          text: "−",
+          attr: { type: "button", title: "Уменьшить цель на 10" }
+        });
+        minusBtn.onclick = async () => {
+          ui.dailyTarget = await writeTargetValue(currentTarget - 10);
           ui.showDailyTargetLine = true;
           renderHub();
-        } else {
-          targetInput.value = String(currentTarget);
-        }
-      };
-      targetInput.onkeydown = e => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          commitTargetInput();
-        }
-      };
-      targetInput.onblur = commitTargetInput;
+        };
 
-      const plusBtn = targetControls.createEl("button", {
-        cls: "dhe-step-btn",
-        text: "+",
-        attr: { type: "button", title: "Увеличить цель на 10" }
-      });
-      plusBtn.onclick = async () => {
-        ui.dailyTarget = await writeTargetValue(currentTarget + 10);
-        ui.showDailyTargetLine = true;
-        renderHub();
-      };
+        const targetInput = targetControls.createEl("input", {
+          cls: "dhe-target-input",
+          attr: {
+            type: "number",
+            min: "10",
+            max: "5000",
+            step: "10",
+            value: String(currentTarget),
+            title: "Дневная цель"
+          }
+        });
+        const commitTargetInput = async () => {
+          const nextVal = Number(targetInput.value);
+          if (Number.isFinite(nextVal) && nextVal > 0 && nextVal !== currentTarget) {
+            ui.dailyTarget = await writeTargetValue(nextVal);
+            ui.showDailyTargetLine = true;
+            renderHub();
+          } else {
+            targetInput.value = String(currentTarget);
+          }
+        };
+        targetInput.onkeydown = e => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commitTargetInput();
+          }
+        };
+        targetInput.onblur = commitTargetInput;
+
+        const plusBtn = targetControls.createEl("button", {
+          cls: "dhe-step-btn",
+          text: "+",
+          attr: { type: "button", title: "Увеличить цель на 10" }
+        });
+        plusBtn.onclick = async () => {
+          ui.dailyTarget = await writeTargetValue(currentTarget + 10);
+          ui.showDailyTargetLine = true;
+          renderHub();
+        };
+      }
 
       const chartStage = chartPanel.createDiv({ cls: "dhe-chart-stage" });
-      const chartBox = chartStage.createDiv({ cls: "dhe-chart-plot" });
+      const modeCls = isMonthsMode ? " is-months" : is30dMode ? " is-30d" : "";
+      const chartBox = chartStage.createDiv({ cls: "dhe-chart-plot" + modeCls });
       chartBox.createDiv({ cls: "dhe-chart-midline" });
 
-      if (ui.showDailyTargetLine) {
+      if (!isMonthsMode && ui.showDailyTargetLine) {
         const targetRatio = Math.min(1, currentTarget / maxVal);
-        const targetBottomPx = Math.round(targetRatio * 104);
-        const rightBarsHigh = dailySeries.slice(-2).some(d => d.count >= currentTarget * 0.8);
+        const targetBottomPx = Math.round(targetRatio * 112);
+        const rightBarsHigh = chartSeries.slice(-2).some(d => d.count >= currentTarget * 0.8);
 
         const targetLine = chartBox.createDiv({
           cls: "dhe-target-line",
@@ -3486,34 +3671,41 @@ createMiniStat(
         });
         targetLine.createSpan({
           cls: "dhe-target-badge",
-          text: "цель " + currentTarget,
+          text: String(currentTarget),
           attr: { style: rightBarsHigh ? "left: 4px;" : "right: 4px;" }
         });
       }
 
-      dailySeries.forEach(item => {
-        const isTargetReached = ui.showDailyTargetLine && item.count >= currentTarget;
-        const colCls = "dhe-bar-col" + (item.isToday ? " is-today" : "") + (isTargetReached ? " is-reached" : "");
+      chartSeries.forEach(item => {
+        const isTargetReached = !isMonthsMode && currentTarget > 0 && item.count >= currentTarget;
+        const isPeak = seriesPeak > 0 && item.count === seriesPeak;
+        const colCls = "dhe-bar-col" +
+          (item.isToday ? " is-today" : "") +
+          (isTargetReached ? " is-reached" : "") +
+          (isPeak ? " is-peak" : "") +
+          (item.isWeekStart ? " is-week-start" : "");
+
         const col = chartBox.createDiv({
           cls: colCls,
-          attr: {
-            title: item.dateLabel + " (" + item.weekdayLabel + "): " + item.count + " повторений"
-          }
+          attr: { title: item.tooltip }
         });
 
-        const barHeightPx = item.count > 0 ? Math.max(6, Math.round((item.count / maxVal) * 104)) : 2;
+        col.createDiv({ cls: "dhe-bar-track" });
+
+        const barHeightPx = item.count > 0 ? Math.max(6, Math.round((item.count / maxVal) * 112)) : 2;
 
         if (item.count > 0) {
           col.createDiv({
             cls: "dhe-bar-val",
-            text: String(item.count)
+            text: item.count.toLocaleString("ru-RU")
           });
         }
 
         const barCls = "dhe-bar" +
           (item.count === 0 ? " is-empty" : "") +
           (item.isToday ? " is-today" : "") +
-          (isTargetReached ? " is-reached" : "");
+          (isTargetReached ? " is-reached" : "") +
+          (isMonthsMode && isPeak ? " is-peak" : "");
 
         col.createDiv({
           cls: barCls,
@@ -3521,14 +3713,18 @@ createMiniStat(
         });
       });
 
-      const xAxis = chartStage.createDiv({ cls: "dhe-chart-axis" });
+      const xAxis = chartStage.createDiv({ cls: "dhe-chart-axis" + modeCls });
 
-      dailySeries.forEach(item => {
+      chartSeries.forEach(item => {
         const labelCol = xAxis.createDiv({
           cls: "dhe-axis-col" + (item.isToday ? " is-today" : "")
         });
-        labelCol.createSpan({ cls: "dhe-axis-date", text: item.dateLabel });
-        labelCol.createSpan({ cls: "dhe-axis-day", text: item.weekdayLabel });
+        if (isMonthsMode || item.showAxisLabel) {
+          labelCol.createSpan({ cls: "dhe-axis-date", text: item.label });
+          if (item.subLabel) {
+            labelCol.createSpan({ cls: "dhe-axis-day", text: item.subLabel });
+          }
+        }
       });
     }
 
