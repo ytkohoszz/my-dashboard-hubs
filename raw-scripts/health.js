@@ -68,6 +68,7 @@ const FLUID_LINE_REGEX = /^[-*]\s*(?:(\d{1,2}:\d{2})\s*[·•|]\s*)?(.+?)\s*[·�
 
 const NUT_TREAT_NAME_RE = /сникерс|милки|твикс|марс|баунти|киткат|шоколад|конфет|печень|вафл|пряник|торт|пирожн|пончик|круассан|булочк|ватрушк|чипс|сухарик|бургер|пицц|чебупицц|шаурм|фри|наггетс|кола|пепси|фанта|спрайт|газировк|энергетик|морожен|зефир|мармелад|нутелл|сырок|глазир|фастфуд|майонез|сосиск|колбас|кекс|маффин|брауни|донат|халв|козинак|батончик/i;
 const NUT_BASE_NAME_RE = /протеин|орех|миндал|фундук|кешью|арахис|фисташк|семечк|авокадо|масло|яйц|творог|сырник|рыб|лосос|семг|форел|скумбр|сельд|куриц|курин|индейк|говядин|свинин|мясо|гречк|рис|овсян|макарон|хлеб|банан|яблок|ягод|овощ|капуст|молок|кефир|йогурт|плов|сыр(?![а-яё])/i;
+const NUT_SALTY_NAME_RE = /сыр(?!ник)|колбас|сосиск|ветчин|бекон|соев|соус|майонез|кетчуп|чипс|сухарик|пицц|чебупицц|бургер|шаурм|фастфуд|ролл|суши|сельд|сол[её]н|маринов|копч[её]н|пельмен|наггетс|фри|доширак|брынз|сулугун|пармезан|фета|оливк|маслин|икр/i;
 
 function parseClockMinutes(v) {
   if (typeof v !== "string") return null;
@@ -180,12 +181,9 @@ function parseMealsFromDiaryContent(content) {
     const f = toN(m[7]) ?? 0;
     const c = toN(m[8]) ?? 0;
     if (!name || kcal == null || kcal <= 0) continue;
-    let hour = null;
-    if (/^\d{1,2}:\d{2}$/.test(timeStr)) {
-      const h = Number(timeStr.split(":")[0]);
-      if (Number.isInteger(h) && h >= 0 && h <= 23) hour = h;
-    }
-    meals.push({ timeStr, hour, name, amount: amount ?? 0, unit, kcal, p, f, c });
+    const minutes = parseClockMinutes(timeStr);
+    const hour = minutes !== null ? Math.floor(minutes / 60) : null;
+    meals.push({ timeStr, minutes, hour, name, amount: amount ?? 0, unit, kcal, p, f, c });
   }
   return meals;
 }
@@ -1827,8 +1825,103 @@ function ensureHealthStyles() {
       min-height: 32px !important;
       padding: 0 11px !important;
     }
+    .dashboard-home .dh-debloat-panel {
+      margin-top: 14px;
+    }
+    .dashboard-home .dh-debloat-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      align-items: start;
+      gap: 14px;
+    }
+    .dashboard-home .dh-debloat-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+    .dashboard-home .dh-debloat-col > .dh-ins-section:first-child {
+      padding-top: 0;
+      border-top: none;
+    }
+    .dashboard-home .dh-proto-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .dashboard-home .dh-proto-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: var(--radius-s, 8px);
+      background: var(--background-primary);
+      box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
+    }
+    .dashboard-home .dh-proto-num {
+      flex-shrink: 0;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      font-weight: var(--font-bold, 700);
+      font-variant-numeric: tabular-nums;
+      color: var(--dh-block-accent, var(--color-cyan, #46b5d1));
+      background: color-mix(in oklab, var(--dh-block-accent, var(--color-cyan, #46b5d1)) 14%, transparent);
+      margin-top: 1px;
+    }
+    .dashboard-home .dh-proto-body {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    .dashboard-home .dh-proto-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .dashboard-home .dh-proto-title {
+      font-size: 0.77rem;
+      font-weight: var(--font-semibold, 600);
+      color: var(--color-base-100, var(--text-normal));
+      line-height: 1.25;
+    }
+    .dashboard-home .dh-proto-time {
+      flex-shrink: 0;
+      font-size: 0.68rem;
+      color: var(--text-faint);
+      font-variant-numeric: tabular-nums;
+    }
+    .dashboard-home .dh-proto-desc {
+      font-size: 0.72rem;
+      color: var(--icon-color, var(--text-muted));
+      line-height: 1.38;
+    }
+    .dashboard-home .dh-massage-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 4px;
+      padding-top: 5px;
+      border-top: 1px solid var(--trans-faint-15, var(--background-modifier-border));
+    }
+    .dashboard-home .dh-massage-line {
+      font-size: 0.71rem;
+      color: var(--text-normal);
+      line-height: 1.35;
+    }
+    .dashboard-home .dh-massage-line strong {
+      color: var(--color-base-100, var(--text-normal));
+      font-weight: var(--font-semibold, 600);
+    }
     @media (max-width: 920px) {
-      .dashboard-home .dh-health-insights-layout {
+      .dashboard-home .dh-health-insights-layout,
+      .dashboard-home .dh-debloat-grid {
         grid-template-columns: minmax(0, 1fr);
       }
     }
@@ -1949,6 +2042,8 @@ function parseNum(v) {
   const fats = new Map();
   const carbs = new Map();
   const water = new Map();
+  const sleepHours = new Map();
+  const stepsMap = new Map();
   const workoutDays = new Set();
   const bedtimes = new Map();
 
@@ -1984,6 +2079,14 @@ function parseNum(v) {
       const wt = parseNum(p.вода_мл);
       if (wt !== null && wt > 0 && wt <= 15000) water.set(iso, wt);
       else if (wt !== 0) problems.push([p.file.link, "вода_мл: нужно число от 1 до 15000."]);
+    }
+    if (!empty(p.сон_часов)) {
+      const sl = parseNum(p.сон_часов);
+      if (sl !== null && sl > 0 && sl <= 24) sleepHours.set(iso, sl);
+    }
+    if (!empty(p.шаги)) {
+      const st = parseNum(p.шаги);
+      if (st !== null && st >= 0 && st <= 100000) stepsMap.set(iso, st);
     }
   }
 
@@ -3238,12 +3341,393 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs", "water"];
 
   nutPanel.ontoggle = () => persistNutState();
   renderNutritionPatterns();
+
+  // ========================================================
+  // ОСТРОВ: ТОНУС ЛИЦА, ОТЁКИ И РЕЛЬЕФ
+  // ========================================================
+  const debloatUiState = (() => {
+    try {
+      const raw = localStorage.getItem("dh-health-debloat-v1");
+      return raw ? JSON.parse(raw) : {};
+    } catch { return {}; }
+  })();
+
+  const debloatPanel = root.createEl("details", {
+    cls: "dh-dyn-panel dh-debloat-panel",
+    attr: { style: "--dh-block-accent: #46b5d1;" }
+  });
+  debloatPanel.open = debloatUiState.open === true;
+
+  const persistDebloatState = () => {
+    try {
+      localStorage.setItem("dh-health-debloat-v1", JSON.stringify({
+        open: debloatPanel.open
+      }));
+    } catch {}
+  };
+
+  const debloatSummary = debloatPanel.createEl("summary", { cls: "dh-dyn-summary" });
+  const debloatTitleWrap = debloatSummary.createDiv({ cls: "dh-dyn-summary-title" });
+  debloatTitleWrap.createSpan({ cls: "dh-dyn-chevron", text: "▶" });
+  renderHealthIcon(debloatTitleWrap, "sparkles", "dh-icon dh-icon-title");
+  debloatTitleWrap.createSpan({ text: "Тонус лица и отёки" });
+  const debloatSummaryMeta = debloatSummary.createSpan({ cls: "dh-dyn-summary-meta" });
+
+  const debloatBody = debloatPanel.createDiv({ cls: "dh-dyn-body" });
+
+  const renderDebloatAdvisor = () => {
+    const mode = sharedCtx?.goalConfig?.mode || "maintain";
+    const targets = resolveGoalTargets(mode, tdeeInfo, lastWeightForCtx, sharedCtx?.goalConfig);
+    const waterGoalMl = targets.targetWaterMl || waterGoal || 2500;
+    const waterGoalL = Math.round((waterGoalMl / 1000) * 10) / 10;
+
+    debloatBody.replaceChildren();
+
+    const yesterdayISO = today.minus({ days: 1 }).toISODate();
+    const recent7ISOs = [];
+    for (let i = 1; i <= 7; i++) recent7ISOs.push(today.minus({ days: i }).toISODate());
+
+    // Средний отбой для расчёта границ ужина и воды
+    const bedMins30 = [];
+    for (let i = 1; i <= 30; i++) {
+      const iso = today.minus({ days: i }).toISODate();
+      if (bedtimes.has(iso)) {
+        const bm = bedtimes.get(iso);
+        bedMins30.push(bm < 720 ? bm + 1440 : bm);
+      }
+    }
+    const avgBedRaw = bedMins30.length >= 3 ? average(bedMins30) : null;
+    const avgBedRounded = avgBedRaw !== null ? Math.round(avgBedRaw / 15) * 15 : null;
+    const dinnerCutoffMin = avgBedRounded !== null ? avgBedRounded - 180 : 21 * 60;
+    const waterCutoffMin = avgBedRounded !== null ? avgBedRounded - 90 : 22 * 60;
+
+    const water7Vals = recent7ISOs.map(iso => water.get(iso)).filter(v => v != null);
+    const avgWater7 = average(water7Vals);
+    const yWater = water.get(yesterdayISO) ?? null;
+
+    const carbs14Vals = [];
+    for (let i = 2; i <= 15; i++) {
+      const v = carbs.get(today.minus({ days: i }).toISODate());
+      if (v != null) carbs14Vals.push(v);
+    }
+    const avgCarbsBase = average(carbs14Vals);
+    const yCarbs = carbs.get(yesterdayISO) ?? null;
+
+    const todayWeight = weight.get(todayISO) ?? null;
+    const yWeight = weight.get(yesterdayISO) ?? null;
+    const weight7Vals = recent7ISOs.map(iso => weight.get(iso)).filter(v => v != null);
+    const refWeight = yWeight ?? average(weight7Vals);
+    const overnightWeightJump = todayWeight != null && refWeight != null ? todayWeight - refWeight : null;
+
+    const yMeals = mealsByDate.get(yesterdayISO) || [];
+    const yFluids = fluidsByDate.get(yesterdayISO) || [];
+
+    let yLateMealKcal = 0;
+    const ySaltyEveningNames = [];
+    let ySaltyTotalKcal = 0;
+    for (const m of yMeals) {
+      const isLate = m.minutes !== null
+        ? (m.minutes < 240 ? m.minutes + 1440 : m.minutes) >= dinnerCutoffMin
+        : false;
+      const isSalty = NUT_SALTY_NAME_RE.test(m.name);
+      if (isLate) yLateMealKcal += m.kcal;
+      if (isSalty) {
+        ySaltyTotalKcal += m.kcal;
+        if (isLate && !ySaltyEveningNames.includes(m.name)) {
+          ySaltyEveningNames.push(m.name);
+        }
+      }
+    }
+
+    let yLateWaterMl = 0;
+    for (const fl of yFluids) {
+      if (fl.minutes === null) continue;
+      const normMin = fl.minutes < 240 ? fl.minutes + 1440 : fl.minutes;
+      if (normMin >= waterCutoffMin) yLateWaterMl += fl.waterMl;
+    }
+
+    const lastSleep = sleepHours.get(todayISO) ?? sleepHours.get(yesterdayISO) ?? null;
+    const sleep7Vals = recent7ISOs.map(iso => sleepHours.get(iso)).filter(v => v != null);
+    const avgSleep7 = average(sleep7Vals);
+    const ySteps = stepsMap.get(yesterdayISO) ?? null;
+
+    // Сбор персональных сигналов риска отёка
+    let riskScore = 0;
+    let topTag = "";
+    const signals = [];
+
+    if (yWater !== null && yWater < waterGoalMl * 0.78) {
+      riskScore += 2;
+      topTag = `вода ${fmt(Math.round(yWater / 100) / 10, 1, 1)} л`;
+      signals.push({
+        kind: "warn",
+        icon: "droplet",
+        text: `Вчера мало воды (${fmt(Math.round(yWater / 100) / 10, 1, 1)} из ${fmt(waterGoalL, 1, 1)} л) — недопив включает задержку жидкости`
+      });
+    } else if (avgWater7 !== null && water7Vals.length >= 3 && avgWater7 < waterGoalMl * 0.8) {
+      riskScore += 2;
+      topTag = `вода ${fmt(Math.round(avgWater7 / 100) / 10, 1, 1)} л`;
+      signals.push({
+        kind: "warn",
+        icon: "droplet",
+        text: `За 7 дн. в среднем ${fmt(Math.round(avgWater7 / 100) / 10, 1, 1)} л воды (цель ${fmt(waterGoalL, 1, 1)} л) — организм запасает воду`
+      });
+    }
+
+    if (yLateWaterMl >= 350) {
+      riskScore += 1;
+      if (!topTag) topTag = `вода после ${formatClockMinutes(waterCutoffMin)}`;
+      signals.push({
+        kind: "warn",
+        icon: "moon",
+        text: `Вчера ~${fmt(yLateWaterMl, 0, 0)} мл жидкости после ${formatClockMinutes(waterCutoffMin)} — даёт утренний отёк век`
+      });
+    }
+
+    if (ySaltyEveningNames.length > 0) {
+      riskScore += 2;
+      if (!topTag) topTag = "соль вечером";
+      signals.push({
+        kind: "warn",
+        icon: "utensils",
+        text: `Вечером было солёное (${ySaltyEveningNames.slice(0, 2).join(", ")}) — натрий держит воду до обеда`
+      });
+    } else if (yLateMealKcal >= 350) {
+      riskScore += 1;
+      if (!topTag) topTag = "поздний ужин";
+      signals.push({
+        kind: "warn",
+        icon: "utensils",
+        text: `Поздний приём пищи после ${formatClockMinutes(dinnerCutoffMin)} (~${fmt(yLateMealKcal, 0, 0)} ккал) замедляет отток ночью`
+      });
+    } else if (ySaltyTotalKcal >= 500) {
+      riskScore += 1;
+      signals.push({
+        kind: "info",
+        icon: "utensils",
+        text: `Вчера было много солёных продуктов (~${fmt(ySaltyTotalKcal, 0, 0)} ккал) — сегодня добавь калий и чистую воду`
+      });
+    }
+
+    if (yCarbs !== null && avgCarbsBase !== null && yCarbs >= avgCarbsBase * 1.25 && yCarbs - avgCarbsBase >= 55) {
+      riskScore += 1;
+      if (!topTag) topTag = "скачок угл.";
+      signals.push({
+        kind: "info",
+        icon: "flame",
+        text: `Вчера углеводов ${fmt(yCarbs, 0, 0)} г (обычно ~${fmt(avgCarbsBase, 0, 0)} г) — 1 г гликогена тянет 3–4 г воды`
+      });
+    }
+
+    if (overnightWeightJump !== null && overnightWeightJump >= 0.6) {
+      riskScore += 2;
+      if (!topTag) topTag = `+${fmt(overnightWeightJump, 1, 1)} кг воды`;
+      signals.push({
+        kind: "warn",
+        icon: "scale",
+        text: `Скачок веса +${fmt(overnightWeightJump, 1, 1)} кг за сутки — это задержанная вода, уйдёт за 1–2 дня ровного режима`
+      });
+    }
+
+    if (lastSleep !== null && lastSleep < 6.8) {
+      riskScore += 1;
+      if (!topTag) topTag = `сон ${fmt(lastSleep, 1, 1)} ч`;
+      signals.push({
+        kind: "warn",
+        icon: "clock",
+        text: `Короткий сон (${fmt(lastSleep, 1, 1)} ч) повышает кортизол и усиливает задержку жидкости`
+      });
+    } else if (avgSleep7 !== null && sleep7Vals.length >= 3 && avgSleep7 < 7.0) {
+      riskScore += 1;
+      signals.push({
+        kind: "info",
+        icon: "clock",
+        text: `Средний сон за неделю ${fmt(avgSleep7, 1, 1)} ч — недосып держит фоновую отёчность`
+      });
+    }
+
+    if (ySteps !== null && ySteps > 0 && ySteps < 5000) {
+      riskScore += 1;
+      signals.push({
+        kind: "info",
+        icon: "activity",
+        text: `Вчера ${fmt(ySteps, 0, 0)} шагов — без ходьбы лимфа застаивается сильнее`
+      });
+    }
+
+    if (signals.length === 0) {
+      signals.push({
+        kind: "good",
+        icon: "check-circle",
+        text: "По данным за вчера и неделю явных триггеров отёка нет — держи ровный ритм воды и сна"
+      });
+    }
+
+    // Честный сигнал про процент жира на лице (привязан к режиму и темпу веса)
+    const wkDelta = tdeeInfo?.weeklyDeltaKg ?? null;
+    const wkStr = wkDelta !== null
+      ? `${wkDelta > 0 ? "+" : wkDelta < 0 ? "−" : ""}${fmt(Math.abs(wkDelta), 2, 2)} кг/нед`
+      : null;
+    if (mode === "cut") {
+      if (wkDelta !== null && wkDelta <= -0.15) {
+        signals.push({
+          kind: "good",
+          icon: "target",
+          text: `Рельеф лица: дефицит идёт (${wkStr}) — щёки и овал подсохнут вместе с общим % жира`
+        });
+      } else {
+        signals.push({
+          kind: "warn",
+          icon: "target",
+          text: `Рельеф лица: включена «Сушка», но вес не снижается${wkStr ? ` (${wkStr})` : ""} — нужен темп −0,3…−0,5 кг/нед`
+        });
+      }
+    } else {
+      signals.push({
+        kind: "info",
+        icon: "target",
+        text: `Жир на лице локально не сгорает: в режиме «${HEALTH_GOAL_META[mode]?.label || mode}»${wkStr ? ` (${wkStr})` : ""} убираем только воду; для прорисовки скул нужен этап сушки`
+      });
+    }
+
+    // Шапка и цвет акцента
+    const riskLevel = riskScore >= 3 ? "high" : riskScore >= 1 ? "mid" : "low";
+    const accentColor = riskLevel === "high"
+      ? "#e5a158"
+      : riskLevel === "mid"
+        ? "#46b5d1"
+        : "#4aab80";
+    debloatPanel.style.setProperty("--dh-block-accent", accentColor);
+    const riskText = riskLevel === "high"
+      ? "Риск отёка: повышен"
+      : riskLevel === "mid"
+        ? "Риск отёка: умеренный"
+        : "Фон ровный";
+    debloatSummaryMeta.textContent = topTag ? `${riskText} · ${topTag}` : riskText;
+
+    // 2-колоночный контент внутри острова
+    const grid = debloatBody.createDiv({ cls: "dh-debloat-grid" });
+    const leftCol = grid.createDiv({ cls: "dh-debloat-col" });
+    const rightCol = grid.createDiv({ cls: "dh-debloat-col" });
+
+    // Левая колонка · 1. Диагностика по данным
+    const diagSection = leftCol.createDiv({ cls: "dh-ins-section" });
+    const dh = diagSection.createDiv({ cls: "dh-ins-section-head" });
+    dh.createSpan({ cls: "dh-ins-section-title", text: "Фон на сегодня" });
+    dh.createSpan({ cls: "dh-ins-section-meta", text: "вчера + 7 дн." });
+
+    const sigWrap = diagSection.createDiv({ cls: "dh-sig-list" });
+    signals.slice(0, 5).forEach(s => {
+      const row = sigWrap.createDiv({ cls: `dh-sig-row is-${s.kind}` });
+      renderHealthIcon(row, s.icon, "dh-icon dh-icon-sm");
+      row.createSpan({ text: s.text });
+    });
+
+    // Левая колонка · 2. База профилактики (2×2)
+    const baseSection = leftCol.createDiv({ cls: "dh-ins-section" });
+    const bh = baseSection.createDiv({ cls: "dh-ins-section-head" });
+    bh.createSpan({ cls: "dh-ins-section-title", text: "Чтобы не заливало" });
+    bh.createSpan({
+      cls: "dh-ins-section-meta",
+      text: avgBedRounded !== null ? `отбой ~${formatClockMinutes(avgBedRounded)}` : "профилактика"
+    });
+
+    const baseGrid = baseSection.createDiv({ cls: "dh-rules-grid" });
+    [
+      {
+        icon: "droplet",
+        title: "Вода днём",
+        val: `~${fmt(waterGoalL, 1, 1)} л ровно`,
+        sub: `70% до 18:00 · сбавить с ${formatClockMinutes(waterCutoffMin)}`
+      },
+      {
+        icon: "utensils",
+        title: "Калий vs соль",
+        val: "Меньше натрия вечером",
+        sub: "зелень, огурец, картофель, банан выводят воду"
+      },
+      {
+        icon: "moon",
+        title: "Сон и подушка",
+        val: "7,5–8 ч · на спине",
+        sub: "не лицом в подушку, голова чуть выше"
+      },
+      {
+        icon: "target",
+        title: "Жир на лице",
+        val: "Дефицит −350…400 ккал",
+        sub: "темп −0,3…−0,5 кг/нед · белок ≥2 г/кг"
+      }
+    ].forEach(r => {
+      const card = baseGrid.createDiv({ cls: "dh-rule-card" });
+      const head = card.createDiv({ cls: "dh-rule-head" });
+      renderHealthIcon(head, r.icon, "dh-icon dh-icon-sm");
+      head.createSpan({ text: r.title });
+      card.createDiv({ cls: "dh-rule-val", text: r.val });
+      card.createDiv({ cls: "dh-rule-sub", text: r.sub });
+    });
+
+    // Правая колонка · Утренний протокол сброса воды и самомассаж
+    const protoSection = rightCol.createDiv({ cls: "dh-ins-section" });
+    const ph = protoSection.createDiv({ cls: "dh-ins-section-head" });
+    ph.createSpan({ cls: "dh-ins-section-title", text: "Утренний сброс воды" });
+    ph.createSpan({ cls: "dh-ins-section-meta", text: "6 мин · когда залило" });
+
+    const protoList = protoSection.createDiv({ cls: "dh-proto-list" });
+    const addProtoStep = (num, title, timeLbl, desc, massageLines = null) => {
+      const step = protoList.createDiv({ cls: "dh-proto-step" });
+      step.createSpan({ cls: "dh-proto-num", text: String(num) });
+      const body = step.createDiv({ cls: "dh-proto-body" });
+      const head = body.createDiv({ cls: "dh-proto-head" });
+      head.createSpan({ cls: "dh-proto-title", text: title });
+      head.createSpan({ cls: "dh-proto-time", text: timeLbl });
+      body.createDiv({ cls: "dh-proto-desc", text: desc });
+      if (massageLines && massageLines.length) {
+        const linesWrap = body.createDiv({ cls: "dh-massage-lines" });
+        massageLines.forEach(([zone, move]) => {
+          const line = linesWrap.createDiv({ cls: "dh-massage-line" });
+          line.createEl("strong", { text: `${zone}: ` });
+          line.createSpan({ text: move });
+        });
+      }
+    };
+
+    addProtoStep(
+      1,
+      "Вода и прохладное умывание",
+      "1 мин",
+      "Выпей 300–400 мл воды сразу после подъёма и умойся прохладной водой (без льда — лёд даёт обратный прилив и отёк)."
+    );
+    addProtoStep(
+      2,
+      "Запуск лимфотока",
+      "2 мин",
+      "30–40 мягких пружинок на носках с отрывом пяток на 1–2 см + круги плечами назад и плавные наклоны шеи. У лимфы нет насоса — её гонит движение."
+    );
+    addProtoStep(
+      3,
+      "Лимфодренажный самомассаж",
+      "3 мин",
+      "Строго по гелю для умывания или крему, мягкий нажим без растягивания кожи, 5–8 повторов на зону:",
+      [
+        ["Ключицы", "мягкие нажатия в ямки над ключицами, чтобы открыть отток"],
+        ["Шея", "проведения ладонями от мочек ушей по бокам шеи вниз к ключицам"],
+        ["Овал", "пальцами от центра подбородка вдоль челюсти к ушам и слив вниз по шее"],
+        ["Скулы и глаза", "от крыльев носа под скулами к вискам; под глазами — легчайшие касания к вискам и финальный слив вниз к ключицам"]
+      ]
+    );
+  };
+
+  debloatPanel.ontoggle = () => persistDebloatState();
+  renderDebloatAdvisor();
+
   sharedCtx?.onGoalChange(() => {
     renderGoalBar();
     if (chartPanel.open && (selectedMetric === "calories" || selectedMetric === "water")) {
       renderDynamicPanel();
     }
     renderNutritionPatterns();
+    renderDebloatAdvisor();
   });
 
   if (problems.length) {
