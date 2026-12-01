@@ -1449,6 +1449,237 @@ let selectedISO =
       grid-template-columns: 1fr 1fr;
     }
   }
+
+  /* === Phone only (iPhone / узкий экран; ПК и iPad не затронуты) === */
+  body.is-phone .dashboard-home .dh-hub-nav {
+    margin: 2px 0 14px 0 !important;
+  }
+  body.is-phone .dashboard-home .dh-hub-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  body.is-phone .dashboard-home .dh-hub-card {
+    flex-wrap: wrap;
+    min-height: 46px;
+    padding: 8px 10px !important;
+    gap: 5px 8px;
+  }
+  body.is-phone .dashboard-home .dh-hub-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  body.is-phone .dashboard-home .dh-hub-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 0.96rem;
+  }
+  body.is-phone .dashboard-home .dh-hub-title {
+    flex: 1 1 auto;
+    min-width: 68px;
+    font-size: 0.88rem;
+  }
+  body.is-phone .dashboard-home .dh-hub-badge {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.72rem;
+    padding: 2px 7px;
+  }
+
+  body.is-phone .dashboard-home .dh-today {
+    padding: 12px;
+    margin: 0 0 14px 0 !important;
+  }
+  body.is-phone .dashboard-home .dh-today-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding-bottom: 10px;
+  }
+  body.is-phone .dashboard-home .dh-today-date-row {
+    width: 100%;
+    gap: 6px;
+  }
+  body.is-phone .dashboard-home .dh-date-nav {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  body.is-phone .dashboard-home .dh-date-picker-wrap {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-width: 0;
+    padding: 4px 6px;
+  }
+  body.is-phone .dashboard-home .dh-today .dh-today-date {
+    font-size: 1.02rem;
+    text-align: center;
+  }
+  body.is-phone .dashboard-home button.dh-date-today-btn {
+    height: 32px;
+    padding: 0 12px;
+  }
+  body.is-phone .dashboard-home .dh-today .dh-actions {
+    width: 100%;
+  }
+  body.is-phone .dashboard-home .dh-today .dh-actions button.dh-btn {
+    width: 100%;
+    min-height: 38px;
+    justify-content: center;
+  }
+
+  body.is-phone .dashboard-home .dh-today-body {
+    gap: 12px;
+    margin-top: 12px;
+  }
+  body.is-phone .dashboard-home .dh-ratings-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  body.is-phone .dashboard-home button.dh-rating-pill {
+    width: 100%;
+    justify-content: space-between;
+    height: 38px;
+    min-height: 38px;
+    padding: 0 11px;
+  }
+  body.is-phone .dashboard-home .dh-rating-drawer {
+    gap: 5px;
+    padding: 8px;
+  }
+  body.is-phone .dashboard-home .dh-today .dh-score {
+    flex: 1 0 calc(20% - 5px);
+    min-width: 0;
+    height: 38px;
+    min-height: 38px;
+    padding: 0;
+    font-size: 0.86rem;
+  }
+
+  body.is-phone .dashboard-home .dh-today-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  body.is-phone .dashboard-home .dh-today-chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  body.is-phone .dashboard-home .dh-today .dh-habit-chip {
+    width: 100%;
+    height: 38px;
+    min-height: 38px;
+    padding: 0 10px;
+    font-size: 0.8rem;
+    justify-content: flex-start;
+  }
+
+  body.is-phone .dashboard-home .dh-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  body.is-phone .dashboard-home .dh-metric-item {
+    min-width: 0;
+    padding: 9px 10px;
+  }
+  body.is-phone .dashboard-home .dh-metric-sizer {
+    font-size: 16px;
+    max-width: calc(100% - 28px);
+  }
+  body.is-phone .dashboard-home .dh-metric-readonly-val {
+    font-size: 1rem;
+  }
+  body.is-phone .dashboard-home .dh-sleep-card {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    order: 10;
+    gap: 8px;
+  }
+  body.is-phone .dashboard-home .dh-sleep-top-block {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  body.is-phone .dashboard-home .dh-sleep-top-block .dh-metric-sizer {
+    max-width: none;
+  }
+  body.is-phone .dashboard-home .dh-sleep-pair {
+    gap: 8px;
+  }
+  body.is-phone .dashboard-home .dh-time-input {
+    height: 36px !important;
+    font-size: 16px !important;
+  }
+
+  body.is-phone .dashboard-home .dh-deadlines-strip {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 10px 11px;
+  }
+  body.is-phone .dashboard-home .dh-deadlines-list {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  body.is-phone .dashboard-home button.dh-deadline-pill {
+    flex: 0 0 auto;
+    width: 100%;
+    height: auto;
+    min-height: 38px;
+    padding: 7px 10px;
+  }
+  body.is-phone .dashboard-home .dh-deadline-title {
+    white-space: normal;
+    line-height: 1.3;
+  }
+
+  body.is-phone .dashboard-home .dh-plan-box {
+    padding: 10px 11px;
+  }
+  body.is-phone .dashboard-home .dh-plan-list {
+    grid-template-columns: 1fr;
+    row-gap: 4px;
+  }
+  body.is-phone .dashboard-home .dh-plan-item {
+    margin: 0;
+    padding: 8px 6px;
+  }
+  body.is-phone .dashboard-home .dh-plan-check {
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+  }
+  body.is-phone .dashboard-home .dh-plan-focus-btn {
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 0 10px !important;
+    font-size: 0.74rem !important;
+  }
+  body.is-phone .dashboard-home input.dh-plan-add-input {
+    height: 40px !important;
+    font-size: 16px !important;
+  }
+  body.is-phone .dashboard-home button.dh-plan-add-btn {
+    width: 40px;
+    height: 40px !important;
+  }
+
+  body.is-phone .dashboard-home .dh-event-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  body.is-phone .dashboard-home .dh-event-input {
+    height: 40px !important;
+    font-size: 16px !important;
+  }
+  body.is-phone .dashboard-home .dh-training-pill {
+    white-space: normal;
+    line-height: 1.3;
+    padding: 5px 10px;
+  }
   `;
 
   function actionButton(parent, label, run, cls = "dh-btn") {
@@ -4249,6 +4480,45 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
   body.is-tablet .dashboard-home .dh-pins-island button.dhp-swatch {
     width: 24px;
     height: 24px;
+  }
+
+  /* === Phone only (Быстрый доступ) === */
+  body.is-phone .dashboard-home .dh-pins-island {
+    padding: 12px;
+    margin: 0 0 18px 0 !important;
+  }
+  body.is-phone .dashboard-home .dhp-head {
+    gap: 8px;
+  }
+  body.is-phone .dashboard-home .dhp-grid {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  body.is-phone .dashboard-home .dhp-form {
+    padding: 10px;
+  }
+  body.is-phone .dashboard-home .dhp-form-row,
+  body.is-phone .dashboard-home .dhp-form-row-meta {
+    grid-template-columns: 1fr;
+  }
+  body.is-phone .dashboard-home .dh-pins-island input.dhp-input {
+    height: 40px !important;
+    font-size: 16px !important;
+  }
+  body.is-phone .dashboard-home .dhp-colors {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 2px 0;
+  }
+  body.is-phone .dashboard-home .dhp-form-footer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  body.is-phone .dashboard-home .dh-pins-island button.dhp-btn-normal,
+  body.is-phone .dashboard-home .dh-pins-island button.dhp-btn-cta {
+    width: 100%;
+    height: 40px;
   }
   `;
 
