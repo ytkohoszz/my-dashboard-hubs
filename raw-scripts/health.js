@@ -1982,6 +1982,355 @@ function ensureHealthStyles() {
         font-size: 1.45rem;
       }
     }
+
+    /* === Phone only (iPhone / узкий экран; ПК и iPad не затронуты) === */
+    body.is-phone .dashboard-home .dh-health-analytics-layout,
+    body.is-phone .dashboard-home .dh-health-insights-layout,
+    body.is-phone .dashboard-home .dh-debloat-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    body.is-phone .dashboard-home .dh-debloat-panel {
+      margin-top: 10px;
+    }
+
+    /* Панель режима цели */
+    body.is-phone .dashboard-home .dh-goal-bar {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+      padding: 10px 12px;
+    }
+    body.is-phone .dashboard-home .dh-goal-left {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+    }
+    body.is-phone .dashboard-home .dh-goal-left .dh-seg-group {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      width: 100%;
+    }
+    body.is-phone .dashboard-home .dh-goal-left button.dh-seg-item {
+      width: 100%;
+      padding: 0 4px !important;
+      font-size: 0.74rem;
+    }
+    body.is-phone .dashboard-home .dh-goal-metrics {
+      gap: 5px;
+    }
+    body.is-phone .dashboard-home .dh-goal-pill {
+      font-size: 0.72rem;
+      padding: 3px 8px;
+    }
+
+    /* Острова и сворачиваемые шапки */
+    body.is-phone .dashboard-home .dh-dyn-summary,
+    body.is-phone .dashboard-home .dh-ex-summary {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      padding: 10px 12px;
+    }
+    body.is-phone .dashboard-home .dh-dyn-summary-title,
+    body.is-phone .dashboard-home .dh-ex-summary-title {
+      font-size: 0.92rem;
+    }
+    body.is-phone .dashboard-home .dh-dyn-summary-meta,
+    body.is-phone .dashboard-home .dh-ex-summary-meta {
+      max-width: 100%;
+      margin-left: 16px;
+      white-space: normal;
+      line-height: 1.25;
+    }
+    body.is-phone .dashboard-home .dh-dyn-body,
+    body.is-phone .dashboard-home .dh-ex-body {
+      padding: 10px 12px 12px;
+      gap: 10px;
+    }
+
+    /* Графики и переключатели */
+    body.is-phone .dashboard-home .dh-dyn-pills {
+      gap: 5px;
+    }
+    body.is-phone .dashboard-home button.dh-dyn-pill {
+      height: 34px !important;
+      min-height: 34px !important;
+      padding: 0 10px !important;
+      font-size: 0.75rem;
+    }
+    body.is-phone .dashboard-home .dh-seg-row {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+    }
+    body.is-phone .dashboard-home .dh-seg-row > .dh-seg-group {
+      display: flex;
+      width: 100%;
+    }
+    body.is-phone .dashboard-home .dh-seg-row > .dh-seg-group > button.dh-seg-item {
+      flex: 1 1 0;
+      padding: 0 6px !important;
+      font-size: 0.74rem;
+    }
+    body.is-phone .dashboard-home .dh-ex-selects-row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+    }
+    body.is-phone .dashboard-home select.dh-ex-select {
+      height: 40px !important;
+      min-height: 40px !important;
+      font-size: 16px !important;
+    }
+    body.is-phone .dashboard-home .dh-chart-svg {
+      height: 190px;
+    }
+    body.is-phone .dashboard-home .dh-chart-stat-v {
+      font-size: 0.75rem;
+    }
+
+    /* Паттерны питания и тонус лица */
+    body.is-phone .dashboard-home .dh-macro-bars {
+      gap: 6px;
+    }
+    body.is-phone .dashboard-home .dh-macro-tile {
+      padding: 8px 9px;
+    }
+    body.is-phone .dashboard-home .dh-macro-tile-head {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+    }
+    body.is-phone .dashboard-home .dh-macro-tile.is-wide .dh-macro-tile-head {
+      flex-direction: row;
+      align-items: baseline;
+      flex-wrap: wrap;
+    }
+    body.is-phone .dashboard-home .dh-qbar-head {
+      flex-wrap: wrap;
+      gap: 2px 8px;
+    }
+    body.is-phone .dashboard-home .dh-sig-row {
+      align-items: flex-start;
+      padding: 7px 9px;
+      line-height: 1.35;
+    }
+    body.is-phone .dashboard-home .dh-sig-row .dh-icon {
+      margin-top: 2px;
+    }
+    body.is-phone .dashboard-home .dh-ins-row {
+      padding: 8px 9px;
+      gap: 6px;
+    }
+    body.is-phone .dashboard-home .dh-ins-row-name {
+      white-space: normal;
+      line-height: 1.25;
+    }
+    body.is-phone .dashboard-home .dh-ins-name-wrap {
+      flex-wrap: wrap;
+      gap: 4px 6px;
+    }
+    body.is-phone .dashboard-home .dh-debloat-panel .dh-rules-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    body.is-phone .dashboard-home .dh-proto-head {
+      flex-wrap: wrap;
+      gap: 2px 8px;
+    }
+
+    /* Советник тренировок и баланс мышц */
+    body.is-phone .dashboard-home .dh-adv-card {
+      padding: 11px;
+    }
+    body.is-phone .dashboard-home .dh-adv-head {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+    body.is-phone .dashboard-home .dh-adv-head .dh-seg-group {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      width: 100%;
+    }
+    body.is-phone .dashboard-home .dh-adv-head button.dh-seg-item {
+      width: 100%;
+      padding: 0 4px !important;
+    }
+    body.is-phone .dashboard-home .dh-adv-block-line {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 6px 8px;
+    }
+    body.is-phone .dashboard-home .dh-adv-block-right {
+      white-space: normal;
+    }
+    body.is-phone .dashboard-home button.dh-adv-import-btn {
+      height: 44px;
+      min-height: 44px;
+    }
+    body.is-phone .dashboard-home .dh-muscle-row {
+      grid-template-columns: 88px minmax(0, 1fr) 34px;
+      gap: 6px;
+    }
+
+    /* Витрина тренировок: лаунчер и сводка */
+    body.is-phone .dashboard-home .dh-trainings-hub {
+      margin: 18px 0 16px !important;
+    }
+    body.is-phone .dashboard-home .dh-trainings-hub .dh-wh-launcher {
+      padding: 12px 13px;
+      margin-bottom: 12px;
+    }
+    body.is-phone .dashboard-home .dh-wh-launcher-top {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+    body.is-phone .dashboard-home .dh-wh-actions {
+      width: 100%;
+      gap: 8px;
+    }
+    body.is-phone .dashboard-home button.dh-wh-cta-btn {
+      flex: 1 1 auto;
+      justify-content: center;
+      height: 42px;
+      min-height: 42px;
+    }
+    body.is-phone .dashboard-home button.dh-wh-timer-chip {
+      height: 42px;
+      min-height: 42px;
+    }
+    body.is-phone .dashboard-home .dh-wh-set-chip {
+      white-space: normal;
+      line-height: 1.3;
+    }
+    body.is-phone .dashboard-home .dh-wh-stats-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    body.is-phone .dashboard-home .dh-trainings-hub .dh-card.dh-wh-stat-card {
+      padding: 10px 11px;
+    }
+    body.is-phone .dashboard-home .dh-wh-stat-valrow {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+    }
+
+    /* Таблица «Рекорды упражнений» -> компактные 2-строчные карточки */
+    body.is-phone .dashboard-home .dh-wh-records-panel {
+      margin-top: 12px;
+      padding: 12px 13px;
+    }
+    body.is-phone .dashboard-home .dh-wh-records-table,
+    body.is-phone .dashboard-home .dh-wh-records-table tbody {
+      display: block;
+      width: 100%;
+    }
+    body.is-phone .dashboard-home .dh-wh-records-table thead {
+      display: none;
+    }
+    body.is-phone .dashboard-home .dh-trainings-hub table.dh-wh-records-table tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto auto;
+      align-items: center;
+      gap: 4px 10px;
+      padding: 9px 0;
+      background: transparent !important;
+      border-bottom: 1px solid var(--trans-faint-20, var(--background-modifier-border)) !important;
+    }
+    body.is-phone .dashboard-home .dh-trainings-hub table.dh-wh-records-table tbody tr:last-child {
+      border-bottom: none !important;
+      padding-bottom: 2px;
+    }
+    body.is-phone .dashboard-home .dh-trainings-hub table.dh-wh-records-table tbody td {
+      display: block;
+      padding: 0 !important;
+      border-left: none !important;
+      text-align: left;
+    }
+    body.is-phone .dashboard-home .dh-wh-records-table tbody td:nth-child(1) {
+      grid-column: 1;
+      grid-row: 1;
+      line-height: 1.25;
+    }
+    body.is-phone .dashboard-home .dh-wh-records-table tbody td:nth-child(2) {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    body.is-phone .dashboard-home .dh-wh-records-table tbody td:nth-child(3) {
+      grid-column: 2;
+      grid-row: 1;
+      justify-self: end;
+    }
+    body.is-phone .dashboard-home .dh-wh-records-table tbody td:nth-child(4) {
+      grid-column: 2;
+      grid-row: 2;
+      justify-self: end;
+    }
+
+    /* «История подходов» -> читаемые многострочные записи */
+    body.is-phone .dashboard-home .dh-wh-history-summary {
+      display: block;
+      min-height: 0;
+      padding: 4px 0;
+      line-height: 1.35;
+    }
+    body.is-phone .dashboard-home .dh-wh-history-table,
+    body.is-phone .dashboard-home .dh-wh-history-table tbody {
+      display: block;
+      width: 100%;
+    }
+    body.is-phone .dashboard-home .dh-wh-history-table thead {
+      display: none;
+    }
+    body.is-phone .dashboard-home .dh-trainings-hub table.dh-wh-history-table tbody tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 3px 8px;
+      padding: 8px 0;
+      background: transparent !important;
+      border-bottom: 1px solid var(--trans-faint-20, var(--background-modifier-border)) !important;
+    }
+    body.is-phone .dashboard-home .dh-trainings-hub table.dh-wh-history-table tbody tr:last-child {
+      border-bottom: none !important;
+      padding-bottom: 2px;
+    }
+    body.is-phone .dashboard-home .dh-trainings-hub table.dh-wh-history-table tbody td {
+      display: inline-block;
+      padding: 0 !important;
+      border-left: none !important;
+    }
+    body.is-phone .dashboard-home .dh-wh-history-table tbody td:nth-child(1) {
+      order: 1;
+    }
+    body.is-phone .dashboard-home .dh-wh-history-table tbody td:nth-child(3) {
+      order: 2;
+    }
+    body.is-phone .dashboard-home .dh-wh-history-table tbody td:nth-child(4) {
+      order: 3;
+      color: var(--text-muted);
+    }
+    body.is-phone .dashboard-home .dh-wh-history-table tbody td:nth-child(4)::before {
+      content: "Σ ";
+      color: var(--text-faint);
+    }
+    body.is-phone .dashboard-home .dh-wh-history-table tbody td:nth-child(5) {
+      order: 4;
+      margin-left: auto;
+    }
+    body.is-phone .dashboard-home .dh-wh-history-table tbody td:nth-child(2) {
+      order: 5;
+      flex: 1 0 100%;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
   `;
   if (!document.head.contains(styleEl)) {
     document.head.appendChild(styleEl);
