@@ -191,6 +191,7 @@ function ensureHubState() {
     doneBooksSort: "date",
     heroQuoteLineIndex: null,
     chartRange: "14d",
+    chartMetric: "cards",
 
     isQuoteFormOpen: false,
     quoteFormType: "Книга",
@@ -330,6 +331,17 @@ function parseOptionalNumber(v) {
   if (!cleaned) return null;
   const n = Number(cleaned);
   return Number.isFinite(n) ? n : null;
+}
+
+function formatMinShort(min) {
+  const n = Number(min) || 0;
+  if (n <= 0) return "0м";
+  if (n < 1) return "<1м";
+  const total = Math.round(n);
+  if (total < 60) return total + "м";
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return m > 0 ? h + "ч " + m + "м" : h + "ч";
 }
 
 function extractLinkTarget(raw) {
@@ -1317,8 +1329,11 @@ const HUB_CSS_TEXT = [
   ".dashboard-home .dh-english-hub .dhe-bar-col:hover .dhe-bar-val { color: var(--color-base-100, var(--text-normal)); }",
   ".dashboard-home .dh-english-hub .dhe-bar { position: relative; z-index: 1; width: 64%; max-width: 34px; border-radius: 6px 6px 2px 2px; background: color-mix(in oklab, var(--text-muted) 42%, transparent); opacity: 0.88; transition: opacity var(--anim-duration-fast, 150ms) var(--dhe-ease), background-color var(--anim-duration-fast, 150ms) var(--dhe-ease); -electron-corner-smoothing: var(--corner-smoothing, 60%); }",
   ".dashboard-home .dh-english-hub .dhe-chart-plot.is-30d .dhe-bar { width: 80%; max-width: 18px; border-radius: 4px 4px 2px 2px; }",
-  ".dashboard-home .dh-english-hub .dhe-chart-plot.is-months .dhe-bar { width: 68%; max-width: 38px; background: color-mix(in oklab, var(--color-blue, #599ed6) 56%, var(--background-primary)); }",
-  ".dashboard-home .dh-english-hub .dhe-chart-plot.is-months .dhe-bar.is-peak { background: color-mix(in oklab, var(--color-green, #4aab80) 76%, var(--background-primary)); }",
+  ".dashboard-home .dh-english-hub .dhe-chart-plot.is-months .dhe-bar:not(.is-empty):not(.is-today) { width: 68%; max-width: 38px; background: color-mix(in oklab, var(--color-blue, #599ed6) 56%, var(--background-primary)); }",
+  ".dashboard-home .dh-english-hub .dhe-chart-plot.is-months .dhe-bar { width: 68%; max-width: 38px; }",
+  ".dashboard-home .dh-english-hub .dhe-chart-plot.is-months .dhe-bar.is-peak:not(.is-today) { background: color-mix(in oklab, var(--color-green, #4aab80) 76%, var(--background-primary)); }",
+  ".dashboard-home .dh-english-hub .dhe-chart-plot.is-minutes .dhe-bar:not(.is-empty):not(.is-today) { background: color-mix(in oklab, var(--color-blue, #599ed6) 56%, var(--background-primary)); }",
+  ".dashboard-home .dh-english-hub .dhe-chart-plot.is-minutes .dhe-bar.is-peak:not(.is-today) { background: color-mix(in oklab, var(--color-green, #4aab80) 76%, var(--background-primary)); }",
   ".dashboard-home .dh-english-hub .dhe-bar.is-empty { height: 2px; border-radius: 2px; background: var(--trans-faint-15, var(--background-modifier-border)); opacity: 1; }",
   ".dashboard-home .dh-english-hub .dhe-bar.is-reached { background: color-mix(in oklab, var(--color-green, #4aab80) 74%, var(--background-primary)); opacity: 0.94; }",
   ".dashboard-home .dh-english-hub .dhe-bar.is-today { background: var(--interactive-accent); opacity: 1; }",
@@ -1553,6 +1568,10 @@ async function renderHub() {
     let savedTodayCount = srTodayCount;
 
 
+    const todayMinutes = diaryPage && typeof diaryPage.карточек_мин === "number" && diaryPage.карточек_мин > 0
+      ? diaryPage.карточек_мин
+      : 0;
+
     if (diaryPage) {
       const prevSaved = typeof diaryPage.карточек_пройдено === "number" ? diaryPage.карточек_пройдено : 0;
       savedTodayCount = Math.max(prevSaved, srTodayCount);
@@ -1637,7 +1656,7 @@ async function renderHub() {
       });
       rhythmValRow.createSpan({
         cls: "dhe-rhythm-pct",
-        text: rhythmPct + "%"
+        text: (todayMinutes > 0 ? formatMinShort(todayMinutes) + " · " : "") + rhythmPct + "%"
       });
 
       const rhythmTrack = rhythmBox.createDiv({ cls: "dhe-rhythm-track" });
@@ -3421,44 +3440,79 @@ createMiniStat(
       ]);
 
       const reviewsByDate = new Map();
+      const minutesByDate = new Map();
       const monthlySums = new Map();
+      const monthlyMinutes = new Map();
       let allTimeSum = 0;
       let allTimeActiveDays = 0;
       let allTimeRecord = 0;
+      let allTimeMinSum = 0;
+      let allTimeMinActiveDays = 0;
+      let allTimeMinRecord = 0;
 
       for (const iso of allDatesSet) {
         const dPage = diaryByISO.get(iso);
         const fromDiary = dPage && typeof dPage.карточек_пройдено === "number" ? dPage.карточек_пройдено : 0;
         const fromSR = wordsData.srReviewsByDate.get(iso) || 0;
         const val = iso === todayISO ? savedTodayCount : Math.max(fromDiary, fromSR);
+        const mins = dPage && typeof dPage.карточек_мин === "number" && dPage.карточек_мин > 0
+          ? dPage.карточек_мин
+          : 0;
+        const mKey = iso.slice(0, 7);
+
         reviewsByDate.set(iso, val);
         if (val > 0) {
           allTimeSum += val;
           allTimeActiveDays++;
           if (val > allTimeRecord) allTimeRecord = val;
-          const mKey = iso.slice(0, 7);
           monthlySums.set(mKey, (monthlySums.get(mKey) || 0) + val);
+        }
+
+        if (mins > 0) {
+          minutesByDate.set(iso, mins);
+          allTimeMinSum += mins;
+          allTimeMinActiveDays++;
+          if (mins > allTimeMinRecord) allTimeMinRecord = mins;
+          monthlyMinutes.set(mKey, (monthlyMinutes.get(mKey) || 0) + mins);
         }
       }
 
       const reviewedCardsInDeck = wordsData.learningDirections + wordsData.matureDirections;
       const totalAllTime = Math.max(allTimeSum, reviewedCardsInDeck);
       const avgPerDay = allTimeActiveDays > 0 ? Math.round(allTimeSum / allTimeActiveDays) : 0;
+      const avgMinPerDay = allTimeMinActiveDays > 0 ? allTimeMinSum / allTimeMinActiveDays : 0;
 
       let last7Sum = 0;
       let prev7Sum = 0;
+      let last7MinSum = 0;
+      let prev7MinSum = 0;
       for (let i = 0; i < 7; i++) {
-        last7Sum += reviewsByDate.get(todayDate.minus({ days: i }).toISODate()) || 0;
-        prev7Sum += reviewsByDate.get(todayDate.minus({ days: i + 7 }).toISODate()) || 0;
+        const dCur = todayDate.minus({ days: i }).toISODate();
+        const dPrev = todayDate.minus({ days: i + 7 }).toISODate();
+        last7Sum += reviewsByDate.get(dCur) || 0;
+        prev7Sum += reviewsByDate.get(dPrev) || 0;
+        last7MinSum += minutesByDate.get(dCur) || 0;
+        prev7MinSum += minutesByDate.get(dPrev) || 0;
       }
       const delta7Pct = prev7Sum > 0 ? Math.round(((last7Sum - prev7Sum) / prev7Sum) * 100) : null;
+      const delta7MinPct = prev7MinSum > 0 ? Math.round(((last7MinSum - prev7MinSum) / prev7MinSum) * 100) : null;
 
       const curMonthKey = todayDate.toFormat("yyyy-MM");
 
       const chartRange = ui.chartRange === "30d" || ui.chartRange === "months" ? ui.chartRange : "14d";
+      const chartMetric = ui.chartMetric === "minutes" ? "minutes" : "cards";
       const isMonthsMode = chartRange === "months";
       const is30dMode = chartRange === "30d";
+      const isMinMetric = chartMetric === "minutes";
       const dayWindow = is30dMode ? 30 : CHART_DAYS;
+
+      const formatPointTooltip = (prefix, cards, mins) => {
+        const parts = [];
+        if (cards > 0) parts.push(cards.toLocaleString("ru-RU") + " карт.");
+        if (mins > 0) parts.push(formatMinShort(mins));
+        if (cards > 0 && mins >= 1) parts.push(Math.round(cards / mins) + "/мин");
+        return prefix + ": " + (parts.length ? parts.join(" · ") : "0");
+      };
 
       const chartSeries = [];
       let rhythmHits = 0;
@@ -3467,24 +3521,28 @@ createMiniStat(
         for (let i = 11; i >= 0; i--) {
           const mObj = todayDate.startOf("month").minus({ months: i });
           const mKey = mObj.toFormat("yyyy-MM");
-          const count = monthlySums.get(mKey) || 0;
+          const cards = monthlySums.get(mKey) || 0;
+          const mins = monthlyMinutes.get(mKey) || 0;
+          const count = isMinMetric ? mins : cards;
           chartSeries.push({
             label: MONTHS_SHORT[mObj.month - 1],
             subLabel: mObj.month === 1 || i === 11 ? String(mObj.year).slice(-2) : "",
             count,
             isToday: mKey === curMonthKey,
             isWeekStart: false,
-            tooltip: MONTHS_SHORT[mObj.month - 1] + " " + mObj.year + ": " + count.toLocaleString("ru-RU")
+            tooltip: formatPointTooltip(MONTHS_SHORT[mObj.month - 1] + " " + mObj.year, cards, mins)
           });
         }
       } else {
         for (let i = dayWindow - 1; i >= 0; i--) {
           const dObj = todayDate.minus({ days: i });
           const iso = dObj.toISODate();
-          const count = reviewsByDate.get(iso) || 0;
+          const cards = reviewsByDate.get(iso) || 0;
+          const mins = minutesByDate.get(iso) || 0;
+          const count = isMinMetric ? mins : cards;
           const isToday = iso === todayISO;
           const isMonday = dObj.weekday === 1;
-          if (currentTarget > 0 && count >= currentTarget) rhythmHits++;
+          if (currentTarget > 0 && cards >= currentTarget) rhythmHits++;
           chartSeries.push({
             label: is30dMode ? dObj.toFormat("dd") : dObj.toFormat("dd.MM"),
             subLabel: is30dMode
@@ -3494,23 +3552,21 @@ createMiniStat(
             count,
             isToday,
             isWeekStart: isMonday && i !== dayWindow - 1,
-            tooltip: dObj.toFormat("dd.MM") + " (" + WEEKDAYS_SHORT[dObj.weekday - 1] + "): " + count.toLocaleString("ru-RU")
+            tooltip: formatPointTooltip(dObj.toFormat("dd.MM") + " (" + WEEKDAYS_SHORT[dObj.weekday - 1] + ")", cards, mins)
           });
         }
       }
 
       const seriesPeak = Math.max(...chartSeries.map(d => d.count), 0);
-      const maxVal = Math.max(
-        seriesPeak,
-        !isMonthsMode && ui.showDailyTargetLine ? currentTarget : 0,
-        20
-      );
+      const maxVal = isMinMetric
+        ? Math.max(seriesPeak, 10)
+        : Math.max(seriesPeak, !isMonthsMode && ui.showDailyTargetLine ? currentTarget : 0, 20);
 
       const chartPanel = root.createDiv({ cls: "dhe-panel" });
       const chartHead = chartPanel.createDiv({ cls: "dhe-section-head" });
 
       const chartLeft = chartHead.createDiv({
-        attr: { style: "display: flex; align-items: center; gap: 10px; flex-wrap: wrap;" }
+        attr: { style: "display: flex; align-items: center; gap: 8px; flex-wrap: wrap;" }
       });
       chartLeft.createSpan({ cls: "dhe-section-title", text: "Повторения" });
 
@@ -3531,6 +3587,22 @@ createMiniStat(
         };
       });
 
+      const metricGroup = chartLeft.createDiv({ cls: "dhe-seg-group" });
+      [
+        { id: "cards", label: "Шт" },
+        { id: "minutes", label: "Мин" }
+      ].forEach(m => {
+        const b = metricGroup.createEl("button", {
+          cls: "dhe-seg-btn" + (chartMetric === m.id ? " is-active" : ""),
+          text: m.label,
+          attr: { type: "button" }
+        });
+        b.onclick = () => {
+          ui.chartMetric = m.id;
+          renderHub();
+        };
+      });
+
       const tilesRow = chartHead.createDiv({ cls: "dhe-chart-tiles" });
       const statsStrip = tilesRow.createDiv({ cls: "dhe-chart-stats" });
 
@@ -3543,7 +3615,24 @@ createMiniStat(
         item.createSpan({ cls: "dhe-smooth-val", text: value });
       };
 
-      if (isMonthsMode) {
+      if (isMinMetric) {
+        if (isMonthsMode) {
+          const activeMonths = chartSeries.filter(m => m.count > 0);
+          const avgMonthMin = activeMonths.length > 0
+            ? activeMonths.reduce((s, m) => s + m.count, 0) / activeMonths.length
+            : 0;
+          addChartStat("Среднее", formatMinShort(avgMonthMin), "В среднем за активный месяц");
+          addChartStat("Макс", formatMinShort(seriesPeak), "Лучший месяц за 12 мес.");
+          addChartStat("Всего", formatMinShort(allTimeMinSum), allTimeMinRecord > 0 ? "Рекорд дня: " + formatMinShort(allTimeMinRecord) : "");
+        } else {
+          const weekMinHint = delta7MinPct !== null
+            ? "За 7 дней (" + (delta7MinPct > 0 ? "+" : "") + delta7MinPct + "% к прошлым 7 дням)"
+            : "За последние 7 дней";
+          addChartStat("7д", formatMinShort(last7MinSum), weekMinHint);
+          addChartStat("Среднее", formatMinShort(avgMinPerDay), "В среднем в активный день");
+          addChartStat("Всего", formatMinShort(allTimeMinSum), allTimeMinRecord > 0 ? "Рекорд дня: " + formatMinShort(allTimeMinRecord) : "");
+        }
+      } else if (isMonthsMode) {
         const activeMonths = chartSeries.filter(m => m.count > 0);
         const avgMonth = activeMonths.length > 0
           ? Math.round(activeMonths.reduce((s, m) => s + m.count, 0) / activeMonths.length)
@@ -3561,7 +3650,7 @@ createMiniStat(
         addChartStat("Всего", totalAllTime.toLocaleString("ru-RU"), "Рекорд дня: " + allTimeRecord);
       }
 
-      if (!isMonthsMode) {
+      if (!isMonthsMode && !isMinMetric) {
         const targetTile = tilesRow.createDiv({
           cls: "dhe-smooth-tile" + (ui.showDailyTargetLine ? " is-active-target" : "")
         });
@@ -3636,11 +3725,12 @@ createMiniStat(
       }
 
       const chartStage = chartPanel.createDiv({ cls: "dhe-chart-stage" });
-      const modeCls = isMonthsMode ? " is-months" : is30dMode ? " is-30d" : "";
+      const modeCls = (isMonthsMode ? " is-months" : is30dMode ? " is-30d" : "") +
+        (isMinMetric ? " is-minutes" : "");
       const chartBox = chartStage.createDiv({ cls: "dhe-chart-plot" + modeCls });
       chartBox.createDiv({ cls: "dhe-chart-midline" });
 
-      if (!isMonthsMode && ui.showDailyTargetLine) {
+      if (!isMonthsMode && !isMinMetric && ui.showDailyTargetLine) {
         const targetRatio = Math.min(1, currentTarget / maxVal);
         const targetBottomPx = Math.round(targetRatio * 112);
         const rightBarsHigh = chartSeries.slice(-2).some(d => d.count >= currentTarget * 0.8);
@@ -3657,7 +3747,7 @@ createMiniStat(
       }
 
       chartSeries.forEach(item => {
-        const isTargetReached = !isMonthsMode && currentTarget > 0 && item.count >= currentTarget;
+        const isTargetReached = !isMonthsMode && !isMinMetric && currentTarget > 0 && item.count >= currentTarget;
         const isPeak = seriesPeak > 0 && item.count === seriesPeak;
         const colCls = "dhe-bar-col" +
           (item.isToday ? " is-today" : "") +
@@ -3677,7 +3767,7 @@ createMiniStat(
         if (item.count > 0) {
           col.createDiv({
             cls: "dhe-bar-val",
-            text: item.count.toLocaleString("ru-RU")
+            text: isMinMetric ? formatMinShort(item.count) : item.count.toLocaleString("ru-RU")
           });
         }
 
@@ -3685,7 +3775,7 @@ createMiniStat(
           (item.count === 0 ? " is-empty" : "") +
           (item.isToday ? " is-today" : "") +
           (isTargetReached ? " is-reached" : "") +
-          (isMonthsMode && isPeak ? " is-peak" : "");
+          ((isMonthsMode || isMinMetric) && isPeak ? " is-peak" : "");
 
         col.createDiv({
           cls: barCls,

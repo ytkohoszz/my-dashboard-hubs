@@ -4820,8 +4820,11 @@
 .dashboard-home .dh-english-hub .dhe-bar-col:hover .dhe-bar-val { color: var(--color-base-100, var(--text-normal)); }
 .dashboard-home .dh-english-hub .dhe-bar { position: relative; z-index: 1; width: 64%; max-width: 34px; border-radius: 6px 6px 2px 2px; background: color-mix(in oklab, var(--text-muted) 42%, transparent); opacity: 0.88; transition: opacity var(--anim-duration-fast, 150ms) var(--dhe-ease), background-color var(--anim-duration-fast, 150ms) var(--dhe-ease); -electron-corner-smoothing: var(--corner-smoothing, 60%); }
 .dashboard-home .dh-english-hub .dhe-chart-plot.is-30d .dhe-bar { width: 80%; max-width: 18px; border-radius: 4px 4px 2px 2px; }
-.dashboard-home .dh-english-hub .dhe-chart-plot.is-months .dhe-bar { width: 68%; max-width: 38px; background: color-mix(in oklab, var(--color-blue, #599ed6) 56%, var(--background-primary)); }
-.dashboard-home .dh-english-hub .dhe-chart-plot.is-months .dhe-bar.is-peak { background: color-mix(in oklab, var(--color-green, #4aab80) 76%, var(--background-primary)); }
+.dashboard-home .dh-english-hub .dhe-chart-plot.is-months .dhe-bar:not(.is-empty):not(.is-today) { width: 68%; max-width: 38px; background: color-mix(in oklab, var(--color-blue, #599ed6) 56%, var(--background-primary)); }
+.dashboard-home .dh-english-hub .dhe-chart-plot.is-months .dhe-bar { width: 68%; max-width: 38px; }
+.dashboard-home .dh-english-hub .dhe-chart-plot.is-months .dhe-bar.is-peak:not(.is-today) { background: color-mix(in oklab, var(--color-green, #4aab80) 76%, var(--background-primary)); }
+.dashboard-home .dh-english-hub .dhe-chart-plot.is-minutes .dhe-bar:not(.is-empty):not(.is-today) { background: color-mix(in oklab, var(--color-blue, #599ed6) 56%, var(--background-primary)); }
+.dashboard-home .dh-english-hub .dhe-chart-plot.is-minutes .dhe-bar.is-peak:not(.is-today) { background: color-mix(in oklab, var(--color-green, #4aab80) 76%, var(--background-primary)); }
 .dashboard-home .dh-english-hub .dhe-bar.is-empty { height: 2px; border-radius: 2px; background: var(--trans-faint-15, var(--background-modifier-border)); opacity: 1; }
 .dashboard-home .dh-english-hub .dhe-bar.is-reached { background: color-mix(in oklab, var(--color-green, #4aab80) 74%, var(--background-primary)); opacity: 0.94; }
 .dashboard-home .dh-english-hub .dhe-bar.is-today { background: var(--interactive-accent); opacity: 1; }
