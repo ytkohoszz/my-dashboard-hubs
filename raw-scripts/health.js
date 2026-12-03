@@ -25,6 +25,7 @@ function getWorkoutPlugin() {
 }
 
 const HEALTH_GOAL_PATH = "_system/health-goal.json";
+const HEALTH_RECORDS_PATH = "_system/health-records.json";
 const HEALTH_MUSCLE_GROUPS = ["Спина", "Грудь", "Плечи", "Бицепс", "Трицепс", "Хват", "Кор", "Ноги"];
 const HEALTH_MUSCLE_TARGETS = {
   "Спина": { min: 10, max: 18, major: true },
@@ -154,6 +155,43 @@ async function saveHealthGoalConfig(config) {
       try { await app.vault.createFolder("_system"); } catch {}
     }
     await adapter.write(HEALTH_GOAL_PATH, JSON.stringify(config, null, 2));
+  } catch {}
+}
+
+async function loadHealthRecordsConfig() {
+  const fallback = { version: 1, hiddenKeys: [], pinnedKeys: [] };
+  try {
+    const adapter = app.vault.adapter;
+    if (await adapter.exists(HEALTH_RECORDS_PATH)) {
+      const parsed = JSON.parse(await adapter.read(HEALTH_RECORDS_PATH));
+      if (parsed && typeof parsed === "object") {
+        const cleanArr = (v) =>
+          Array.isArray(v)
+            ? [...new Set(v.filter((x) => typeof x === "string" && x.trim()))]
+            : [];
+        return {
+          version: 1,
+          hiddenKeys: cleanArr(parsed.hiddenKeys),
+          pinnedKeys: cleanArr(parsed.pinnedKeys)
+        };
+      }
+    }
+  } catch {}
+  return fallback;
+}
+
+async function saveHealthRecordsConfig(config) {
+  try {
+    const adapter = app.vault.adapter;
+    if (!(await adapter.exists("_system"))) {
+      try { await app.vault.createFolder("_system"); } catch {}
+    }
+    const payload = {
+      version: 1,
+      hiddenKeys: [...new Set(config.hiddenKeys || [])],
+      pinnedKeys: [...new Set(config.pinnedKeys || [])]
+    };
+    await adapter.write(HEALTH_RECORDS_PATH, JSON.stringify(payload, null, 2));
   } catch {}
 }
 
@@ -1021,7 +1059,127 @@ function ensureHealthStyles() {
       padding: 15px 16px;
     }
     .dashboard-home .dh-wh-records-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
       margin-bottom: 12px;
+    }
+    .dashboard-home .dh-wh-records-head-main {
+      min-width: 0;
+    }
+    .dashboard-home button.dh-wh-records-edit-btn {
+      appearance: none;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 10px;
+      border: none;
+      border-radius: var(--pill-radius, var(--radius-l, 18px));
+      background: var(--background-primary);
+      color: var(--icon-color, var(--text-muted));
+      box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)));
+      font-size: 0.74rem;
+      font-weight: var(--font-semi-medium, 500);
+      cursor: pointer;
+      touch-action: manipulation;
+      -electron-corner-smoothing: var(--corner-smoothing, 60%);
+    }
+    .dashboard-home button.dh-wh-records-edit-btn:hover {
+      color: var(--text-normal);
+    }
+    .dashboard-home button.dh-wh-records-edit-btn.is-active {
+      background: var(--interactive-accent);
+      color: var(--text-on-accent);
+      font-weight: var(--font-semibold, 600);
+      box-shadow: none;
+    }
+    .dashboard-home .dh-wh-records-editor {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      border-radius: var(--radius-sm, 10px);
+      background: var(--background-primary);
+      box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)));
+      -electron-corner-smoothing: var(--corner-smoothing, 60%);
+    }
+    .dashboard-home .dh-wh-records-editor select.dh-ex-select {
+      flex: 1 1 240px;
+    }
+    .dashboard-home button.dh-wh-rec-add-btn,
+    .dashboard-home button.dh-wh-rec-reset-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 34px;
+      padding: 0 12px;
+      border: none;
+      border-radius: var(--radius-s, 8px);
+      font-size: 0.76rem;
+      font-weight: var(--font-semibold, 600);
+      cursor: pointer;
+      touch-action: manipulation;
+      white-space: nowrap;
+      -electron-corner-smoothing: var(--corner-smoothing, 60%);
+    }
+    .dashboard-home button.dh-wh-rec-add-btn {
+      background: var(--interactive-accent);
+      color: var(--text-on-accent);
+    }
+    .dashboard-home button.dh-wh-rec-add-btn:disabled {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+    .dashboard-home button.dh-wh-rec-reset-btn {
+      background: transparent;
+      color: var(--icon-color, var(--text-muted));
+      box-shadow: inset 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border));
+    }
+    .dashboard-home button.dh-wh-rec-reset-btn:hover {
+      color: var(--text-normal);
+      background: var(--background-modifier-hover);
+    }
+    .dashboard-home .dh-wh-rec-empty-hint {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      flex: 1 1 auto;
+    }
+    .dashboard-home .dh-wh-records-table th.is-act,
+    .dashboard-home .dh-wh-records-table td.is-act {
+      width: 34px;
+      padding-left: 4px;
+      padding-right: 2px;
+      text-align: right;
+    }
+    .dashboard-home button.dh-wh-rec-del-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: none;
+      border-radius: var(--radius-xxl, 22px);
+      background: transparent;
+      color: var(--text-faint);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .dashboard-home button.dh-wh-rec-del-btn:hover {
+      color: var(--color-red, #d85b57);
+      background: color-mix(in oklab, var(--color-red, #d85b57) 14%, transparent);
+    }
+    .dashboard-home .dh-wh-records-empty {
+      padding: 14px 4px 6px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
     }
     .dashboard-home .dh-wh-records-title {
       display: inline-flex;
@@ -1913,6 +2071,20 @@ function ensureHealthStyles() {
       display: flex;
       align-items: center;
     }
+    body.is-mobile .dashboard-home button.dh-wh-records-edit-btn,
+    body.is-tablet .dashboard-home button.dh-wh-records-edit-btn,
+    body.is-mobile .dashboard-home button.dh-wh-rec-add-btn,
+    body.is-tablet .dashboard-home button.dh-wh-rec-add-btn,
+    body.is-mobile .dashboard-home button.dh-wh-rec-reset-btn,
+    body.is-tablet .dashboard-home button.dh-wh-rec-reset-btn {
+      height: 36px;
+      min-height: 36px;
+    }
+    body.is-mobile .dashboard-home button.dh-wh-rec-del-btn,
+    body.is-tablet .dashboard-home button.dh-wh-rec-del-btn {
+      width: 34px;
+      height: 34px;
+    }
     @media (max-width: 920px) {
       .dashboard-home .dh-health-analytics-layout {
         grid-template-columns: minmax(0, 1fr);
@@ -2216,6 +2388,31 @@ function ensureHealthStyles() {
       grid-column: 2;
       grid-row: 2;
       justify-self: end;
+    }
+    body.is-phone .dashboard-home .dh-trainings-hub table.dh-wh-records-table.is-editing tbody tr {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+    body.is-phone .dashboard-home .dh-wh-records-table.is-editing tbody td:nth-child(5) {
+      grid-column: 3;
+      grid-row: 1 / 3;
+      align-self: center;
+      justify-self: end;
+      width: auto;
+      padding-left: 2px !important;
+    }
+    body.is-phone .dashboard-home .dh-wh-records-editor {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    body.is-phone .dashboard-home .dh-wh-records-editor select.dh-ex-select {
+      flex: 0 0 auto;
+      width: 100%;
+    }
+    body.is-phone .dashboard-home button.dh-wh-rec-add-btn,
+    body.is-phone .dashboard-home button.dh-wh-rec-reset-btn {
+      justify-content: center;
+      height: 40px;
+      min-height: 40px;
     }
 
     /* «История подходов» -> читаемые многострочные записи */
@@ -6944,61 +7141,223 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
     return DEFAULT_RECORD_EXERCISES.has(low);
   };
 
-  const dynamicRecords = sortedVariantGroups.filter(list =>
-    isRecordTrackedExercise(list[0].name, list[0].unit)
-  );
+  const recordsConfig = await loadHealthRecordsConfig();
+  let isEditingRecords = false;
 
-  if (dynamicRecords.length) {
+  const isRecordRowVisible = (sample) => {
+    if (recordsConfig.pinnedKeys.includes(sample.key)) return true;
+    if (recordsConfig.hiddenKeys.includes(sample.key)) return false;
+    return isRecordTrackedExercise(sample.name, sample.unit);
+  };
+
+  if (sortedVariantGroups.length) {
     const recordsPanel = root.createDiv({ cls: "dh-panel dh-wh-records-panel" });
 
-    const recordsHead = recordsPanel.createDiv({ cls: "dh-wh-records-head" });
-    const recordsTitle = recordsHead.createDiv({ cls: "dh-wh-records-title" });
-    renderHealthIcon(recordsTitle, "trophy", "dh-icon dh-icon-title");
-    recordsTitle.createSpan({ text: "Рекорды упражнений" });
-    recordsHead.createDiv({
-      cls: "dh-wh-records-sub",
-      text: "Лучший подход за тренировку внутри одного упражнения, варианта техники и одинакового дополнительного веса"
-    });
+    const renderRecordsPanel = () => {
+      recordsPanel.replaceChildren();
 
-    const tableEl = recordsPanel.createEl("table", { cls: "dh-table dh-wh-records-table" });
-    const thead = tableEl.createEl("thead");
-    const trH = thead.createEl("tr");
-    trH.createEl("th", { text: "Упражнение" });
-    trH.createEl("th", { text: "Нагрузка" });
-    trH.createEl("th", { text: "Рекорд" });
-    trH.createEl("th", { cls: "is-right", text: "Дата рекорда" });
+      const visibleGroups = sortedVariantGroups.filter((list) =>
+        isRecordRowVisible(list[0])
+      );
+      const addableGroups = sortedVariantGroups.filter(
+        (list) => !isRecordRowVisible(list[0])
+      );
+      const hasCustomOverrides =
+        recordsConfig.hiddenKeys.length > 0 ||
+        recordsConfig.pinnedKeys.length > 0;
 
-    const tbody = tableEl.createEl("tbody");
+      const recordsHead = recordsPanel.createDiv({ cls: "dh-wh-records-head" });
+      const headMain = recordsHead.createDiv({ cls: "dh-wh-records-head-main" });
+      const recordsTitle = headMain.createDiv({ cls: "dh-wh-records-title" });
+      renderHealthIcon(recordsTitle, "trophy", "dh-icon dh-icon-title");
+      recordsTitle.createSpan({ text: "Рекорды упражнений" });
+      headMain.createDiv({
+        cls: "dh-wh-records-sub",
+        text: "Лучший подход за тренировку внутри одного упражнения, варианта техники и одинакового дополнительного веса"
+      });
 
-    dynamicRecords.forEach(list => {
-      const sorted = [...list].sort(newest);
-      const recordSession = sorted.reduce((acc, g) => (g.best > acc.best ? g : acc), sorted[0]);
+      const editBtn = recordsHead.createEl("button", {
+        cls: "dh-wh-records-edit-btn" + (isEditingRecords ? " is-active" : ""),
+        attr: {
+          type: "button",
+          title: isEditingRecords
+            ? "Завершить редактирование списка рекордов"
+            : "Добавить или убрать упражнения из таблицы рекордов"
+        }
+      });
+      renderHealthIcon(editBtn, isEditingRecords ? "check" : "pencil", "dh-icon dh-icon-sm");
+      editBtn.createSpan({ text: isEditingRecords ? "Готово" : "Настроить" });
+      editBtn.onclick = () => {
+        isEditingRecords = !isEditingRecords;
+        renderRecordsPanel();
+      };
 
-      const tr = tbody.createEl("tr");
+      if (isEditingRecords) {
+        const editorBar = recordsPanel.createDiv({ cls: "dh-wh-records-editor" });
 
-      const tdName = tr.createEl("td");
-      tdName.createEl("strong", { text: recordSession.name });
-      if (recordSession.variant !== "Основной") {
-        tdName.createSpan({ cls: "dh-wh-variant-tag", text: "(" + recordSession.variant + ")" });
+        if (addableGroups.length > 0) {
+          const selectEl = editorBar.createEl("select", {
+            cls: "dh-ex-select",
+            attr: { "aria-label": "Добавить упражнение в рекорды" }
+          });
+
+          addableGroups.forEach((list) => {
+            const sample = list[0];
+            const bestVal = Math.max(...list.map((g) => g.best));
+            const loadLbl =
+              sample.loadType === "bw"
+                ? "Свой вес"
+                : sample.loadType === "weighted" && sample.weight != null
+                  ? "+" + fmt(sample.weight) + " кг"
+                  : "Вес не указан";
+            const varPart =
+              sample.variant !== "Основной" ? ` (${sample.variant})` : "";
+            selectEl.createEl("option", {
+              text: `${sample.name}${varPart} · ${loadLbl} — ${fmt(bestVal)} ${sample.unit}`,
+              attr: { value: sample.key }
+            });
+          });
+
+          const addBtn = editorBar.createEl("button", {
+            cls: "dh-wh-rec-add-btn",
+            attr: { type: "button" }
+          });
+          renderHealthIcon(addBtn, "plus", "dh-icon dh-icon-sm");
+          addBtn.createSpan({ text: "Добавить" });
+          addBtn.onclick = async () => {
+            const key = selectEl.value;
+            const targetGroup = addableGroups.find((l) => l[0].key === key);
+            if (!targetGroup) return;
+            const sample = targetGroup[0];
+            recordsConfig.hiddenKeys = recordsConfig.hiddenKeys.filter(
+              (k) => k !== key
+            );
+            if (
+              !isRecordTrackedExercise(sample.name, sample.unit) &&
+              !recordsConfig.pinnedKeys.includes(key)
+            ) {
+              recordsConfig.pinnedKeys.push(key);
+            }
+            await saveHealthRecordsConfig(recordsConfig);
+            renderRecordsPanel();
+          };
+        } else {
+          editorBar.createSpan({
+            cls: "dh-wh-rec-empty-hint",
+            text: "Все упражнения из истории тренировок уже добавлены в таблицу."
+          });
+        }
+
+        if (hasCustomOverrides) {
+          const resetBtn = editorBar.createEl("button", {
+            cls: "dh-wh-rec-reset-btn",
+            text: "Сбросить",
+            attr: {
+              type: "button",
+              title: "Вернуть стандартный список отслеживаемых рекордов"
+            }
+          });
+          resetBtn.onclick = async () => {
+            recordsConfig.hiddenKeys = [];
+            recordsConfig.pinnedKeys = [];
+            await saveHealthRecordsConfig(recordsConfig);
+            renderRecordsPanel();
+          };
+        }
       }
 
-      const tdLoad = tr.createEl("td");
-      renderLoadBadge(tdLoad, recordSession.loadType, recordSession.weight);
+      if (visibleGroups.length === 0) {
+        recordsPanel.createDiv({
+          cls: "dh-wh-records-empty",
+          text: isEditingRecords
+            ? "Список пуст — выбери нужное упражнение выше и нажми «Добавить»."
+            : "Нет выбранных рекордов. Нажми «Настроить», чтобы добавить упражнения."
+        });
+        return;
+      }
 
-      const tdBest = tr.createEl("td");
-      const bestWrap = tdBest.createSpan({ cls: "dh-wh-best-wrap" });
-      renderHealthIcon(bestWrap, "award", "dh-icon dh-icon-sm dh-wh-best-icon");
-      bestWrap.createSpan({ cls: "dh-wh-best-val", text: fmt(recordSession.best) });
-      bestWrap.createSpan({ cls: "dh-wh-best-unit", text: recordSession.unit });
-
-      const tdDate = tr.createEl("td", { cls: "is-right" });
-      const aLink = tdDate.createEl("a", {
-        cls: "internal-link dh-wh-date-link",
-        text: recordSession.date ? recordSession.date.toFormat("dd.MM.yyyy") : "—",
-        attr: { href: recordSession.path }
+      const tableEl = recordsPanel.createEl("table", {
+        cls: "dh-table dh-wh-records-table" + (isEditingRecords ? " is-editing" : "")
       });
-      aLink.onclick = e => { e.preventDefault(); app.workspace.openLinkText(recordSession.path, dv.currentFilePath, false); };
-    });
+      const thead = tableEl.createEl("thead");
+      const trH = thead.createEl("tr");
+      trH.createEl("th", { text: "Упражнение" });
+      trH.createEl("th", { text: "Нагрузка" });
+      trH.createEl("th", { text: "Рекорд" });
+      trH.createEl("th", { cls: "is-right", text: "Дата рекорда" });
+      if (isEditingRecords) {
+        trH.createEl("th", { cls: "is-act", text: "" });
+      }
+
+      const tbody = tableEl.createEl("tbody");
+
+      visibleGroups.forEach((list) => {
+        const sorted = [...list].sort(newest);
+        const recordSession = sorted.reduce(
+          (acc, g) => (g.best > acc.best ? g : acc),
+          sorted[0]
+        );
+
+        const tr = tbody.createEl("tr");
+
+        const tdName = tr.createEl("td");
+        tdName.createEl("strong", { text: recordSession.name });
+        if (recordSession.variant !== "Основной") {
+          tdName.createSpan({
+            cls: "dh-wh-variant-tag",
+            text: "(" + recordSession.variant + ")"
+          });
+        }
+
+        const tdLoad = tr.createEl("td");
+        renderLoadBadge(tdLoad, recordSession.loadType, recordSession.weight);
+
+        const tdBest = tr.createEl("td");
+        const bestWrap = tdBest.createSpan({ cls: "dh-wh-best-wrap" });
+        renderHealthIcon(bestWrap, "award", "dh-icon dh-icon-sm dh-wh-best-icon");
+        bestWrap.createSpan({ cls: "dh-wh-best-val", text: fmt(recordSession.best) });
+        bestWrap.createSpan({ cls: "dh-wh-best-unit", text: recordSession.unit });
+
+        const tdDate = tr.createEl("td", { cls: "is-right" });
+        const aLink = tdDate.createEl("a", {
+          cls: "internal-link dh-wh-date-link",
+          text: recordSession.date ? recordSession.date.toFormat("dd.MM.yyyy") : "—",
+          attr: { href: recordSession.path }
+        });
+        aLink.onclick = (e) => {
+          e.preventDefault();
+          app.workspace.openLinkText(recordSession.path, dv.currentFilePath, false);
+        };
+
+        if (isEditingRecords) {
+          const tdAct = tr.createEl("td", { cls: "is-act" });
+          const delBtn = tdAct.createEl("button", {
+            cls: "dh-wh-rec-del-btn",
+            attr: {
+              type: "button",
+              title: "Убрать из таблицы рекордов (история тренировок сохранится)"
+            }
+          });
+          renderHealthIcon(delBtn, "x", "dh-icon dh-icon-sm");
+          delBtn.onclick = async () => {
+            const key = recordSession.key;
+            recordsConfig.pinnedKeys = recordsConfig.pinnedKeys.filter(
+              (k) => k !== key
+            );
+            if (
+              isRecordTrackedExercise(recordSession.name, recordSession.unit) &&
+              !recordsConfig.hiddenKeys.includes(key)
+            ) {
+              recordsConfig.hiddenKeys.push(key);
+            }
+            await saveHealthRecordsConfig(recordsConfig);
+            renderRecordsPanel();
+          };
+        }
+      });
+    };
+
+    renderRecordsPanel();
   }
 
   // Блок «История подходов» использует ту же самую группировку sortedVariantGroups (byVariant), что и «Рекорды»
