@@ -1152,29 +1152,41 @@ function ensureHealthStyles() {
     }
     .dashboard-home .dh-wh-records-table th.is-act,
     .dashboard-home .dh-wh-records-table td.is-act {
-      width: 34px;
+      width: 40px;
       padding-left: 4px;
       padding-right: 2px;
       text-align: right;
+      border-left: none !important;
     }
     .dashboard-home button.dh-wh-rec-del-btn {
       appearance: none;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 26px;
-      height: 26px;
-      padding: 0;
-      border: none;
+      width: 28px !important;
+      min-width: 28px !important;
+      height: 28px !important;
+      min-height: 28px !important;
+      padding: 0 !important;
+      border: none !important;
+      box-shadow: inset 0 0 0 0.5px color-mix(in oklab, var(--color-red, #d85b57) 35%, transparent) !important;
       border-radius: var(--radius-xxl, 22px);
-      background: transparent;
-      color: var(--text-faint);
+      background: color-mix(in oklab, var(--color-red, #d85b57) 10%, transparent) !important;
+      color: var(--color-red, #d85b57) !important;
       cursor: pointer;
       touch-action: manipulation;
     }
     .dashboard-home button.dh-wh-rec-del-btn:hover {
-      color: var(--color-red, #d85b57);
-      background: color-mix(in oklab, var(--color-red, #d85b57) 14%, transparent);
+      background: color-mix(in oklab, var(--color-red, #d85b57) 22%, transparent) !important;
+    }
+    .dashboard-home button.dh-wh-rec-del-btn svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      fill: none;
+      display: block;
     }
     .dashboard-home .dh-wh-records-empty {
       padding: 14px 4px 6px;
@@ -2082,8 +2094,10 @@ function ensureHealthStyles() {
     }
     body.is-mobile .dashboard-home button.dh-wh-rec-del-btn,
     body.is-tablet .dashboard-home button.dh-wh-rec-del-btn {
-      width: 34px;
-      height: 34px;
+      width: 34px !important;
+      min-width: 34px !important;
+      height: 34px !important;
+      min-height: 34px !important;
     }
     @media (max-width: 920px) {
       .dashboard-home .dh-health-analytics-layout {
@@ -7335,10 +7349,13 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
             cls: "dh-wh-rec-del-btn",
             attr: {
               type: "button",
-              title: "Убрать из таблицы рекордов (история тренировок сохранится)"
+              "aria-label": "Убрать из таблицы рекордов",
+              title: "Убрать из таблицы рекордов (в статистике и истории останется)"
             }
           });
-          renderHealthIcon(delBtn, "x", "dh-icon dh-icon-sm");
+          const xSvg = createHealthSvgNode(delBtn, "svg", { viewBox: "0 0 24 24" });
+          createHealthSvgNode(xSvg, "line", { x1: "18", y1: "6", x2: "6", y2: "18" });
+          createHealthSvgNode(xSvg, "line", { x1: "6", y1: "6", x2: "18", y2: "18" });
           delBtn.onclick = async () => {
             const key = recordSession.key;
             recordsConfig.pinnedKeys = recordsConfig.pinnedKeys.filter(
