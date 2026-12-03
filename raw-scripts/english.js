@@ -177,6 +177,7 @@ function ensureHubState() {
     translatedGroups: [],
     lastAddedWordInfo: null,
     statsDetailsOpen: false,
+    chartDetailsOpen: false,
     showDailyTargetLine: readTargetPref(),
     dailyTarget: readTargetValue(),
 
@@ -2083,6 +2084,384 @@ createMiniStat(
           : "ждут первого показа",
         "#599ed6"
       );
+
+      // Раскрывающийся график повторений
+      {
+        const allDatesSet = new Set([
+          ...diaryByISO.keys(),
+          ...wordsData.srReviewsByDate.keys(),
+          todayISO
+        ]);
+
+        const reviewsByDate = new Map();
+        const minutesByDate = new Map();
+        const monthlySums = new Map();
+        const monthlyMinutes = new Map();
+        let allTimeSum = 0;
+        let allTimeActiveDays = 0;
+        let allTimeRecord = 0;
+        let allTimeMinSum = 0;
+        let allTimeMinActiveDays = 0;
+        let allTimeMinRecord = 0;
+
+        for (const iso of allDatesSet) {
+          const dPage = diaryByISO.get(iso);
+          const fromDiary = dPage && typeof dPage.карточек_пройдено === "number" ? dPage.карточек_пройдено : 0;
+          const fromSR = wordsData.srReviewsByDate.get(iso) || 0;
+          const val = iso === todayISO ? savedTodayCount : Math.max(fromDiary, fromSR);
+          const mins = dPage && typeof dPage.карточек_мин === "number" && dPage.карточек_мин > 0
+            ? dPage.карточек_мин
+            : 0;
+          const mKey = iso.slice(0, 7);
+
+          reviewsByDate.set(iso, val);
+          if (val > 0) {
+            allTimeSum += val;
+            allTimeActiveDays++;
+            if (val > allTimeRecord) allTimeRecord = val;
+            monthlySums.set(mKey, (monthlySums.get(mKey) || 0) + val);
+          }
+
+          if (mins > 0) {
+            minutesByDate.set(iso, mins);
+            allTimeMinSum += mins;
+            allTimeMinActiveDays++;
+            if (mins > allTimeMinRecord) allTimeMinRecord = mins;
+            monthlyMinutes.set(mKey, (monthlyMinutes.get(mKey) || 0) + mins);
+          }
+        }
+
+        const reviewedCardsInDeck = wordsData.learningDirections + wordsData.matureDirections;
+        const totalAllTime = Math.max(allTimeSum, reviewedCardsInDeck);
+        const avgPerDay = allTimeActiveDays > 0 ? Math.round(allTimeSum / allTimeActiveDays) : 0;
+        const avgMinPerDay = allTimeMinActiveDays > 0 ? allTimeMinSum / allTimeMinActiveDays : 0;
+
+        let last7Sum = 0;
+        let prev7Sum = 0;
+        let last7MinSum = 0;
+        let prev7MinSum = 0;
+        for (let i = 0; i < 7; i++) {
+          const dCur = todayDate.minus({ days: i }).toISODate();
+          const dPrev = todayDate.minus({ days: i + 7 }).toISODate();
+          last7Sum += reviewsByDate.get(dCur) || 0;
+          prev7Sum += reviewsByDate.get(dPrev) || 0;
+          last7MinSum += minutesByDate.get(dCur) || 0;
+          prev7MinSum += minutesByDate.get(dPrev) || 0;
+        }
+        const delta7Pct = prev7Sum > 0 ? Math.round(((last7Sum - prev7Sum) / prev7Sum) * 100) : null;
+        const delta7MinPct = prev7MinSum > 0 ? Math.round(((last7MinSum - prev7MinSum) / prev7MinSum) * 100) : null;
+
+        const curMonthKey = todayDate.toFormat("yyyy-MM");
+
+        const chartRange = ui.chartRange === "30d" || ui.chartRange === "months" ? ui.chartRange : "14d";
+        const chartMetric = ui.chartMetric === "minutes" ? "minutes" : "cards";
+        const isMonthsMode = chartRange === "months";
+        const is30dMode = chartRange === "30d";
+        const isMinMetric = chartMetric === "minutes";
+        const dayWindow = is30dMode ? 30 : CHART_DAYS;
+
+        const formatPointTooltip = (prefix, cards, mins) => {
+          const parts = [];
+          if (cards > 0) parts.push(cards.toLocaleString("ru-RU") + " карт.");
+          if (mins > 0) parts.push(formatMinShort(mins));
+          if (cards > 0 && mins >= 1) parts.push(Math.round(cards / mins) + "/мин");
+          return prefix + ": " + (parts.length ? parts.join(" · ") : "0");
+        };
+
+        const chartSeries = [];
+        let rhythmHits = 0;
+
+        if (isMonthsMode) {
+          for (let i = 11; i >= 0; i--) {
+            const mObj = todayDate.startOf("month").minus({ months: i });
+            const mKey = mObj.toFormat("yyyy-MM");
+            const cards = monthlySums.get(mKey) || 0;
+            const mins = monthlyMinutes.get(mKey) || 0;
+            const count = isMinMetric ? mins : cards;
+            chartSeries.push({
+              label: MONTHS_SHORT[mObj.month - 1],
+              subLabel: mObj.month === 1 || i === 11 ? String(mObj.year).slice(-2) : "",
+              count,
+              isToday: mKey === curMonthKey,
+              isWeekStart: false,
+              tooltip: formatPointTooltip(MONTHS_SHORT[mObj.month - 1] + " " + mObj.year, cards, mins)
+            });
+          }
+        } else {
+          for (let i = dayWindow - 1; i >= 0; i--) {
+            const dObj = todayDate.minus({ days: i });
+            const iso = dObj.toISODate();
+            const cards = reviewsByDate.get(iso) || 0;
+            const mins = minutesByDate.get(iso) || 0;
+            const count = isMinMetric ? mins : cards;
+            const isToday = iso === todayISO;
+            const isMonday = dObj.weekday === 1;
+            if (currentTarget > 0 && cards >= currentTarget) rhythmHits++;
+            chartSeries.push({
+              label: is30dMode ? dObj.toFormat("dd") : dObj.toFormat("dd.MM"),
+              subLabel: is30dMode
+                ? (dObj.day === 1 ? MONTHS_SHORT[dObj.month - 1] : "")
+                : WEEKDAYS_SHORT[dObj.weekday - 1],
+              showAxisLabel: !is30dMode || isToday || isMonday || dObj.day === 1 || i === dayWindow - 1,
+              count,
+              isToday,
+              isWeekStart: isMonday && i !== dayWindow - 1,
+              tooltip: formatPointTooltip(dObj.toFormat("dd.MM") + " (" + WEEKDAYS_SHORT[dObj.weekday - 1] + ")", cards, mins)
+            });
+          }
+        }
+
+        const seriesPeak = Math.max(...chartSeries.map(d => d.count), 0);
+        const maxVal = isMinMetric
+          ? Math.max(seriesPeak, 10)
+          : Math.max(seriesPeak, !isMonthsMode && ui.showDailyTargetLine ? currentTarget : 0, 20);
+
+        const chartDetails = todayPanel.createEl("details", { cls: "dhe-details" });
+        chartDetails.open = Boolean(ui.chartDetailsOpen);
+        chartDetails.ontoggle = () => { ui.chartDetailsOpen = chartDetails.open; };
+
+        const chartSummary = chartDetails.createEl("summary");
+        const chartSummaryText = isMinMetric
+          ? "График повторений · 7д: " + formatMinShort(last7MinSum) + " · Всего: " + formatMinShort(allTimeMinSum)
+          : isMonthsMode
+            ? "График повторений · 7д: " + last7Sum.toLocaleString("ru-RU") + " · Среднее: " + avgPerDay + " · Всего: " + totalAllTime.toLocaleString("ru-RU")
+            : "График повторений · 7д: " + last7Sum.toLocaleString("ru-RU") + " · Ритм: " + rhythmHits + "/" + dayWindow + " · Всего: " + totalAllTime.toLocaleString("ru-RU");
+        chartSummary.createSpan({ text: chartSummaryText });
+        renderLucideIcon(chartSummary, "chevron-down", 14, "dhe-chevron");
+
+        const chartHead = chartDetails.createDiv({ cls: "dhe-section-head" });
+
+        const chartLeft = chartHead.createDiv({
+          attr: { style: "display: flex; align-items: center; gap: 8px; flex-wrap: wrap;" }
+        });
+
+        const segGroup = chartLeft.createDiv({ cls: "dhe-seg-group" });
+        [
+          { id: "14d", label: "14д" },
+          { id: "30d", label: "30д" },
+          { id: "months", label: "Мес" }
+        ].forEach(seg => {
+          const b = segGroup.createEl("button", {
+            cls: "dhe-seg-btn" + (chartRange === seg.id ? " is-active" : ""),
+            text: seg.label,
+            attr: { type: "button" }
+          });
+          b.onclick = () => {
+            ui.chartRange = seg.id;
+            renderHub();
+          };
+        });
+
+        const metricGroup = chartLeft.createDiv({ cls: "dhe-seg-group" });
+        [
+          { id: "cards", label: "Шт" },
+          { id: "minutes", label: "Мин" }
+        ].forEach(m => {
+          const b = metricGroup.createEl("button", {
+            cls: "dhe-seg-btn" + (chartMetric === m.id ? " is-active" : ""),
+            text: m.label,
+            attr: { type: "button" }
+          });
+          b.onclick = () => {
+            ui.chartMetric = m.id;
+            renderHub();
+          };
+        });
+
+        const tilesRow = chartHead.createDiv({ cls: "dhe-chart-tiles" });
+        const statsStrip = tilesRow.createDiv({ cls: "dhe-chart-stats" });
+
+        const addChartStat = (label, value, title) => {
+          const item = statsStrip.createDiv({
+            cls: "dhe-chart-stat",
+            attr: title ? { title } : {}
+          });
+          item.createSpan({ cls: "dhe-smooth-label", text: label });
+          item.createSpan({ cls: "dhe-smooth-val", text: value });
+        };
+
+        if (isMinMetric) {
+          if (isMonthsMode) {
+            const activeMonths = chartSeries.filter(m => m.count > 0);
+            const avgMonthMin = activeMonths.length > 0
+              ? activeMonths.reduce((s, m) => s + m.count, 0) / activeMonths.length
+              : 0;
+            addChartStat("Среднее", formatMinShort(avgMonthMin), "В среднем за активный месяц");
+            addChartStat("Макс", formatMinShort(seriesPeak), "Лучший месяц за 12 мес.");
+            addChartStat("Всего", formatMinShort(allTimeMinSum), allTimeMinRecord > 0 ? "Рекорд дня: " + formatMinShort(allTimeMinRecord) : "");
+          } else {
+            const weekMinHint = delta7MinPct !== null
+              ? "За 7 дней (" + (delta7MinPct > 0 ? "+" : "") + delta7MinPct + "% к прошлым 7 дням)"
+              : "За последние 7 дней";
+            addChartStat("7д", formatMinShort(last7MinSum), weekMinHint);
+            addChartStat("Среднее", formatMinShort(avgMinPerDay), "В среднем в активный день");
+            addChartStat("Всего", formatMinShort(allTimeMinSum), allTimeMinRecord > 0 ? "Рекорд дня: " + formatMinShort(allTimeMinRecord) : "");
+          }
+        } else if (isMonthsMode) {
+          const activeMonths = chartSeries.filter(m => m.count > 0);
+          const avgMonth = activeMonths.length > 0
+            ? Math.round(activeMonths.reduce((s, m) => s + m.count, 0) / activeMonths.length)
+            : 0;
+          addChartStat("Среднее", avgMonth.toLocaleString("ru-RU"), "В среднем за активный месяц");
+          addChartStat("Макс", seriesPeak.toLocaleString("ru-RU"), "Лучший месяц за 12 мес.");
+          addChartStat("Всего", totalAllTime.toLocaleString("ru-RU"), "Рекорд дня: " + allTimeRecord);
+        } else {
+          const weekHint = delta7Pct !== null
+            ? "За 7 дней (" + (delta7Pct > 0 ? "+" : "") + delta7Pct + "% к прошлым 7 дням)"
+            : "За последние 7 дней";
+          addChartStat("7д", last7Sum.toLocaleString("ru-RU"), weekHint);
+          addChartStat("Ритм", rhythmHits + "/" + dayWindow, "Дней с выполненной целью за период");
+          addChartStat("Среднее", String(avgPerDay), "В среднем в активный день");
+          addChartStat("Всего", totalAllTime.toLocaleString("ru-RU"), "Рекорд дня: " + allTimeRecord);
+        }
+
+        if (!isMonthsMode && !isMinMetric) {
+          const targetTile = tilesRow.createDiv({
+            cls: "dhe-smooth-tile" + (ui.showDailyTargetLine ? " is-active-target" : "")
+          });
+
+          const toggleTargetBtn = targetTile.createEl("button", {
+            cls: "dh-chip" + (ui.showDailyTargetLine ? " is-active" : ""),
+            text: "Цель",
+            attr: {
+              type: "button",
+              title: "Показать или скрыть линию цели",
+              style: "font-size: 0.72rem; padding: 2px 8px; height: 22px; cursor: pointer;"
+            }
+          });
+          toggleTargetBtn.onclick = async () => {
+            ui.showDailyTargetLine = !ui.showDailyTargetLine;
+            await writeTargetPref(ui.showDailyTargetLine);
+            renderHub();
+          };
+
+          const targetControls = targetTile.createDiv({ cls: "dhe-target-controls" });
+
+          const minusBtn = targetControls.createEl("button", {
+            cls: "dhe-step-btn",
+            text: "−",
+            attr: { type: "button", title: "Уменьшить цель на 10" }
+          });
+          minusBtn.onclick = async () => {
+            ui.dailyTarget = await writeTargetValue(currentTarget - 10);
+            ui.showDailyTargetLine = true;
+            renderHub();
+          };
+
+          const targetInput = targetControls.createEl("input", {
+            cls: "dhe-target-input",
+            attr: {
+              type: "number",
+              min: "10",
+              max: "5000",
+              step: "10",
+              value: String(currentTarget),
+              title: "Дневная цель"
+            }
+          });
+          const commitTargetInput = async () => {
+            const nextVal = Number(targetInput.value);
+            if (Number.isFinite(nextVal) && nextVal > 0 && nextVal !== currentTarget) {
+              ui.dailyTarget = await writeTargetValue(nextVal);
+              ui.showDailyTargetLine = true;
+              renderHub();
+            } else {
+              targetInput.value = String(currentTarget);
+            }
+          };
+          targetInput.onkeydown = e => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              commitTargetInput();
+            }
+          };
+          targetInput.onblur = commitTargetInput;
+
+          const plusBtn = targetControls.createEl("button", {
+            cls: "dhe-step-btn",
+            text: "+",
+            attr: { type: "button", title: "Увеличить цель на 10" }
+          });
+          plusBtn.onclick = async () => {
+            ui.dailyTarget = await writeTargetValue(currentTarget + 10);
+            ui.showDailyTargetLine = true;
+            renderHub();
+          };
+        }
+
+        const chartStage = chartDetails.createDiv({ cls: "dhe-chart-stage" });
+        const modeCls = (isMonthsMode ? " is-months" : is30dMode ? " is-30d" : "") +
+          (isMinMetric ? " is-minutes" : "");
+        const chartBox = chartStage.createDiv({ cls: "dhe-chart-plot" + modeCls });
+        chartBox.createDiv({ cls: "dhe-chart-midline" });
+
+        if (!isMonthsMode && !isMinMetric && ui.showDailyTargetLine) {
+          const targetRatio = Math.min(1, currentTarget / maxVal);
+          const targetBottomPx = Math.round(targetRatio * 112);
+          const rightBarsHigh = chartSeries.slice(-2).some(d => d.count >= currentTarget * 0.8);
+
+          const targetLine = chartBox.createDiv({
+            cls: "dhe-target-line",
+            attr: { style: "bottom: " + targetBottomPx + "px;" }
+          });
+          targetLine.createSpan({
+            cls: "dhe-target-badge",
+            text: String(currentTarget),
+            attr: { style: rightBarsHigh ? "left: 4px;" : "right: 4px;" }
+          });
+        }
+
+        chartSeries.forEach(item => {
+          const isTargetReached = !isMonthsMode && !isMinMetric && currentTarget > 0 && item.count >= currentTarget;
+          const isPeak = seriesPeak > 0 && item.count === seriesPeak;
+          const colCls = "dhe-bar-col" +
+            (item.isToday ? " is-today" : "") +
+            (isTargetReached ? " is-reached" : "") +
+            (isPeak ? " is-peak" : "") +
+            (item.isWeekStart ? " is-week-start" : "");
+
+          const col = chartBox.createDiv({
+            cls: colCls,
+            attr: { title: item.tooltip }
+          });
+
+          col.createDiv({ cls: "dhe-bar-track" });
+
+          const barHeightPx = item.count > 0 ? Math.max(6, Math.round((item.count / maxVal) * 112)) : 2;
+
+          if (item.count > 0) {
+            col.createDiv({
+              cls: "dhe-bar-val",
+              text: isMinMetric ? formatMinShort(item.count) : item.count.toLocaleString("ru-RU")
+            });
+          }
+
+          const barCls = "dhe-bar" +
+            (item.count === 0 ? " is-empty" : "") +
+            (item.isToday ? " is-today" : "") +
+            (isTargetReached ? " is-reached" : "") +
+            ((isMonthsMode || isMinMetric) && isPeak ? " is-peak" : "");
+
+          col.createDiv({
+            cls: barCls,
+            attr: { style: "height: " + barHeightPx + "px;" }
+          });
+        });
+
+        const xAxis = chartStage.createDiv({ cls: "dhe-chart-axis" + modeCls });
+
+        chartSeries.forEach(item => {
+          const labelCol = xAxis.createDiv({
+            cls: "dhe-axis-col" + (item.isToday ? " is-today" : "")
+          });
+          if (isMonthsMode || item.showAxisLabel) {
+            labelCol.createSpan({ cls: "dhe-axis-date", text: item.label });
+            if (item.subLabel) {
+              labelCol.createSpan({ cls: "dhe-axis-day", text: item.subLabel });
+            }
+          }
+        });
+      }
     }
 
     // =====================================================================
@@ -3427,375 +3806,6 @@ createMiniStat(
       });
 
       archivedQuotes.forEach(q => renderQuoteCard(archGrid, q));
-    }
-
-    // =====================================================================
-    // СЕКЦИЯ 4. ГРАФИК ПОВТОРЕНИЙ
-    // =====================================================================
-    if (wordsData) {
-      const allDatesSet = new Set([
-        ...diaryByISO.keys(),
-        ...wordsData.srReviewsByDate.keys(),
-        todayISO
-      ]);
-
-      const reviewsByDate = new Map();
-      const minutesByDate = new Map();
-      const monthlySums = new Map();
-      const monthlyMinutes = new Map();
-      let allTimeSum = 0;
-      let allTimeActiveDays = 0;
-      let allTimeRecord = 0;
-      let allTimeMinSum = 0;
-      let allTimeMinActiveDays = 0;
-      let allTimeMinRecord = 0;
-
-      for (const iso of allDatesSet) {
-        const dPage = diaryByISO.get(iso);
-        const fromDiary = dPage && typeof dPage.карточек_пройдено === "number" ? dPage.карточек_пройдено : 0;
-        const fromSR = wordsData.srReviewsByDate.get(iso) || 0;
-        const val = iso === todayISO ? savedTodayCount : Math.max(fromDiary, fromSR);
-        const mins = dPage && typeof dPage.карточек_мин === "number" && dPage.карточек_мин > 0
-          ? dPage.карточек_мин
-          : 0;
-        const mKey = iso.slice(0, 7);
-
-        reviewsByDate.set(iso, val);
-        if (val > 0) {
-          allTimeSum += val;
-          allTimeActiveDays++;
-          if (val > allTimeRecord) allTimeRecord = val;
-          monthlySums.set(mKey, (monthlySums.get(mKey) || 0) + val);
-        }
-
-        if (mins > 0) {
-          minutesByDate.set(iso, mins);
-          allTimeMinSum += mins;
-          allTimeMinActiveDays++;
-          if (mins > allTimeMinRecord) allTimeMinRecord = mins;
-          monthlyMinutes.set(mKey, (monthlyMinutes.get(mKey) || 0) + mins);
-        }
-      }
-
-      const reviewedCardsInDeck = wordsData.learningDirections + wordsData.matureDirections;
-      const totalAllTime = Math.max(allTimeSum, reviewedCardsInDeck);
-      const avgPerDay = allTimeActiveDays > 0 ? Math.round(allTimeSum / allTimeActiveDays) : 0;
-      const avgMinPerDay = allTimeMinActiveDays > 0 ? allTimeMinSum / allTimeMinActiveDays : 0;
-
-      let last7Sum = 0;
-      let prev7Sum = 0;
-      let last7MinSum = 0;
-      let prev7MinSum = 0;
-      for (let i = 0; i < 7; i++) {
-        const dCur = todayDate.minus({ days: i }).toISODate();
-        const dPrev = todayDate.minus({ days: i + 7 }).toISODate();
-        last7Sum += reviewsByDate.get(dCur) || 0;
-        prev7Sum += reviewsByDate.get(dPrev) || 0;
-        last7MinSum += minutesByDate.get(dCur) || 0;
-        prev7MinSum += minutesByDate.get(dPrev) || 0;
-      }
-      const delta7Pct = prev7Sum > 0 ? Math.round(((last7Sum - prev7Sum) / prev7Sum) * 100) : null;
-      const delta7MinPct = prev7MinSum > 0 ? Math.round(((last7MinSum - prev7MinSum) / prev7MinSum) * 100) : null;
-
-      const curMonthKey = todayDate.toFormat("yyyy-MM");
-
-      const chartRange = ui.chartRange === "30d" || ui.chartRange === "months" ? ui.chartRange : "14d";
-      const chartMetric = ui.chartMetric === "minutes" ? "minutes" : "cards";
-      const isMonthsMode = chartRange === "months";
-      const is30dMode = chartRange === "30d";
-      const isMinMetric = chartMetric === "minutes";
-      const dayWindow = is30dMode ? 30 : CHART_DAYS;
-
-      const formatPointTooltip = (prefix, cards, mins) => {
-        const parts = [];
-        if (cards > 0) parts.push(cards.toLocaleString("ru-RU") + " карт.");
-        if (mins > 0) parts.push(formatMinShort(mins));
-        if (cards > 0 && mins >= 1) parts.push(Math.round(cards / mins) + "/мин");
-        return prefix + ": " + (parts.length ? parts.join(" · ") : "0");
-      };
-
-      const chartSeries = [];
-      let rhythmHits = 0;
-
-      if (isMonthsMode) {
-        for (let i = 11; i >= 0; i--) {
-          const mObj = todayDate.startOf("month").minus({ months: i });
-          const mKey = mObj.toFormat("yyyy-MM");
-          const cards = monthlySums.get(mKey) || 0;
-          const mins = monthlyMinutes.get(mKey) || 0;
-          const count = isMinMetric ? mins : cards;
-          chartSeries.push({
-            label: MONTHS_SHORT[mObj.month - 1],
-            subLabel: mObj.month === 1 || i === 11 ? String(mObj.year).slice(-2) : "",
-            count,
-            isToday: mKey === curMonthKey,
-            isWeekStart: false,
-            tooltip: formatPointTooltip(MONTHS_SHORT[mObj.month - 1] + " " + mObj.year, cards, mins)
-          });
-        }
-      } else {
-        for (let i = dayWindow - 1; i >= 0; i--) {
-          const dObj = todayDate.minus({ days: i });
-          const iso = dObj.toISODate();
-          const cards = reviewsByDate.get(iso) || 0;
-          const mins = minutesByDate.get(iso) || 0;
-          const count = isMinMetric ? mins : cards;
-          const isToday = iso === todayISO;
-          const isMonday = dObj.weekday === 1;
-          if (currentTarget > 0 && cards >= currentTarget) rhythmHits++;
-          chartSeries.push({
-            label: is30dMode ? dObj.toFormat("dd") : dObj.toFormat("dd.MM"),
-            subLabel: is30dMode
-              ? (dObj.day === 1 ? MONTHS_SHORT[dObj.month - 1] : "")
-              : WEEKDAYS_SHORT[dObj.weekday - 1],
-            showAxisLabel: !is30dMode || isToday || isMonday || dObj.day === 1 || i === dayWindow - 1,
-            count,
-            isToday,
-            isWeekStart: isMonday && i !== dayWindow - 1,
-            tooltip: formatPointTooltip(dObj.toFormat("dd.MM") + " (" + WEEKDAYS_SHORT[dObj.weekday - 1] + ")", cards, mins)
-          });
-        }
-      }
-
-      const seriesPeak = Math.max(...chartSeries.map(d => d.count), 0);
-      const maxVal = isMinMetric
-        ? Math.max(seriesPeak, 10)
-        : Math.max(seriesPeak, !isMonthsMode && ui.showDailyTargetLine ? currentTarget : 0, 20);
-
-      const chartPanel = root.createDiv({ cls: "dhe-panel" });
-      const chartHead = chartPanel.createDiv({ cls: "dhe-section-head" });
-
-      const chartLeft = chartHead.createDiv({
-        attr: { style: "display: flex; align-items: center; gap: 8px; flex-wrap: wrap;" }
-      });
-      chartLeft.createSpan({ cls: "dhe-section-title", text: "Повторения" });
-
-      const segGroup = chartLeft.createDiv({ cls: "dhe-seg-group" });
-      [
-        { id: "14d", label: "14д" },
-        { id: "30d", label: "30д" },
-        { id: "months", label: "Мес" }
-      ].forEach(seg => {
-        const b = segGroup.createEl("button", {
-          cls: "dhe-seg-btn" + (chartRange === seg.id ? " is-active" : ""),
-          text: seg.label,
-          attr: { type: "button" }
-        });
-        b.onclick = () => {
-          ui.chartRange = seg.id;
-          renderHub();
-        };
-      });
-
-      const metricGroup = chartLeft.createDiv({ cls: "dhe-seg-group" });
-      [
-        { id: "cards", label: "Шт" },
-        { id: "minutes", label: "Мин" }
-      ].forEach(m => {
-        const b = metricGroup.createEl("button", {
-          cls: "dhe-seg-btn" + (chartMetric === m.id ? " is-active" : ""),
-          text: m.label,
-          attr: { type: "button" }
-        });
-        b.onclick = () => {
-          ui.chartMetric = m.id;
-          renderHub();
-        };
-      });
-
-      const tilesRow = chartHead.createDiv({ cls: "dhe-chart-tiles" });
-      const statsStrip = tilesRow.createDiv({ cls: "dhe-chart-stats" });
-
-      const addChartStat = (label, value, title) => {
-        const item = statsStrip.createDiv({
-          cls: "dhe-chart-stat",
-          attr: title ? { title } : {}
-        });
-        item.createSpan({ cls: "dhe-smooth-label", text: label });
-        item.createSpan({ cls: "dhe-smooth-val", text: value });
-      };
-
-      if (isMinMetric) {
-        if (isMonthsMode) {
-          const activeMonths = chartSeries.filter(m => m.count > 0);
-          const avgMonthMin = activeMonths.length > 0
-            ? activeMonths.reduce((s, m) => s + m.count, 0) / activeMonths.length
-            : 0;
-          addChartStat("Среднее", formatMinShort(avgMonthMin), "В среднем за активный месяц");
-          addChartStat("Макс", formatMinShort(seriesPeak), "Лучший месяц за 12 мес.");
-          addChartStat("Всего", formatMinShort(allTimeMinSum), allTimeMinRecord > 0 ? "Рекорд дня: " + formatMinShort(allTimeMinRecord) : "");
-        } else {
-          const weekMinHint = delta7MinPct !== null
-            ? "За 7 дней (" + (delta7MinPct > 0 ? "+" : "") + delta7MinPct + "% к прошлым 7 дням)"
-            : "За последние 7 дней";
-          addChartStat("7д", formatMinShort(last7MinSum), weekMinHint);
-          addChartStat("Среднее", formatMinShort(avgMinPerDay), "В среднем в активный день");
-          addChartStat("Всего", formatMinShort(allTimeMinSum), allTimeMinRecord > 0 ? "Рекорд дня: " + formatMinShort(allTimeMinRecord) : "");
-        }
-      } else if (isMonthsMode) {
-        const activeMonths = chartSeries.filter(m => m.count > 0);
-        const avgMonth = activeMonths.length > 0
-          ? Math.round(activeMonths.reduce((s, m) => s + m.count, 0) / activeMonths.length)
-          : 0;
-        addChartStat("Среднее", avgMonth.toLocaleString("ru-RU"), "В среднем за активный месяц");
-        addChartStat("Макс", seriesPeak.toLocaleString("ru-RU"), "Лучший месяц за 12 мес.");
-        addChartStat("Всего", totalAllTime.toLocaleString("ru-RU"), "Рекорд дня: " + allTimeRecord);
-      } else {
-        const weekHint = delta7Pct !== null
-          ? "За 7 дней (" + (delta7Pct > 0 ? "+" : "") + delta7Pct + "% к прошлым 7 дням)"
-          : "За последние 7 дней";
-        addChartStat("7д", last7Sum.toLocaleString("ru-RU"), weekHint);
-        addChartStat("Ритм", rhythmHits + "/" + dayWindow, "Дней с выполненной целью за период");
-        addChartStat("Среднее", String(avgPerDay), "В среднем в активный день");
-        addChartStat("Всего", totalAllTime.toLocaleString("ru-RU"), "Рекорд дня: " + allTimeRecord);
-      }
-
-      if (!isMonthsMode && !isMinMetric) {
-        const targetTile = tilesRow.createDiv({
-          cls: "dhe-smooth-tile" + (ui.showDailyTargetLine ? " is-active-target" : "")
-        });
-
-        const toggleTargetBtn = targetTile.createEl("button", {
-          cls: "dh-chip" + (ui.showDailyTargetLine ? " is-active" : ""),
-          text: "Цель",
-          attr: {
-            type: "button",
-            title: "Показать или скрыть линию цели",
-            style: "font-size: 0.72rem; padding: 2px 8px; height: 22px; cursor: pointer;"
-          }
-        });
-        toggleTargetBtn.onclick = async () => {
-          ui.showDailyTargetLine = !ui.showDailyTargetLine;
-          await writeTargetPref(ui.showDailyTargetLine);
-          renderHub();
-        };
-
-        const targetControls = targetTile.createDiv({ cls: "dhe-target-controls" });
-
-        const minusBtn = targetControls.createEl("button", {
-          cls: "dhe-step-btn",
-          text: "−",
-          attr: { type: "button", title: "Уменьшить цель на 10" }
-        });
-        minusBtn.onclick = async () => {
-          ui.dailyTarget = await writeTargetValue(currentTarget - 10);
-          ui.showDailyTargetLine = true;
-          renderHub();
-        };
-
-        const targetInput = targetControls.createEl("input", {
-          cls: "dhe-target-input",
-          attr: {
-            type: "number",
-            min: "10",
-            max: "5000",
-            step: "10",
-            value: String(currentTarget),
-            title: "Дневная цель"
-          }
-        });
-        const commitTargetInput = async () => {
-          const nextVal = Number(targetInput.value);
-          if (Number.isFinite(nextVal) && nextVal > 0 && nextVal !== currentTarget) {
-            ui.dailyTarget = await writeTargetValue(nextVal);
-            ui.showDailyTargetLine = true;
-            renderHub();
-          } else {
-            targetInput.value = String(currentTarget);
-          }
-        };
-        targetInput.onkeydown = e => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            commitTargetInput();
-          }
-        };
-        targetInput.onblur = commitTargetInput;
-
-        const plusBtn = targetControls.createEl("button", {
-          cls: "dhe-step-btn",
-          text: "+",
-          attr: { type: "button", title: "Увеличить цель на 10" }
-        });
-        plusBtn.onclick = async () => {
-          ui.dailyTarget = await writeTargetValue(currentTarget + 10);
-          ui.showDailyTargetLine = true;
-          renderHub();
-        };
-      }
-
-      const chartStage = chartPanel.createDiv({ cls: "dhe-chart-stage" });
-      const modeCls = (isMonthsMode ? " is-months" : is30dMode ? " is-30d" : "") +
-        (isMinMetric ? " is-minutes" : "");
-      const chartBox = chartStage.createDiv({ cls: "dhe-chart-plot" + modeCls });
-      chartBox.createDiv({ cls: "dhe-chart-midline" });
-
-      if (!isMonthsMode && !isMinMetric && ui.showDailyTargetLine) {
-        const targetRatio = Math.min(1, currentTarget / maxVal);
-        const targetBottomPx = Math.round(targetRatio * 112);
-        const rightBarsHigh = chartSeries.slice(-2).some(d => d.count >= currentTarget * 0.8);
-
-        const targetLine = chartBox.createDiv({
-          cls: "dhe-target-line",
-          attr: { style: "bottom: " + targetBottomPx + "px;" }
-        });
-        targetLine.createSpan({
-          cls: "dhe-target-badge",
-          text: String(currentTarget),
-          attr: { style: rightBarsHigh ? "left: 4px;" : "right: 4px;" }
-        });
-      }
-
-      chartSeries.forEach(item => {
-        const isTargetReached = !isMonthsMode && !isMinMetric && currentTarget > 0 && item.count >= currentTarget;
-        const isPeak = seriesPeak > 0 && item.count === seriesPeak;
-        const colCls = "dhe-bar-col" +
-          (item.isToday ? " is-today" : "") +
-          (isTargetReached ? " is-reached" : "") +
-          (isPeak ? " is-peak" : "") +
-          (item.isWeekStart ? " is-week-start" : "");
-
-        const col = chartBox.createDiv({
-          cls: colCls,
-          attr: { title: item.tooltip }
-        });
-
-        col.createDiv({ cls: "dhe-bar-track" });
-
-        const barHeightPx = item.count > 0 ? Math.max(6, Math.round((item.count / maxVal) * 112)) : 2;
-
-        if (item.count > 0) {
-          col.createDiv({
-            cls: "dhe-bar-val",
-            text: isMinMetric ? formatMinShort(item.count) : item.count.toLocaleString("ru-RU")
-          });
-        }
-
-        const barCls = "dhe-bar" +
-          (item.count === 0 ? " is-empty" : "") +
-          (item.isToday ? " is-today" : "") +
-          (isTargetReached ? " is-reached" : "") +
-          ((isMonthsMode || isMinMetric) && isPeak ? " is-peak" : "");
-
-        col.createDiv({
-          cls: barCls,
-          attr: { style: "height: " + barHeightPx + "px;" }
-        });
-      });
-
-      const xAxis = chartStage.createDiv({ cls: "dhe-chart-axis" + modeCls });
-
-      chartSeries.forEach(item => {
-        const labelCol = xAxis.createDiv({
-          cls: "dhe-axis-col" + (item.isToday ? " is-today" : "")
-        });
-        if (isMonthsMode || item.showAxisLabel) {
-          labelCol.createSpan({ cls: "dhe-axis-date", text: item.label });
-          if (item.subLabel) {
-            labelCol.createSpan({ cls: "dhe-axis-day", text: item.subLabel });
-          }
-        }
-      });
     }
 
     root.style.minHeight = "";
