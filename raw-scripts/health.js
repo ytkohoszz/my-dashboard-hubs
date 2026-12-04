@@ -26,6 +26,7 @@ function getWorkoutPlugin() {
 
 const HEALTH_GOAL_PATH = "_system/health-goal.json";
 const HEALTH_RECORDS_PATH = "_system/health-records.json";
+const OPENROUTER_CONFIG_PATH = "_system/openrouter.json";
 const HEALTH_MUSCLE_GROUPS = ["Спина", "Грудь", "Плечи", "Бицепс", "Трицепс", "Хват", "Кор", "Ноги"];
 const HEALTH_MUSCLE_TARGETS = {
   "Спина": { min: 10, max: 18, major: true },
@@ -193,6 +194,143 @@ async function saveHealthRecordsConfig(config) {
     };
     await adapter.write(HEALTH_RECORDS_PATH, JSON.stringify(payload, null, 2));
   } catch {}
+}
+
+async function loadOpenRouterConfig() {
+  try {
+    const adapter = app.vault.adapter;
+    if (!(await adapter.exists(OPENROUTER_CONFIG_PATH))) return null;
+    const raw = await adapter.read(OPENROUTER_CONFIG_PATH);
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    return {
+      apiKey: typeof parsed.apiKey === "string" ? parsed.apiKey.trim() : "",
+      model: typeof parsed.model === "string" && parsed.model.trim() ? parsed.model.trim() : "openrouter/free"
+    };
+  } catch {
+    return null;
+  }
+}
+
+function getObsidianRequestUrl() {
+  try {
+    if (typeof requestUrl === "function") return requestUrl;
+    if (typeof window.requestUrl === "function") return window.requestUrl;
+    if (typeof require === "function") {
+      const obs = require("obsidian");
+      if (obs && typeof obs.requestUrl === "function") return obs.requestUrl;
+    }
+  } catch {}
+  return null;
+}
+
+async function askOpenRouterAdvisorCheck(summaryText) {
+  const cfg = await loadOpenRouterConfig();
+  if (!cfg) {
+    return { ok: false, error: `Файл ${OPENROUTER_CONFIG_PATH} не найден или повреждён.` };
+  }
+  if (!cfg.apiKey || cfg.apiKey.includes("сюда-вставь")) {
+    return { ok: false, error: `Вставь API-ключ в ${OPENROUTER_CONFIG_PATH}.` };
+  }
+
+  const systemPrompt = [
+    "Ты проверяешь план тренировки по калистенике и воркауту с доп. весом, который сгенерировал алгоритм по истории пользователя.",
+    "Ищи ТОЛЬКО реальные проблемы: перегруз невосстановленной мышцы, резкий скачок веса/объёма, конфликт упражнений, длительность >75 мин или логический сбой.",
+    "НЕ выдумывай замечания ради галочки. Если план логичный и безопасный — так и скажи.",
+    "Отвечай на русском, без приветствий, заголовков и таблиц. Строгий формат:",
+    "1-я строка: ровно одно слово — ОК или ВНИМАНИЕ.",
+    "Далее 1–3 короткие строки (до 18 слов каждая): если ОК — коротко почему план адекватен; если ВНИМАНИЕ — конкретная проблема и что скорректировать."
+  ].join("\n");
+
+  const reqBody = JSON.stringify({
+    model: cfg.model,
+    temperature: 0.2,
+    max_tokens: 700,
+    messages: [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: summaryText }
+    ]
+  });
+
+  const headers = {
+    Authorization: `Bearer ${cfg.apiKey}`,
+    "Content-Type": "application/json",
+    "HTTP-Referer": "https://obsidian.md",
+    "X-Title": "Obsidian Health Advisor"
+  };
+
+  let status = 0;
+  let rawText = "";
+  try {
+    const obsReq = getObsidianRequestUrl();
+    if (obsReq) {
+      const res = await obsReq({
+        url: "https://openrouter.ai/api/v1/chat/completions",
+        method: "POST",
+        headers,
+        body: reqBody,
+        throw: false
+      });
+      status = res.status;
+      rawText = typeof res.text === "string" ? res.text : "";
+    } else {
+      const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers,
+        body: reqBody
+      });
+      status = res.status;
+      rawText = await res.text();
+    }
+  } catch (err) {
+    return { ok: false, error: `Нет ответа от OpenRouter: ${err instanceof Error ? err.message : String(err)}` };
+  }
+
+  let data = null;
+  try { data = JSON.parse(rawText); } catch {}
+
+  if (status < 200 || status >= 300) {
+    const apiErr = data?.error?.message || "";
+    if (status === 401 || status === 403) return { ok: false, error: "Ключ OpenRouter отклонён — проверь _system/openrouter.json." };
+    if (status === 402) return { ok: false, error: "Нужен бесплатный роутер: проверь, что model = \"openrouter/free\"." };
+    if (status === 429) return { ok: false, error: "Лимит бесплатных запросов OpenRouter — попробуй через минуту." };
+    return { ok: false, error: apiErr || `Ошибка OpenRouter (HTTP ${status}).` };
+  }
+
+  const rawContent = String(data?.choices?.[0]?.message?.content || "")
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .trim();
+
+  if (!rawContent) {
+    return { ok: false, error: "Модель вернула пустой ответ — нажми повторно, роутер выберет другую." };
+  }
+
+  const rawLines = rawContent
+    .split(/\r?\n/)
+    .map(l => l.replace(/^[-*•\d.)\s]+/, "").replace(/\*\*/g, "").trim())
+    .filter(Boolean);
+
+  let verdict = "ok";
+  let lines = rawLines;
+  if (rawLines.length > 0) {
+    const first = rawLines[0];
+    if (/^внимание\b/i.test(first)) {
+      verdict = "warn";
+      const restFirst = first.replace(/^внимание[:.\s—–-]*/i, "").trim();
+      lines = restFirst ? [restFirst, ...rawLines.slice(1)] : rawLines.slice(1);
+    } else if (/^ок\b/i.test(first)) {
+      verdict = "ok";
+      const restFirst = first.replace(/^ок[:.\s—–-]*/i, "").trim();
+      lines = restFirst ? [restFirst, ...rawLines.slice(1)] : rawLines.slice(1);
+    }
+  }
+
+  return {
+    ok: true,
+    verdict,
+    lines: (lines.length ? lines : [rawContent]).slice(0, 4),
+    model: typeof data?.model === "string" ? data.model : cfg.model
+  };
 }
 
 function parseMealsFromDiaryContent(content) {
@@ -1930,8 +2068,121 @@ function ensureHealthStyles() {
     .dashboard-home button.dh-adv-import-btn:hover {
       filter: brightness(1.06);
     }
+    .dashboard-home .dh-adv-actions-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dashboard-home .dh-adv-actions-row button.dh-adv-import-btn {
+      flex: 1 1 auto;
+      width: auto;
+    }
+    .dashboard-home button.dh-adv-ai-btn {
+      appearance: none;
+      flex-shrink: 0;
+      height: 36px;
+      min-height: 36px;
+      padding: 0 12px;
+      border: none;
+      border-radius: var(--radius-s, 8px);
+      background: var(--trans-faint-10, var(--background-secondary));
+      box-shadow: inset 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border));
+      color: var(--text-normal);
+      font-size: 0.78rem;
+      font-weight: var(--font-semibold, 600);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      cursor: pointer;
+      touch-action: manipulation;
+      -electron-corner-smoothing: var(--corner-smoothing, 60%);
+      transition: background-color var(--anim-super-smooth, 75ms ease-out), opacity var(--anim-super-smooth, 75ms ease-out);
+    }
+    .dashboard-home button.dh-adv-ai-btn:hover {
+      background: var(--background-modifier-hover);
+    }
+    .dashboard-home button.dh-adv-ai-btn:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+    .dashboard-home button.dh-adv-ai-btn.is-full {
+      width: 100%;
+    }
+    .dashboard-home .dh-adv-ai-box {
+      padding: 9px 11px;
+      border-radius: var(--radius-s, 8px);
+      background: var(--trans-faint-05, var(--background-secondary));
+      box-shadow:
+        inset 2.5px 0 0 0 var(--ai-accent, var(--color-blue, #599ed6)),
+        inset 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border));
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .dashboard-home .dh-adv-ai-box.is-ok {
+      --ai-accent: var(--color-green, #4aab80);
+    }
+    .dashboard-home .dh-adv-ai-box.is-warn {
+      --ai-accent: var(--color-orange, #e5a158);
+    }
+    .dashboard-home .dh-adv-ai-box.is-err {
+      --ai-accent: var(--color-red, #d85b57);
+    }
+    .dashboard-home .dh-adv-ai-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .dashboard-home .dh-adv-ai-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.75rem;
+      font-weight: var(--font-semibold, 600);
+      color: var(--ai-accent, var(--text-normal));
+    }
+    .dashboard-home .dh-adv-ai-tools {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .dashboard-home button.dh-adv-ai-mini-btn {
+      appearance: none;
+      width: 24px !important;
+      min-width: 24px !important;
+      height: 24px !important;
+      min-height: 24px !important;
+      padding: 0 !important;
+      border: none !important;
+      box-shadow: none !important;
+      border-radius: var(--radius-xs, 6px);
+      background: transparent !important;
+      color: var(--icon-color, var(--text-muted));
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .dashboard-home button.dh-adv-ai-mini-btn:hover {
+      background: var(--background-modifier-hover) !important;
+      color: var(--text-normal);
+    }
+    .dashboard-home .dh-adv-ai-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 0.75rem;
+      line-height: 1.38;
+      color: var(--text-normal);
+    }
     body.is-mobile .dashboard-home button.dh-adv-import-btn,
-    body.is-tablet .dashboard-home button.dh-adv-import-btn {
+    body.is-tablet .dashboard-home button.dh-adv-import-btn,
+    body.is-mobile .dashboard-home button.dh-adv-ai-btn,
+    body.is-tablet .dashboard-home button.dh-adv-ai-btn {
       height: 40px;
       min-height: 40px;
     }
@@ -2298,9 +2549,16 @@ function ensureHealthStyles() {
     body.is-phone .dashboard-home .dh-adv-block-right {
       white-space: normal;
     }
-    body.is-phone .dashboard-home button.dh-adv-import-btn {
+    body.is-phone .dashboard-home button.dh-adv-import-btn,
+    body.is-phone .dashboard-home button.dh-adv-ai-btn {
       height: 44px;
       min-height: 44px;
+    }
+    body.is-phone .dashboard-home .dh-adv-actions-row {
+      gap: 6px;
+    }
+    body.is-phone .dashboard-home button.dh-adv-ai-btn {
+      padding: 0 11px;
     }
     body.is-phone .dashboard-home .dh-muscle-row {
       grid-template-columns: 88px minmax(0, 1fr) 34px;
@@ -5376,6 +5634,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
   let wiPeriod = [14, 30].includes(wiUiState.period) ? wiUiState.period : 14;
   let advFocusOverride = "auto"; // "auto" | "upper" | "legs"
   const advTierOverrides = new Map(); // exName -> chosen weight
+  const advAiCache = new Map(); // planSig -> { loading, ok, verdict, lines, model, error }
 
   const wiPanel = insightsLayout.createEl("details", {
     cls: "dh-ex-panel dh-workout-insights-panel",
@@ -7077,18 +7336,173 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         }
       });
 
-      const importBtn = advCard.createEl("button", {
-        cls: "dh-adv-import-btn",
-        attr: { type: "button" }
-      });
-      renderHealthIcon(importBtn, "play", "dh-icon dh-icon-sm");
-      importBtn.createSpan({ text: rec.ctaLabel || "Загрузить в тренировку" });
-      importBtn.onclick = () => {
-        openWorkoutCompanion({
-          sessionPath: todayFile ? todayFile.path : undefined,
-          presetPlan: rec.presetPlan
-        });
+      }
+
+    const canAiCheck = rec.kind === "workout" || rec.kind === "rest";
+    if (rec.items.length > 0 || canAiCheck) {
+      const planSig = `${todayISO}|${mode}|${advFocusOverride}|${rec.kind}|${rec.items.map(i => `${i.exKey || i.name}:${i.selectedWeight ?? 0}:${i.loadSummary || ""}`).join(";")}`;
+
+      const buildAiPromptText = () => {
+        const modeLabel = HEALTH_GOAL_META[mode]?.label || mode;
+        const bwStr = sharedCtx?.lastWeightKg ? `${fmt(sharedCtx.lastWeightKg)} кг` : "не указан";
+
+        const byDateMap = new Map();
+        for (const g of all) {
+          if (!g.date) continue;
+          const iso = g.date.toISODate();
+          if (!byDateMap.has(iso)) byDateMap.set(iso, []);
+          byDateMap.get(iso).push(g);
+        }
+
+        const recentSessLines = advisorData.sessions
+          .filter(s => s.daysAgo >= 1)
+          .slice(0, 7)
+          .map(s => {
+            const list = byDateMap.get(s.iso) || [];
+            const exParts = list.map(g => {
+              const wPart = g.loadType === "weighted" && g.weight != null
+                ? `+${fmt(g.weight)}кг`
+                : g.loadType === "bw"
+                  ? "свой вес"
+                  : "";
+              const varPart = g.variant && g.variant !== "Основной" ? ` (${g.variant})` : "";
+              return `${g.name}${varPart}${wPart ? " " + wPart : ""}: ${g.values.map(fmt).join("·")}${g.unit === "с" ? "с" : ""}`;
+            });
+            const diffPart = s.difficulty != null ? `, сложн ${s.difficulty}/5` : "";
+            return `- ${s.daysAgo} дн. назад (${s.date.toFormat("dd.MM")}${diffPart}): ${exParts.join("; ")}`;
+          });
+
+        const volLine = HEALTH_MUSCLE_GROUPS
+          .map(m => `${m} ${fmt(Math.round((advisorData.vol14[m] || 0) * 10) / 10)}`)
+          .join(", ");
+
+        const planLines = rec.items.length
+          ? rec.items.map(it => {
+              const blocksStr = (it.uiBlocks || [])
+                .map(bl => `${bl.left} (${bl.right})`)
+                .join(" | ");
+              const tagPart = it.strategyTag ? ` [${it.strategyTag}]` : "";
+              const prevPart = it.subText ? ` | ${it.subText}` : "";
+              return `- ${it.displayName || it.name}${tagPart}: ${blocksStr}${prevPart}`;
+            })
+          : [`- ${rec.title}${rec.reason ? ` (${rec.reason})` : ""}`];
+
+        return [
+          `Режим: ${modeLabel}, вес тела: ${bwStr}, фокус: ${advFocusOverride}.`,
+          `Недельный объём (за 14 дн., эфф. подх./нед.): ${volLine}.`,
+          `Последние тренировки:`,
+          ...(recentSessLines.length ? recentSessLines : ["- нет записей"]),
+          `Предложенный план на сегодня (${rec.title}${rec.estMinutes ? `, ~${rec.estMinutes} мин, ${rec.totalSets} подх.` : ""}):`,
+          ...(rec.reason ? [`Причина алгоритма: ${rec.reason}`] : []),
+          ...planLines
+        ].join("\n");
       };
+
+      const actionsRow = advCard.createDiv({ cls: "dh-adv-actions-row" });
+
+      if (rec.items.length > 0) {
+        const importBtn = actionsRow.createEl("button", {
+          cls: "dh-adv-import-btn",
+          attr: { type: "button" }
+        });
+        renderHealthIcon(importBtn, "play", "dh-icon dh-icon-sm");
+        importBtn.createSpan({ text: rec.ctaLabel || "Загрузить в тренировку" });
+        importBtn.onclick = () => {
+          openWorkoutCompanion({
+            sessionPath: todayFile ? todayFile.path : undefined,
+            presetPlan: rec.presetPlan
+          });
+        };
+      }
+
+      let aiBtn = null;
+      let aiBtnLabel = null;
+      const aiSlot = advCard.createDiv();
+
+      const runAiCheck = async () => {
+        const reqSig = planSig;
+        advAiCache.set(reqSig, { loading: true });
+        renderAiSlot();
+        const res = await askOpenRouterAdvisorCheck(buildAiPromptText());
+        advAiCache.set(reqSig, { loading: false, ...res });
+        if (aiSlot.isConnected) renderAiSlot();
+      };
+
+      const renderAiSlot = () => {
+        aiSlot.replaceChildren();
+        const st = advAiCache.get(planSig);
+        const isLoading = Boolean(st?.loading);
+        if (aiBtn) aiBtn.disabled = isLoading;
+        if (aiBtnLabel) {
+          aiBtnLabel.textContent = isLoading
+            ? "Проверяю…"
+            : rec.items.length > 0
+              ? "ИИ"
+              : "Проверить день отдыха (ИИ)";
+        }
+        if (!st || isLoading) return;
+
+        const boxCls = !st.ok
+          ? " is-err"
+          : st.verdict === "warn"
+            ? " is-warn"
+            : " is-ok";
+        const box = aiSlot.createDiv({ cls: "dh-adv-ai-box" + boxCls });
+        const head = box.createDiv({ cls: "dh-adv-ai-head" });
+        const statusEl = head.createSpan({
+          cls: "dh-adv-ai-status",
+          attr: st.model ? { title: `Модель: ${st.model}` } : {}
+        });
+        const stIcon = !st.ok ? "alert-circle" : st.verdict === "warn" ? "alert-triangle" : "check-circle";
+        renderHealthIcon(statusEl, stIcon, "dh-icon dh-icon-sm");
+        statusEl.createSpan({
+          text: !st.ok
+            ? "Ошибка проверки"
+            : st.verdict === "warn"
+              ? "Есть замечание"
+              : "План выглядит ок"
+        });
+
+        const tools = head.createDiv({ cls: "dh-adv-ai-tools" });
+        const retryBtn = tools.createEl("button", {
+          cls: "dh-adv-ai-mini-btn",
+          attr: { type: "button", title: "Проверить ещё раз" }
+        });
+        renderHealthIcon(retryBtn, "refresh-cw", "dh-icon dh-icon-sm");
+        retryBtn.onclick = () => runAiCheck();
+
+        const closeBtn = tools.createEl("button", {
+          cls: "dh-adv-ai-mini-btn",
+          attr: { type: "button", title: "Скрыть" }
+        });
+        renderHealthIcon(closeBtn, "x", "dh-icon dh-icon-sm");
+        closeBtn.onclick = () => {
+          advAiCache.delete(planSig);
+          renderAiSlot();
+        };
+
+        const linesWrap = box.createDiv({ cls: "dh-adv-ai-lines" });
+        if (!st.ok) {
+          linesWrap.createDiv({ text: st.error || "Неизвестная ошибка." });
+        } else {
+          (st.lines || []).forEach(line => {
+            linesWrap.createDiv({ text: line });
+          });
+        }
+      };
+
+      if (canAiCheck) {
+        aiBtn = actionsRow.createEl("button", {
+          cls: "dh-adv-ai-btn" + (rec.items.length === 0 ? " is-full" : ""),
+          attr: { type: "button", title: "Проверить план через OpenRouter" }
+        });
+        renderHealthIcon(aiBtn, "sparkles", "dh-icon dh-icon-sm");
+        aiBtnLabel = aiBtn.createSpan({
+          text: rec.items.length > 0 ? "ИИ" : "Проверить день отдыха (ИИ)"
+        });
+        aiBtn.onclick = () => runAiCheck();
+        renderAiSlot();
+      }
     }
 
     // 2. Эффективные подходы в неделю по 8 группам мышц (без кардио, кластерные микроподходы = 0.45)
