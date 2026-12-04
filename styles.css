@@ -99,18 +99,41 @@
     -electron-corner-smoothing: var(--corner-smoothing, 60%);
   }
   .dashboard-home .dh-today-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding-bottom: 12px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 8px;
     border-bottom: 1px solid var(--trans-faint-20, var(--background-modifier-border));
   }
   .dashboard-home .dh-today-titles {
+    grid-column: 2;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    align-items: center;
+    gap: 2px;
+  }
+  .dashboard-home .dh-today .dh-actions {
+    grid-column: 3;
+    justify-self: end;
+  }
+  .dashboard-home .dh-today .dh-actions button.dh-open-day {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    min-height: 26px;
+    padding: 0;
+    background: transparent;
+    color: var(--text-muted);
+    opacity: 0.5;
+    box-shadow: none;
+    transition: opacity var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1));
+  }
+  .dashboard-home .dh-today .dh-actions button.dh-open-day:hover {
+    background: transparent;
+    opacity: 0.9;
   }
   .dashboard-home .dh-today .dh-kicker {
     font-size: 0.7rem;
@@ -122,18 +145,20 @@
   .dashboard-home .dh-today-date-row {
     display: flex;
     align-items: center;
+    justify-content: center;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
   }
   .dashboard-home .dh-date-nav {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    justify-content: center;
+    gap: 2px;
   }
   .dashboard-home button.dh-date-nav-btn {
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
     padding: 0;
     border: none;
     border-radius: var(--radius-xxl, 22px);
@@ -199,7 +224,7 @@
     background: var(--text-selection, var(--background-modifier-active-hover));
   }
   .dashboard-home .dh-today .dh-today-date {
-    font-size: 1.18rem;
+    font-size: 1.05rem;
     font-weight: var(--font-semibold, 600);
     font-variation-settings: "opsz" 26;
     letter-spacing: -0.01em;
@@ -234,8 +259,8 @@
   .dashboard-home .dh-today-body {
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    margin-top: 14px;
+    gap: 10px;
+    margin-top: 10px;
   }
   .dashboard-home .dh-today-section {
     display: flex;
@@ -251,12 +276,12 @@
   .dashboard-home button.dh-rating-pill {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    height: 30px;
-    padding: 0 12px;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
     border: none;
     border-radius: var(--radius-xl, 20px);
-    font-size: var(--font-ui-small, 13px);
+    font-size: 0.74rem;
     font-weight: var(--font-semi-medium, 500);
     background: var(--background-primary);
     color: var(--text-muted);
@@ -1096,6 +1121,7 @@
     box-sizing: border-box !important;
   }
   body.is-phone .dashboard-home .dh-today-head {
+    display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
@@ -1129,7 +1155,13 @@
   body.is-phone .dashboard-home .dh-today .dh-actions {
     width: 100%;
   }
-  body.is-phone .dashboard-home .dh-today .dh-actions button.dh-btn {
+  body.is-phone .dashboard-home .dh-today .dh-actions button.dh-btn.dh-open-day {
+    width: 32px !important;
+    min-height: 32px !important;
+    height: 32px;
+    margin-left: auto;
+  }
+  body.is-phone .dashboard-home .dh-today .dh-actions button.dh-btn:not(.dh-open-day) {
     width: 100% !important;
     min-height: 38px !important;
     font-size: 0.85rem !important;
@@ -1172,7 +1204,7 @@
     min-height: 38px !important;
     padding: 0 10px !important;
     gap: 4px !important;
-    font-size: 0.78rem !important;
+    font-size: 0.72rem !important;
     white-space: nowrap !important;
     overflow: hidden !important;
   }

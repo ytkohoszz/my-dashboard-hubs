@@ -518,18 +518,41 @@ let selectedISO =
     -electron-corner-smoothing: var(--corner-smoothing, 60%);
   }
   .dashboard-home .dh-today-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding-bottom: 12px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 8px;
     border-bottom: 1px solid var(--trans-faint-20, var(--background-modifier-border));
   }
   .dashboard-home .dh-today-titles {
+    grid-column: 2;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    align-items: center;
+    gap: 2px;
+  }
+  .dashboard-home .dh-today .dh-actions {
+    grid-column: 3;
+    justify-self: end;
+  }
+  .dashboard-home .dh-today .dh-actions button.dh-open-day {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    min-height: 26px;
+    padding: 0;
+    background: transparent;
+    color: var(--text-muted);
+    opacity: 0.5;
+    box-shadow: none;
+    transition: opacity var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1));
+  }
+  .dashboard-home .dh-today .dh-actions button.dh-open-day:hover {
+    background: transparent;
+    opacity: 0.9;
   }
   .dashboard-home .dh-today .dh-kicker {
     font-size: 0.7rem;
@@ -541,18 +564,20 @@ let selectedISO =
   .dashboard-home .dh-today-date-row {
     display: flex;
     align-items: center;
+    justify-content: center;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
   }
   .dashboard-home .dh-date-nav {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    justify-content: center;
+    gap: 2px;
   }
   .dashboard-home button.dh-date-nav-btn {
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
     padding: 0;
     border: none;
     border-radius: var(--radius-xxl, 22px);
@@ -618,7 +643,7 @@ let selectedISO =
     background: var(--text-selection, var(--background-modifier-active-hover));
   }
   .dashboard-home .dh-today .dh-today-date {
-    font-size: 1.18rem;
+    font-size: 1.05rem;
     font-weight: var(--font-semibold, 600);
     font-variation-settings: "opsz" 26;
     letter-spacing: -0.01em;
@@ -653,8 +678,8 @@ let selectedISO =
   .dashboard-home .dh-today-body {
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    margin-top: 14px;
+    gap: 10px;
+    margin-top: 10px;
   }
   .dashboard-home .dh-today-section {
     display: flex;
@@ -670,12 +695,12 @@ let selectedISO =
   .dashboard-home button.dh-rating-pill {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    height: 30px;
-    padding: 0 12px;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
     border: none;
     border-radius: var(--radius-xl, 20px);
-    font-size: var(--font-ui-small, 13px);
+    font-size: 0.74rem;
     font-weight: var(--font-semi-medium, 500);
     background: var(--background-primary);
     color: var(--text-muted);
@@ -1515,6 +1540,7 @@ let selectedISO =
     box-sizing: border-box !important;
   }
   body.is-phone .dashboard-home .dh-today-head {
+    display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
@@ -1548,7 +1574,13 @@ let selectedISO =
   body.is-phone .dashboard-home .dh-today .dh-actions {
     width: 100%;
   }
-  body.is-phone .dashboard-home .dh-today .dh-actions button.dh-btn {
+  body.is-phone .dashboard-home .dh-today .dh-actions button.dh-btn.dh-open-day {
+    width: 32px !important;
+    min-height: 32px !important;
+    height: 32px;
+    margin-left: auto;
+  }
+  body.is-phone .dashboard-home .dh-today .dh-actions button.dh-btn:not(.dh-open-day) {
     width: 100% !important;
     min-height: 38px !important;
     font-size: 0.85rem !important;
@@ -1591,7 +1623,7 @@ let selectedISO =
     min-height: 38px !important;
     padding: 0 10px !important;
     gap: 4px !important;
-    font-size: 0.78rem !important;
+    font-size: 0.72rem !important;
     white-space: nowrap !important;
     overflow: hidden !important;
   }
@@ -1853,12 +1885,11 @@ const openOrCreateDay = async () => {
   const badgesWrap = dateRow.createDiv({ cls: "dh-today-badges" });
 
   const actions = head.createDiv({ cls: "dh-actions" });
-  actionButton(
-    actions,
-    note ? "Открыть запись дня" : "Создать запись дня",
-    openOrCreateDay,
-    note ? "dh-btn" : "dh-btn mod-cta"
-  );
+  const openDayLabel = note ? "Открыть запись дня" : "Создать запись дня";
+  const openDayBtn = actionButton(actions, "", openOrCreateDay, "dh-btn dh-open-day");
+  openDayBtn.setAttribute("title", openDayLabel);
+  openDayBtn.setAttribute("aria-label", openDayLabel);
+  openDayBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`;
 
   if (!note) {
     root.createDiv({
@@ -4362,11 +4393,36 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
   .dashboard-home .dhp-card:hover .dhp-card-arrow {
     opacity: 0.75;
   }
+  .dashboard-home .dhp-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
   .dashboard-home .dhp-card-tools {
     display: inline-flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 2px;
     flex-shrink: 0;
+  }
+  .dashboard-home .dhp-group-wrap {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+    min-width: 0;
+  }
+  .dashboard-home .dh-pins-island select.dhp-select {
+    height: 34px;
+    max-width: 150px;
+    padding: 0 8px;
+    border: none;
+    border-radius: var(--input-radius, var(--radius-s, 8px));
+    background: var(--trans-faint-05, var(--background-secondary));
+    color: var(--text-normal);
+    font-family: var(--font-interface);
+    font-size: 0.84rem;
+    box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-30, var(--background-modifier-border)));
   }
   body.is-mobile .dashboard-home .dhp-card,
   body.is-tablet .dashboard-home .dhp-card {
@@ -4737,11 +4793,29 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
     };
 
     const row2 = form.createDiv({ cls: "dhp-form-row-meta" });
-    const groupInput = row2.createEl("input", {
+    const groupWrap = row2.createDiv({ cls: "dhp-group-wrap" });
+    const groupInput = groupWrap.createEl("input", {
       cls: "dhp-input",
       attr: { type: "text", placeholder: "Группа (например: Dev, Учёба)" }
     });
     groupInput.value = editingItem?.group || "";
+
+    const existingGroups = [...new Set(pinState.items.map(i => i.group).filter(Boolean))];
+    if (existingGroups.length > 0) {
+      const groupSelect = groupWrap.createEl("select", {
+        cls: "dhp-select",
+        attr: { title: "Выбрать существующую группу", "aria-label": "Выбрать существующую группу" }
+      });
+      groupSelect.createEl("option", { text: "Выбрать…", attr: { value: "" } });
+      existingGroups.forEach(g => groupSelect.createEl("option", { text: g, attr: { value: g } }));
+      groupSelect.value = existingGroups.includes(groupInput.value) ? groupInput.value : "";
+      groupSelect.onchange = () => {
+        if (groupSelect.value) groupInput.value = groupSelect.value;
+      };
+      groupInput.oninput = () => {
+        groupSelect.value = existingGroups.includes(groupInput.value.trim()) ? groupInput.value.trim() : "";
+      };
+    }
 
     const colorsWrap = row2.createDiv({ cls: "dhp-colors" });
     PIN_COLORS.forEach(col => {
@@ -4952,7 +5026,8 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
     const grid = root.createDiv({ cls: "dhp-grid" });
 
     visiblePins.forEach(item => {
-      const card = grid.createDiv({
+      const cell = grid.createDiv({ cls: "dhp-cell" });
+      const card = cell.createDiv({
         cls: "dhp-card",
         attr: { title: item.path }
       });
@@ -4975,7 +5050,7 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
       if (!pinState.editMode) {
         card.createSpan({ cls: "dhp-card-arrow", text: "↗" });
       } else {
-        const tools = card.createDiv({ cls: "dhp-card-tools" });
+        const tools = cell.createDiv({ cls: "dhp-card-tools" });
         const fullIdx = pinState.items.findIndex(x => x.id === item.id);
 
         if (fullIdx > 0) {
