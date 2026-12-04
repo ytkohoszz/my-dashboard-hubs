@@ -196,17 +196,48 @@ async function saveHealthRecordsConfig(config) {
   } catch {}
 }
 
+const DEFAULT_OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+
 async function loadOpenRouterConfig() {
   try {
     const adapter = app.vault.adapter;
     if (!(await adapter.exists(OPENROUTER_CONFIG_PATH))) return null;
-    const raw = await adapter.read(OPENROUTER_CONFIG_PATH);
+    const raw = (await adapter.read(OPENROUTER_CONFIG_PATH)).replace(/^\uFEFF/, "");
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return null;
-    return {
+
+    if (Array.isArray(parsed.providers)) {
+      const list = [];
+      for (const item of parsed.providers) {
+        if (!item || typeof item !== "object" || item.enabled === false) continue;
+        const url = typeof item.url === "string" && item.url.trim()
+          ? item.url.trim()
+          : DEFAULT_OPENROUTER_URL;
+        const model = typeof item.model === "string" && item.model.trim()
+          ? item.model.trim()
+          : (url.includes("openrouter.ai") ? "openrouter/free" : "");
+        const apiKey = typeof item.apiKey === "string" ? item.apiKey.trim() : "";
+        if (!model) continue;
+        const name = typeof item.name === "string" && item.name.trim()
+          ? item.name.trim()
+          : model;
+        const reasoning = item.reasoning && typeof item.reasoning === "object"
+          ? item.reasoning
+          : null;
+        list.push({ name, url, apiKey, model, reasoning });
+      }
+      return list;
+    }
+
+    return [{
+      name: "OpenRouter",
+      url: DEFAULT_OPENROUTER_URL,
       apiKey: typeof parsed.apiKey === "string" ? parsed.apiKey.trim() : "",
-      model: typeof parsed.model === "string" && parsed.model.trim() ? parsed.model.trim() : "openrouter/free"
-    };
+      model: typeof parsed.model === "string" && parsed.model.trim()
+        ? parsed.model.trim()
+        : "openrouter/free",
+      reasoning: { effort: "low" }
+    }];
   } catch {
     return null;
   }
@@ -224,6 +255,75 @@ function getObsidianRequestUrl() {
   return null;
 }
 
+function normalizeHttpHeaders(hdrs) {
+  const out = {};
+  if (!hdrs) return out;
+  if (typeof hdrs.forEach === "function") {
+    hdrs.forEach((v, k) => { out[String(k).toLowerCase()] = String(v); });
+  } else if (typeof hdrs === "object") {
+    for (const [k, v] of Object.entries(hdrs)) {
+      if (v != null) out[String(k).toLowerCase()] = String(v);
+    }
+  }
+  return out;
+}
+
+function parseRateLimitResetMs(headers, nowMs) {
+  const retryAfter = headers["retry-after"]?.trim();
+  if (retryAfter) {
+    const sec = Number(retryAfter);
+    if (Number.isFinite(sec) && sec > 0) return nowMs + Math.ceil(sec * 1000);
+    const parsedDate = Date.parse(retryAfter);
+    if (Number.isFinite(parsedDate)) return parsedDate;
+  }
+
+  for (const key of ["x-ratelimit-reset", "x-ratelimit-reset-requests", "ratelimit-reset"]) {
+    const val = headers[key]?.trim();
+    if (!val) continue;
+    const num = Number(val);
+    if (Number.isFinite(num) && num > 0) {
+      if (num >= 1e12) return num;
+      if (num >= 1e9) return num * 1000;
+      return nowMs + Math.ceil(num * 1000);
+    }
+    const durMatch = val.match(
+      /^(?:(\d+(?:\.\d+)?)h)?(?:(\d+(?:\.\d+)?)m(?!s))?(?:(\d+(?:\.\d+)?)s)?(?:(\d+(?:\.\d+)?)ms)?$/i
+    );
+    if (durMatch && (durMatch[1] || durMatch[2] || durMatch[3] || durMatch[4])) {
+      const ms =
+        (Number(durMatch[1] || 0) * 3600 +
+          Number(durMatch[2] || 0) * 60 +
+          Number(durMatch[3] || 0)) * 1000 +
+        Number(durMatch[4] || 0);
+      if (ms > 0) return nowMs + Math.ceil(ms);
+    }
+    const parsedDate = Date.parse(val);
+    if (Number.isFinite(parsedDate)) return parsedDate;
+  }
+  return null;
+}
+
+function formatRateLimitMessage(headers, apiErr) {
+  const now = Date.now();
+  const resetMs = parseRateLimitResetMs(headers, now);
+  if (resetMs !== null && resetMs > now - 5000) {
+    const diffSec = Math.max(1, Math.ceil((resetMs - now) / 1000));
+    if (diffSec <= 90) return `Попробуй через ${diffSec} с`;
+    const dt = new Date(resetMs);
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const timeStr = `${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`;
+    const nowDt = new Date(now);
+    const sameDay =
+      dt.getFullYear() === nowDt.getFullYear() &&
+      dt.getMonth() === nowDt.getMonth() &&
+      dt.getDate() === nowDt.getDate();
+    return sameDay
+      ? `Лимит до ${timeStr}`
+      : `Лимит до ${pad2(dt.getDate())}.${pad2(dt.getMonth() + 1)} в ${timeStr}`;
+  }
+  return apiErr || "Лимит запросов (HTTP 429)";
+}
+
 const cleanAiLine = (line) =>
   String(line || "")
     .replace(/^\s*(?:[-*•—–]\s+|\d+[.)]\s+)/, "")
@@ -231,31 +331,16 @@ const cleanAiLine = (line) =>
     .trim();
 
 async function callOpenRouter(systemPrompt, userPrompt, { temperature = 0.2, maxTokens = 8192 } = {}) {
-  const cfg = await loadOpenRouterConfig();
-  if (!cfg) {
+  const allProviders = await loadOpenRouterConfig();
+  if (!allProviders) {
     return { ok: false, error: `Файл ${OPENROUTER_CONFIG_PATH} не найден или повреждён.` };
   }
-  if (!cfg.apiKey || cfg.apiKey.includes("сюда-вставь")) {
+  const providers = allProviders.filter(
+    (p) => p.apiKey && !p.apiKey.includes("сюда-вставь")
+  );
+  if (!providers.length) {
     return { ok: false, error: `Вставь API-ключ в ${OPENROUTER_CONFIG_PATH}.` };
   }
-
-  const reqBody = JSON.stringify({
-    model: cfg.model,
-    temperature,
-    max_tokens: Math.max(maxTokens, 8192),
-    reasoning: { effort: "low" },
-    messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: userPrompt }
-    ]
-  });
-
-  const headers = {
-    Authorization: `Bearer ${cfg.apiKey}`,
-    "Content-Type": "application/json",
-    "HTTP-Referer": "https://obsidian.md",
-    "X-Title": "Obsidian Health Advisor"
-  };
 
   const extractContent = (msg) => {
     if (!msg) return "";
@@ -268,80 +353,121 @@ async function callOpenRouter(systemPrompt, userPrompt, { temperature = 0.2, max
     return "";
   };
 
-  let data = null;
-  let rawContent = "";
+  const errors = [];
+  const prefixErr = (p, msg) => (providers.length > 1 ? `${p.name}: ${msg}` : msg);
 
-  for (let attempt = 0; attempt < 2; attempt++) {
-    let status = 0;
-    let rawText = "";
-    let parsedJson = null;
-
-    try {
-      const obsReq = getObsidianRequestUrl();
-      if (obsReq) {
-        const res = await obsReq({
-          url: "https://openrouter.ai/api/v1/chat/completions",
-          method: "POST",
-          headers,
-          body: reqBody,
-          throw: false
-        });
-        status = res.status;
-        rawText = typeof res.text === "string" ? res.text : "";
-        try {
-          if (res.json && typeof res.json === "object") parsedJson = res.json;
-        } catch {}
-      } else {
-        const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-          method: "POST",
-          headers,
-          body: reqBody
-        });
-        status = res.status;
-        rawText = await res.text();
-      }
-    } catch (err) {
-      return { ok: false, error: `Нет ответа от OpenRouter: ${err instanceof Error ? err.message : String(err)}` };
-    }
-
-    data = parsedJson;
-    if (!data && rawText) {
-      try { data = JSON.parse(rawText); } catch {}
-    }
-
-    if (status < 200 || status >= 300) {
-      const apiErr = data?.error?.message || "";
-      if (status === 401 || status === 403) return { ok: false, error: "Ключ OpenRouter отклонён — проверь _system/openrouter.json." };
-      if (status === 402) return { ok: false, error: "Нужен бесплатный роутер: проверь, что model = \"openrouter/free\"." };
-      if (status === 429) return { ok: false, error: "Лимит бесплатных запросов OpenRouter — попробуй через минуту." };
-      return { ok: false, error: apiErr || `Ошибка OpenRouter (HTTP ${status}).` };
-    }
-
-    rawContent = extractContent(data?.choices?.[0]?.message)
-      .replace(/<think>[\s\S]*?<\/think>/gi, "")
-      .replace(/<think>[\s\S]*$/gi, "")
-      .trim();
-
-    if (rawContent) break;
-  }
-
-  if (!rawContent) {
-    const modelName = data?.model || cfg.model;
-    const finish = data?.choices?.[0]?.finish_reason || "нет";
-    const hasReasoning = Boolean(
-      data?.choices?.[0]?.message?.reasoning ||
-      data?.choices?.[0]?.message?.reasoning_content
-    );
-    return {
-      ok: false,
-      error: `Пустой ответ от ${modelName} (finish: ${finish}${hasReasoning ? ", ушло в reasoning" : ""}).`
+  for (const provider of providers) {
+    const payload = {
+      model: provider.model,
+      temperature,
+      max_tokens: Math.max(maxTokens, 8192),
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt }
+      ]
     };
+    if (provider.reasoning) payload.reasoning = provider.reasoning;
+    const reqBody = JSON.stringify(payload);
+
+    const headers = {
+      Authorization: `Bearer ${provider.apiKey}`,
+      "Content-Type": "application/json"
+    };
+    if (provider.url.includes("openrouter.ai")) {
+      headers["HTTP-Referer"] = "https://obsidian.md";
+      headers["X-Title"] = "Obsidian Health Advisor";
+    }
+
+    const maxAttempts = providers.length === 1 || provider.model === "openrouter/free" ? 2 : 1;
+    let providerErr = "";
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      let status = 0;
+      let rawText = "";
+      let parsedJson = null;
+      let resHeaders = {};
+
+      try {
+        const obsReq = getObsidianRequestUrl();
+        if (obsReq) {
+          const res = await obsReq({
+            url: provider.url,
+            method: "POST",
+            headers,
+            body: reqBody,
+            throw: false
+          });
+          status = res.status;
+          rawText = typeof res.text === "string" ? res.text : "";
+          resHeaders = normalizeHttpHeaders(res.headers);
+          try {
+            if (res.json && typeof res.json === "object") parsedJson = res.json;
+          } catch {}
+        } else {
+          const res = await fetch(provider.url, {
+            method: "POST",
+            headers,
+            body: reqBody
+          });
+          status = res.status;
+          rawText = await res.text();
+          resHeaders = normalizeHttpHeaders(res.headers);
+        }
+      } catch (err) {
+        providerErr = `Нет ответа (${err instanceof Error ? err.message : String(err)})`;
+        break;
+      }
+
+      let data = parsedJson;
+      if (!data && rawText) {
+        try { data = JSON.parse(rawText); } catch {}
+      }
+
+      if (status < 200 || status >= 300) {
+        const apiErr = data?.error?.message || data?.message || "";
+        if (status === 429) {
+          const mergedHeaders = {
+            ...normalizeHttpHeaders(data?.error?.metadata?.headers),
+            ...resHeaders
+          };
+          providerErr = formatRateLimitMessage(mergedHeaders, apiErr);
+        } else if (status === 401 || status === 403) {
+          providerErr = "Ключ отклонён";
+        } else if (status === 402) {
+          providerErr = apiErr || "Нужна бесплатная модель";
+        } else {
+          providerErr = apiErr || `HTTP ${status}`;
+        }
+        break;
+      }
+
+      const rawContent = extractContent(data?.choices?.[0]?.message)
+        .replace(/<think>[\s\S]*?<\/think>/gi, "")
+        .replace(/<think>[\s\S]*$/gi, "")
+        .trim();
+
+      if (rawContent) {
+        return {
+          ok: true,
+          content: rawContent,
+          model: typeof data?.model === "string" && data.model.trim() ? data.model.trim() : provider.model
+        };
+      }
+
+      const finish = data?.choices?.[0]?.finish_reason || "нет";
+      const hasReasoning = Boolean(
+        data?.choices?.[0]?.message?.reasoning ||
+        data?.choices?.[0]?.message?.reasoning_content
+      );
+      providerErr = `Пустой ответ (finish: ${finish}${hasReasoning ? ", ушло в reasoning" : ""})`;
+    }
+
+    if (providerErr) errors.push(prefixErr(provider, providerErr));
   }
 
   return {
-    ok: true,
-    content: rawContent,
-    model: typeof data?.model === "string" ? data.model : cfg.model
+    ok: false,
+    error: errors.length ? errors.join(" | ") : "Все ИИ-провайдеры недоступны."
   };
 }
 
