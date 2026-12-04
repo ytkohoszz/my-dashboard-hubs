@@ -224,7 +224,13 @@ function getObsidianRequestUrl() {
   return null;
 }
 
-async function askOpenRouterAdvisorCheck(summaryText) {
+const cleanAiLine = (line) =>
+  String(line || "")
+    .replace(/^\s*(?:[-*•—–]\s+|\d+[.)]\s+)/, "")
+    .replace(/\*\*/g, "")
+    .trim();
+
+async function callOpenRouter(systemPrompt, userPrompt, { temperature = 0.2, maxTokens = 2500 } = {}) {
   const cfg = await loadOpenRouterConfig();
   if (!cfg) {
     return { ok: false, error: `Файл ${OPENROUTER_CONFIG_PATH} не найден или повреждён.` };
@@ -233,23 +239,14 @@ async function askOpenRouterAdvisorCheck(summaryText) {
     return { ok: false, error: `Вставь API-ключ в ${OPENROUTER_CONFIG_PATH}.` };
   }
 
-  const systemPrompt = [
-    "Ты проверяешь план тренировки по калистенике и воркауту с доп. весом, который сгенерировал алгоритм по истории пользователя.",
-    "Ищи ТОЛЬКО реальные проблемы: перегруз невосстановленной мышцы, резкий скачок веса/объёма, конфликт упражнений, длительность >75 мин или логический сбой.",
-    "НЕ выдумывай замечания ради галочки. Если план логичный и безопасный — так и скажи.",
-    "Отвечай на русском, без приветствий, заголовков и таблиц. Строгий формат:",
-    "1-я строка: ровно одно слово — ОК или ВНИМАНИЕ.",
-    "Далее 1–3 короткие строки (до 18 слов каждая): если ОК — коротко почему план адекватен; если ВНИМАНИЕ — конкретная проблема и что скорректировать."
-  ].join("\n");
-
   const reqBody = JSON.stringify({
     model: cfg.model,
-    temperature: 0.2,
-    max_tokens: 2500,
+    temperature,
+    max_tokens: maxTokens,
     reasoning: { effort: "low" },
     messages: [
       { role: "system", content: systemPrompt },
-      { role: "user", content: summaryText }
+      { role: "user", content: userPrompt }
     ]
   });
 
@@ -341,20 +338,37 @@ async function askOpenRouterAdvisorCheck(summaryText) {
     };
   }
 
-  const rawLines = rawContent
-    .split(/\r?\n/)
-    .map(l => l.replace(/^[-*•\d.)\s]+/, "").replace(/\*\*/g, "").trim())
-    .filter(Boolean);
+  return {
+    ok: true,
+    content: rawContent,
+    model: typeof data?.model === "string" ? data.model : cfg.model
+  };
+}
+
+async function askOpenRouterAdvisorCheck(summaryText) {
+  const systemPrompt = [
+    "Ты проверяешь план тренировки по калистенике и воркауту с доп. весом, который сгенерировал алгоритм по истории пользователя.",
+    "Ищи ТОЛЬКО реальные проблемы: перегруз невосстановленной мышцы, резкий скачок веса/объёма, конфликт упражнений, длительность >75 мин или логический сбой.",
+    "НЕ выдумывай замечания ради галочки. Если план логичный и безопасный — так и скажи.",
+    "Отвечай на русском, без приветствий, заголовков и таблиц. Строгий формат:",
+    "1-я строка: ровно одно слово — ОК или ВНИМАНИЕ.",
+    "Далее 1–3 короткие строки (до 18 слов каждая): если ОК — коротко почему план адекватен; если ВНИМАНИЕ — конкретная проблема и что скорректировать."
+  ].join("\n");
+
+  const res = await callOpenRouter(systemPrompt, summaryText);
+  if (!res.ok) return res;
+
+  const rawLines = res.content.split(/\r?\n/).map(cleanAiLine).filter(Boolean);
 
   let verdict = "ok";
   let lines = rawLines;
   if (rawLines.length > 0) {
     const first = rawLines[0];
-    if (/^внимание\b/i.test(first)) {
+    if (/^внимание(?![а-яё])/i.test(first)) {
       verdict = "warn";
       const restFirst = first.replace(/^внимание[:.\s—–-]*/i, "").trim();
       lines = restFirst ? [restFirst, ...rawLines.slice(1)] : rawLines.slice(1);
-    } else if (/^ок\b/i.test(first)) {
+    } else if (/^ок(?![а-яё])/i.test(first)) {
       verdict = "ok";
       const restFirst = first.replace(/^ок[:.\s—–-]*/i, "").trim();
       lines = restFirst ? [restFirst, ...rawLines.slice(1)] : rawLines.slice(1);
@@ -364,8 +378,135 @@ async function askOpenRouterAdvisorCheck(summaryText) {
   return {
     ok: true,
     verdict,
-    lines: (lines.length ? lines : [rawContent]).slice(0, 4),
-    model: typeof data?.model === "string" ? data.model : cfg.model
+    lines: (lines.length ? lines : [res.content]).slice(0, 4),
+    model: res.model
+  };
+}
+
+async function askOpenRouterAdjustPlan(summaryText, basePlan, direction, availableWeights) {
+  const dirGoal = direction === "easier"
+    ? "Сделай план ЛЕГЧЕ примерно на 20–30%: уменьши число подходов в базе на 1, либо снизь доп. вес на ступень (из весов пользователя или до 0), либо сократи повторы/убери лишнюю добивку. Сохрани фокус дня."
+    : "Сделай план СЛОЖНЕЕ примерно на 15–25%: добавь 1 рабочий подход в базовых упражнениях, либо аккуратно подними целевые повторы/секунды, либо подними вес (только из доступных весов пользователя или логичным шагом), либо усиль добивку. Длительность не выше 70–75 мин, не смешивай верх и ноги.";
+
+  const systemPrompt = [
+    "Ты редактируешь готовый JSON-план тренировки по калистенике и воркауту с доп. весом.",
+    dirGoal,
+    "Используй только существующие названия упражнений из исходного плана (не выдумывай экзотику).",
+    "Верни СТРОГО один валидный JSON-объект без пояснений и без markdown-разметки:",
+    '{"note":"кратко в 1 строку до 16 слов, что именно изменено","plan":[{"name":"string","variant":"optional","weight":0,"sets":4,"target":"12","rest":120}]}',
+    "Поля: weight — число в кг (0 для своего веса), sets — целое 1..10, target — строка вроде \"12\", \"MAX→6\" или \"20с\", rest — секунды (60..240)."
+  ].join("\n");
+
+  const userPrompt = [
+    summaryText,
+    availableWeights?.length ? `Доступные доп. веса пользователя (кг): ${availableWeights.join(", ")}.` : "",
+    "Исходный JSON-план:",
+    JSON.stringify(basePlan)
+  ].filter(Boolean).join("\n");
+
+  const res = await callOpenRouter(systemPrompt, userPrompt, { temperature: 0.25, maxTokens: 2500 });
+  if (!res.ok) return res;
+
+  const jsonMatch = res.content.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) {
+    return { ok: false, error: "Модель не вернула JSON-план — нажми ещё раз." };
+  }
+
+  let parsed = null;
+  try { parsed = JSON.parse(jsonMatch[0]); } catch {}
+  if (!parsed || !Array.isArray(parsed.plan) || parsed.plan.length === 0) {
+    return { ok: false, error: "Некорректный формат плана от модели — попробуй повторно." };
+  }
+
+  const sanitized = [];
+  for (let i = 0; i < parsed.plan.length; i++) {
+    const raw = parsed.plan[i];
+    if (!raw || typeof raw !== "object") continue;
+    const fallback = basePlan[Math.min(i, basePlan.length - 1)] || {};
+    const name = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : (fallback.name || "");
+    if (!name) continue;
+
+    let w = typeof raw.weight === "number"
+      ? raw.weight
+      : parseFloat(String(raw.weight ?? "").replace(",", ".").replace(/[^\d.]/g, ""));
+    if (!Number.isFinite(w) || w < 0) w = Number(fallback.weight) || 0;
+    w = Math.min(100, Math.round(w * 2) / 2);
+
+    let sets = Math.round(Number(raw.sets));
+    if (!Number.isFinite(sets) || sets < 1) sets = Number(fallback.sets) || 3;
+    sets = Math.max(1, Math.min(12, sets));
+
+    let rest = Number(raw.rest);
+    if (!Number.isFinite(rest) || rest <= 0) rest = Number(fallback.rest) || 120;
+    if (rest < 15) rest = rest * 60;
+    rest = Math.max(30, Math.min(360, Math.round(rest / 15) * 15));
+
+    const target = raw.target != null && String(raw.target).trim()
+      ? String(raw.target).trim()
+      : String(fallback.target || "10");
+
+    const variant = typeof raw.variant === "string" && raw.variant.trim() && raw.variant.trim() !== "Основной"
+      ? raw.variant.trim()
+      : (fallback.variant && fallback.variant !== "Основной" ? fallback.variant : undefined);
+
+    sanitized.push({
+      name,
+      ...(variant ? { variant } : {}),
+      weight: w,
+      sets,
+      target,
+      rest
+    });
+  }
+
+  if (!sanitized.length) {
+    return { ok: false, error: "После проверки план оказался пустым — попробуй повторно." };
+  }
+
+  return {
+    ok: true,
+    direction,
+    note: typeof parsed.note === "string" ? cleanAiLine(parsed.note) : "",
+    plan: sanitized,
+    model: res.model
+  };
+}
+
+async function askOpenRouterWeeklyReview(digestText) {
+  const systemPrompt = [
+    "Ты делаешь краткий разбор стыка «питание + вес + тренировки» за последние 14 дней по реальным цифрам пользователя.",
+    "Никаких приветствий, общих банальностей и воды. Опирайся только на переданные данные; если данных нет — не выдумывай.",
+    "Отвечай на русском. Строгий формат — ровно 3 или 4 строки, каждая начинается с одного из тегов:",
+    "УЗКОЕ МЕСТО: <главный тормоз или перекос на стыке питания, веса и тренировок, с цифрами>",
+    "СИЛЬНО: <что идёт хорошо и менять не нужно>",
+    "ШАГ: <конкретное действие на следующую неделю с цифрами>",
+    "Максимум 20 слов на строку. Без списков, заголовков и жирного шрифта."
+  ].join("\n");
+
+  const res = await callOpenRouter(systemPrompt, digestText, { temperature: 0.25, maxTokens: 2500 });
+  if (!res.ok) return res;
+
+  const rawLines = res.content.split(/\r?\n/).map(cleanAiLine).filter(Boolean);
+  const items = [];
+  for (const line of rawLines) {
+    if (/^узкое место(?![а-яё])/i.test(line)) {
+      const text = line.replace(/^узкое место[:.\s—–-]*/i, "").trim();
+      if (text) items.push({ kind: "warn", tag: "Узкое место", text });
+    } else if (/^сильно(?![а-яё])/i.test(line)) {
+      const text = line.replace(/^сильно[:.\s—–-]*/i, "").trim();
+      if (text) items.push({ kind: "good", tag: "Сильно", text });
+    } else if (/^шаг(?![а-яё])/i.test(line)) {
+      const text = line.replace(/^шаг[:.\s—–-]*/i, "").trim();
+      if (text) items.push({ kind: "step", tag: "Шаг", text });
+    } else if (items.length < 4) {
+      items.push({ kind: "info", tag: "Заметка", text: line });
+    }
+  }
+
+  return {
+    ok: true,
+    items: (items.length ? items : [{ kind: "info", tag: "Разбор", text: res.content }]).slice(0, 4),
+    model: res.model
   };
 }
 
@@ -2104,47 +2245,87 @@ function ensureHealthStyles() {
     .dashboard-home button.dh-adv-import-btn:hover {
       filter: brightness(1.06);
     }
-    .dashboard-home .dh-adv-actions-row {
+    .dashboard-home .dh-adv-ai-bar {
       display: flex;
       align-items: center;
-      gap: 8px;
-    }
-    .dashboard-home .dh-adv-actions-row button.dh-adv-import-btn {
-      flex: 1 1 auto;
-      width: auto;
+      gap: 6px;
+      flex-wrap: wrap;
     }
     .dashboard-home button.dh-adv-ai-btn {
       appearance: none;
-      flex-shrink: 0;
-      height: 36px;
-      min-height: 36px;
-      padding: 0 12px;
+      flex: 1 1 0;
+      height: 30px;
+      min-height: 30px;
+      padding: 0 10px;
       border: none;
       border-radius: var(--radius-s, 8px);
-      background: var(--trans-faint-10, var(--background-secondary));
-      box-shadow: inset 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border));
+      background: color-mix(in oklab, var(--color-purple, #8b8dff) 7%, var(--trans-faint-10, var(--background-secondary)));
+      box-shadow: inset 0 0 0 0.5px color-mix(in oklab, var(--color-purple, #8b8dff) 26%, var(--trans-faint-25, var(--background-modifier-border)));
       color: var(--text-normal);
-      font-size: 0.78rem;
-      font-weight: var(--font-semibold, 600);
+      font-size: 0.74rem;
+      font-weight: var(--font-semi-medium, 500);
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 5px;
       white-space: nowrap;
       cursor: pointer;
       touch-action: manipulation;
       -electron-corner-smoothing: var(--corner-smoothing, 60%);
       transition: background-color var(--anim-super-smooth, 75ms ease-out), opacity var(--anim-super-smooth, 75ms ease-out);
     }
+    .dashboard-home button.dh-adv-ai-btn .dh-icon {
+      color: var(--color-purple, #8b8dff);
+    }
     .dashboard-home button.dh-adv-ai-btn:hover {
-      background: var(--background-modifier-hover);
+      background: color-mix(in oklab, var(--color-purple, #8b8dff) 14%, var(--background-secondary));
+    }
+    .dashboard-home button.dh-adv-ai-btn.is-active {
+      color: var(--color-base-100, var(--text-normal));
+      font-weight: var(--font-semibold, 600);
+      background: color-mix(in oklab, var(--color-purple, #8b8dff) 20%, var(--background-primary));
+      box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-purple, #8b8dff) 58%, transparent);
+    }
+    .dashboard-home button.dh-adv-ai-btn.is-reset {
+      flex: 0 0 auto;
+      background: transparent;
+      box-shadow: inset 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border));
+      color: var(--icon-color, var(--text-muted));
+    }
+    .dashboard-home button.dh-adv-ai-btn.is-reset .dh-icon {
+      color: currentColor;
     }
     .dashboard-home button.dh-adv-ai-btn:disabled {
-      opacity: 0.6;
+      opacity: 0.55;
       cursor: default;
     }
-    .dashboard-home button.dh-adv-ai-btn.is-full {
-      width: 100%;
+    .dashboard-home .dh-ai-pill-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 7px;
+      border-radius: var(--pill-radius, var(--radius-l, 18px));
+      font-size: 0.67rem;
+      font-weight: var(--font-semibold, 600);
+      color: var(--color-purple, #8b8dff);
+      background: color-mix(in oklab, var(--color-purple, #8b8dff) 15%, transparent);
+      box-shadow: inset 0 0 0 0.5px color-mix(in oklab, var(--color-purple, #8b8dff) 38%, transparent);
+      white-space: nowrap;
+    }
+    .dashboard-home .dh-adv-ai-note {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 9px;
+      border-radius: var(--radius-s, 8px);
+      background: color-mix(in oklab, var(--color-purple, #8b8dff) 8%, var(--trans-faint-05, var(--background-secondary)));
+      box-shadow: inset 2px 0 0 0 var(--color-purple, #8b8dff);
+      font-size: 0.73rem;
+      color: var(--text-normal);
+      line-height: 1.3;
+    }
+    .dashboard-home .dh-adv-ai-note .dh-icon {
+      color: var(--color-purple, #8b8dff);
     }
     .dashboard-home .dh-adv-ai-box {
       padding: 9px 11px;
@@ -2215,12 +2396,125 @@ function ensureHealthStyles() {
       line-height: 1.38;
       color: var(--text-normal);
     }
+
+    /* === Отдельный остров «Разбор недели (ИИ)» === */
+    .dashboard-home .dh-ai-review-panel {
+      grid-column: 1 / -1;
+      background: color-mix(in oklab, var(--color-purple, #8b8dff) 5%, var(--trans-faint-05, var(--background-secondary)));
+      box-shadow:
+        var(--glass-base-m, none),
+        0 0 0 0.5px color-mix(in oklab, var(--color-purple, #8b8dff) 36%, var(--trans-faint-25, var(--background-modifier-border))),
+        var(--shadow-setting-items, none);
+    }
+    .dashboard-home .dh-ai-review-panel .dh-dyn-summary-title .dh-icon-title {
+      color: var(--color-purple, #8b8dff);
+    }
+    .dashboard-home .dh-ai-review-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .dashboard-home .dh-ai-review-sub {
+      font-size: 0.74rem;
+      color: var(--icon-color, var(--text-muted));
+      font-variant-numeric: tabular-nums;
+    }
+    .dashboard-home button.dh-ai-review-run-btn {
+      appearance: none;
+      height: 30px;
+      min-height: 30px;
+      padding: 0 12px;
+      border: none;
+      border-radius: var(--radius-s, 8px);
+      background: color-mix(in oklab, var(--color-purple, #8b8dff) 18%, var(--background-primary));
+      box-shadow: inset 0 0 0 0.5px color-mix(in oklab, var(--color-purple, #8b8dff) 48%, transparent);
+      color: var(--color-base-100, var(--text-normal));
+      font-size: 0.75rem;
+      font-weight: var(--font-semibold, 600);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      touch-action: manipulation;
+      -electron-corner-smoothing: var(--corner-smoothing, 60%);
+    }
+    .dashboard-home button.dh-ai-review-run-btn .dh-icon {
+      color: var(--color-purple, #8b8dff);
+    }
+    .dashboard-home button.dh-ai-review-run-btn:hover {
+      background: color-mix(in oklab, var(--color-purple, #8b8dff) 26%, var(--background-primary));
+    }
+    .dashboard-home button.dh-ai-review-run-btn:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    .dashboard-home .dh-ai-review-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .dashboard-home .dh-ai-review-row {
+      padding: 8px 10px;
+      border-radius: var(--radius-s, 8px);
+      background: var(--background-primary);
+      box-shadow:
+        inset 2.5px 0 0 0 var(--rev-accent, var(--color-purple, #8b8dff)),
+        var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .dashboard-home .dh-ai-review-row.is-warn {
+      --rev-accent: var(--color-orange, #e5a158);
+    }
+    .dashboard-home .dh-ai-review-row.is-good {
+      --rev-accent: var(--color-green, #4aab80);
+    }
+    .dashboard-home .dh-ai-review-row.is-step {
+      --rev-accent: var(--color-blue, #599ed6);
+    }
+    .dashboard-home .dh-ai-review-tag {
+      font-size: 0.68rem;
+      font-weight: var(--font-semibold, 600);
+      color: var(--rev-accent, var(--color-purple, #8b8dff));
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .dashboard-home .dh-ai-review-text {
+      font-size: 0.76rem;
+      line-height: 1.36;
+      color: var(--text-normal);
+      font-variant-numeric: tabular-nums;
+    }
+    .dashboard-home .dh-ai-review-foot {
+      font-size: 0.69rem;
+      color: var(--text-faint);
+      font-variant-numeric: tabular-nums;
+    }
+    .dashboard-home .dh-ai-review-empty {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      padding: 4px 0;
+    }
+    @media (max-width: 720px) {
+      .dashboard-home .dh-ai-review-list {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
     body.is-mobile .dashboard-home button.dh-adv-import-btn,
-    body.is-tablet .dashboard-home button.dh-adv-import-btn,
-    body.is-mobile .dashboard-home button.dh-adv-ai-btn,
-    body.is-tablet .dashboard-home button.dh-adv-ai-btn {
+    body.is-tablet .dashboard-home button.dh-adv-import-btn {
       height: 40px;
       min-height: 40px;
+    }
+    body.is-mobile .dashboard-home button.dh-adv-ai-btn,
+    body.is-tablet .dashboard-home button.dh-adv-ai-btn,
+    body.is-mobile .dashboard-home button.dh-ai-review-run-btn,
+    body.is-tablet .dashboard-home button.dh-ai-review-run-btn {
+      height: 36px;
+      min-height: 36px;
     }
     .dashboard-home .dh-adv-item.is-stack {
       flex-direction: column;
@@ -2585,16 +2879,24 @@ function ensureHealthStyles() {
     body.is-phone .dashboard-home .dh-adv-block-right {
       white-space: normal;
     }
-    body.is-phone .dashboard-home button.dh-adv-import-btn,
-    body.is-phone .dashboard-home button.dh-adv-ai-btn {
+    body.is-phone .dashboard-home button.dh-adv-import-btn {
       height: 44px;
       min-height: 44px;
     }
-    body.is-phone .dashboard-home .dh-adv-actions-row {
-      gap: 6px;
+    body.is-phone .dashboard-home button.dh-adv-ai-btn,
+    body.is-phone .dashboard-home button.dh-ai-review-run-btn {
+      height: 38px;
+      min-height: 38px;
+      padding: 0 8px;
     }
-    body.is-phone .dashboard-home button.dh-adv-ai-btn {
-      padding: 0 11px;
+    body.is-phone .dashboard-home .dh-ai-review-top {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+    body.is-phone .dashboard-home button.dh-ai-review-run-btn {
+      width: 100%;
+      justify-content: center;
     }
     body.is-phone .dashboard-home .dh-muscle-row {
       grid-template-columns: 88px minmax(0, 1fr) 34px;
@@ -4364,8 +4666,69 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs", "water"];
     });
   };
 
+  const updateNutritionDigest14 = () => {
+    if (!sharedCtx) return;
+    const mode = sharedCtx?.goalConfig?.mode || "maintain";
+    const targets = resolveGoalTargets(mode, tdeeInfo, lastWeightForCtx, sharedCtx?.goalConfig);
+    const cals14 = [], prots14 = [], fats14 = [], carbs14 = [], waters14 = [];
+    const wdC = [], weC = [], trCarb = [], reCarb = [];
+    let baseK = 0, treatK = 0, mealDays = 0;
+
+    for (let i = 1; i <= 14; i++) {
+      const iso = today.minus({ days: i }).toISODate();
+      const isWe = (dv.date(iso)?.weekday ?? 1) >= 6;
+      const isWo = workoutDays.has(iso);
+      if (calories.has(iso)) {
+        const v = calories.get(iso);
+        cals14.push(v);
+        (isWe ? weC : wdC).push(v);
+      }
+      if (proteins.has(iso)) prots14.push(proteins.get(iso));
+      if (fats.has(iso)) fats14.push(fats.get(iso));
+      if (carbs.has(iso)) {
+        const v = carbs.get(iso);
+        carbs14.push(v);
+        (isWo ? trCarb : reCarb).push(v);
+      }
+      if (water.has(iso)) waters14.push(water.get(iso));
+      const mList = mealsByDate.get(iso);
+      if (mList && mList.length) {
+        let hasCal = false;
+        for (const m of mList) {
+          if (m.kcal > 0) {
+            hasCal = true;
+            if (resolveMealQuality(m) === "treat") treatK += m.kcal;
+            else baseK += m.kcal;
+          }
+        }
+        if (hasCal) mealDays += 1;
+      }
+    }
+
+    const totalK = baseK + treatK;
+    sharedCtx.nutritionDigest14 = {
+      mode,
+      daysCals: cals14.length,
+      avgKcal: cals14.length ? Math.round(average(cals14)) : null,
+      targetKcal: targets.targetKcal,
+      avgProt: prots14.length ? Math.round(average(prots14)) : null,
+      targetProt: targets.targetProteinG,
+      avgFat: fats14.length ? Math.round(average(fats14)) : null,
+      targetFatMax: targets.targetFatMaxG,
+      avgCarb: carbs14.length ? Math.round(average(carbs14)) : null,
+      targetCarb: targets.targetCarbsG,
+      avgWater: waters14.length ? Math.round(average(waters14)) : null,
+      waterGoal: targets.targetWaterMl || waterGoal || 2650,
+      baseShare: totalK > 0 ? Math.round((baseK / totalK) * 100) : null,
+      treatKcalPerDay: mealDays > 0 ? Math.round(treatK / mealDays) : null,
+      weekendCalDiff: wdC.length >= 3 && weC.length >= 2 ? Math.round(average(weC) - average(wdC)) : null,
+      workoutCarbDiff: trCarb.length >= 2 && reCarb.length >= 3 ? Math.round(average(trCarb) - average(reCarb)) : null
+    };
+  };
+
   nutPanel.ontoggle = () => persistNutState();
   renderNutritionPatterns();
+  updateNutritionDigest14();
 
   sharedCtx?.onGoalChange(() => {
     renderGoalBar();
@@ -4373,6 +4736,7 @@ const metricKeys = ["weight", "calories", "proteins", "fats", "carbs", "water"];
       renderDynamicPanel();
     }
     renderNutritionPatterns();
+    updateNutritionDigest14();
   });
 
   if (problems.length) {
@@ -5667,10 +6031,84 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       return raw ? JSON.parse(raw) : {};
     } catch { return {}; }
   })();
+  const updateNutritionDigest14 = () => {
+    if (!sharedCtx) return;
+    const mode = sharedCtx?.goalConfig?.mode || "maintain";
+    const targets = resolveGoalTargets(mode, tdeeInfo, lastWeightForCtx, sharedCtx?.goalConfig);
+    const cals14 = [], prots14 = [], fats14 = [], carbs14 = [], waters14 = [];
+    const wdC = [], weC = [], trCarb = [], reCarb = [];
+    let baseK = 0, treatK = 0, mealDays = 0;
+
+    for (let i = 1; i <= 14; i++) {
+      const iso = today.minus({ days: i }).toISODate();
+      const isWe = (dv.date(iso)?.weekday ?? 1) >= 6;
+      const isWo = workoutDays.has(iso);
+      if (calories.has(iso)) {
+        const v = calories.get(iso);
+        cals14.push(v);
+        (isWe ? weC : wdC).push(v);
+      }
+      if (proteins.has(iso)) prots14.push(proteins.get(iso));
+      if (fats.has(iso)) fats14.push(fats.get(iso));
+      if (carbs.has(iso)) {
+        const v = carbs.get(iso);
+        carbs14.push(v);
+        (isWo ? trCarb : reCarb).push(v);
+      }
+      if (water.has(iso)) waters14.push(water.get(iso));
+      const mList = mealsByDate.get(iso);
+      if (mList && mList.length) {
+        let hasCal = false;
+        for (const m of mList) {
+          if (m.kcal > 0) {
+            hasCal = true;
+            if (resolveMealQuality(m) === "treat") treatK += m.kcal;
+            else baseK += m.kcal;
+          }
+        }
+        if (hasCal) mealDays += 1;
+      }
+    }
+
+    const totalK = baseK + treatK;
+    sharedCtx.nutritionDigest14 = {
+      mode,
+      daysCals: cals14.length,
+      avgKcal: cals14.length ? Math.round(average(cals14)) : null,
+      targetKcal: targets.targetKcal,
+      avgProt: prots14.length ? Math.round(average(prots14)) : null,
+      targetProt: targets.targetProteinG,
+      avgFat: fats14.length ? Math.round(average(fats14)) : null,
+      targetFatMax: targets.targetFatMaxG,
+      avgCarb: carbs14.length ? Math.round(average(carbs14)) : null,
+      targetCarb: targets.targetCarbsG,
+      avgWater: waters14.length ? Math.round(average(waters14)) : null,
+      waterGoal: targets.targetWaterMl || waterGoal || 2650,
+      baseShare: totalK > 0 ? Math.round((baseK / totalK) * 100) : null,
+      treatKcalPerDay: mealDays > 0 ? Math.round(treatK / mealDays) : null,
+      weekendCalDiff: wdC.length >= 3 && weC.length >= 2 ? Math.round(average(weC) - average(wdC)) : null,
+      workoutCarbDiff: trCarb.length >= 2 && reCarb.length >= 3 ? Math.round(average(trCarb) - average(reCarb)) : null
+    };
+  };
+
+  nutPanel.ontoggle = () => persistNutState();
+  renderNutritionPatterns();
+  updateNutritionDigest14();
+
+  sharedCtx?.onGoalChange(() => {
+    renderGoalBar();
+    if (chartPanel.open && (selectedMetric === "calories" || selectedMetric === "water")) {
+      renderDailyPanel();
+    }
+    renderNutritionPatterns();
+    updateNutritionDigest14();
+  });
+
   let wiPeriod = [14, 30].includes(wiUiState.period) ? wiUiState.period : 14;
   let advFocusOverride = "auto"; // "auto" | "upper" | "legs"
   const advTierOverrides = new Map(); // exName -> chosen weight
-  const advAiCache = new Map(); // planSig -> { loading, ok, verdict, lines, model, error }
+  const advAiCache = new Map(); // planSig -> { loading, loadingAction, ok, verdict, lines, model, error }
+  const advAiPlans = new Map(); // baseSig -> { direction, note, plan, model }
 
   const wiPanel = insightsLayout.createEl("details", {
     cls: "dh-ex-panel dh-workout-insights-panel",
@@ -7237,7 +7675,70 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       .filter(d => typeof d === "number" && d >= 1 && d <= 5);
     const avgDifficulty = average(diffs);
 
-    const rec = buildTodayRecommendation(mode, advFocusOverride);
+    const baseRec = buildTodayRecommendation(mode, advFocusOverride);
+    const basePlanSig = `${todayISO}|${mode}|${advFocusOverride}|${baseRec.kind}|${baseRec.items.map(i => `${i.exKey || i.name}:${i.selectedWeight ?? 0}:${i.loadSummary || ""}`).join(";")}`;
+    const activeAiAdj = baseRec.kind === "workout" ? (advAiPlans.get(basePlanSig) || null) : null;
+
+    const estimatePresetPlanMinutes = (plan) => {
+      if (!Array.isArray(plan) || !plan.length) return 0;
+      let total = 8;
+      for (const p of plan) {
+        const sets = Math.max(1, Number(p.sets) || 1);
+        const rest = Math.max(30, Number(p.rest) || 120);
+        const targetStr = String(p.target || "");
+        const isSec = /с$/i.test(targetStr);
+        const numVal = parseFloat(targetStr.replace(",", ".").replace(/[^\d.]/g, "")) || (isSec ? 25 : 10);
+        const workMin = isSec ? Math.max(10, numVal) / 60 : Math.min(2.0, Math.max(0.5, numVal * 0.05));
+        total += sets * (rest / 60 + workMin);
+      }
+      total += Math.max(0, plan.length - 1) * 4;
+      return Math.round(total);
+    };
+
+    const rec = (() => {
+      if (!activeAiAdj || !Array.isArray(activeAiAdj.plan) || !activeAiAdj.plan.length) return baseRec;
+      const grouped = new Map();
+      for (const p of activeAiAdj.plan) {
+        const varPart = p.variant && p.variant !== "Основной" ? p.variant : "";
+        const gKey = `${p.name}|${varPart}`;
+        if (!grouped.has(gKey)) {
+          grouped.set(gKey, {
+            exKey: gKey,
+            name: p.name,
+            displayName: varPart ? `${p.name} (${varPart})` : p.name,
+            strategyTag: activeAiAdj.direction === "easier" ? "ИИ · легче" : "ИИ · сложнее",
+            whyText: "",
+            uiBlocks: [],
+            subText: "",
+            tiers: [],
+            selectedWeight: p.weight,
+            recommendedWeight: p.weight
+          });
+        }
+        const wLabel = p.weight > 0 ? `+${fmt(p.weight)} кг` : "Свой вес";
+        const targetTxt = String(p.target || "").trim();
+        const isSec = /с$/i.test(targetTxt);
+        const wPrefix = p.weight === 0 && isSec ? "" : `${wLabel} · `;
+        const targetFmt = /max/i.test(targetTxt)
+          ? `(${targetTxt})`
+          : isSec
+            ? `по ~${targetTxt}`
+            : `по ~${targetTxt} повт.`;
+        grouped.get(gKey).uiBlocks.push({
+          left: `${wPrefix}${p.sets} подх. ${targetFmt}`,
+          right: `отдых ${formatRestShort(p.rest)}`
+        });
+      }
+      return {
+        ...baseRec,
+        estMinutes: estimatePresetPlanMinutes(activeAiAdj.plan),
+        totalSets: activeAiAdj.plan.reduce((s, p) => s + (Number(p.sets) || 0), 0),
+        items: [...grouped.values()],
+        presetPlan: activeAiAdj.plan,
+        aiAdjusted: activeAiAdj
+      };
+    })();
+
     wiSummaryMeta.textContent = `Сегодня: ${rec.shortLabel}`;
 
     // Верхняя строка: период (14д / 30д) + бейдж сложности
@@ -7297,7 +7798,15 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         text: `~${rec.estMinutes} мин · ${rec.totalSets} подх.`
       });
     }
-    if (rec.reason) {
+    if (rec.aiAdjusted) {
+      const adjBadge = advTitle.createSpan({
+        cls: "dh-ai-pill-tag",
+        attr: rec.aiAdjusted.model ? { title: `Модель: ${rec.aiAdjusted.model}` } : {}
+      });
+      renderHealthIcon(adjBadge, "sparkles", "dh-icon dh-icon-sm");
+      adjBadge.createSpan({ text: rec.aiAdjusted.direction === "easier" ? "ИИ · легче" : "ИИ · сложнее" });
+    }
+    if (rec.reason && !rec.aiAdjusted) {
       advTitleCol.createDiv({ cls: "dh-adv-reason", text: rec.reason });
     }
 
@@ -7374,11 +7883,17 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
 
       }
 
+    if (rec.aiAdjusted?.note) {
+      const noteEl = advCard.createDiv({ cls: "dh-adv-ai-note" });
+      renderHealthIcon(noteEl, "sparkles", "dh-icon dh-icon-sm");
+      noteEl.createSpan({ text: rec.aiAdjusted.note });
+    }
+
     const canAiCheck = rec.kind === "workout" || rec.kind === "rest";
     if (rec.items.length > 0 || canAiCheck) {
-      const planSig = `${todayISO}|${mode}|${advFocusOverride}|${rec.kind}|${rec.items.map(i => `${i.exKey || i.name}:${i.selectedWeight ?? 0}:${i.loadSummary || ""}`).join(";")}`;
+      const checkSig = `${basePlanSig}|${rec.aiAdjusted ? rec.aiAdjusted.direction : "base"}`;
 
-      const buildAiPromptText = () => {
+      const buildAiPromptText = (targetRec) => {
         const modeLabel = HEALTH_GOAL_META[mode]?.label || mode;
         const bwStr = sharedCtx?.lastWeightKg ? `${fmt(sharedCtx.lastWeightKg)} кг` : "не указан";
 
@@ -7412,8 +7927,8 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
           .map(m => `${m} ${fmt(Math.round((advisorData.vol14[m] || 0) * 10) / 10)}`)
           .join(", ");
 
-        const planLines = rec.items.length
-          ? rec.items.map(it => {
+        const planLines = targetRec.items.length
+          ? targetRec.items.map(it => {
               const blocksStr = (it.uiBlocks || [])
                 .map(bl => `${bl.left} (${bl.right})`)
                 .join(" | ");
@@ -7421,23 +7936,21 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
               const prevPart = it.subText ? ` | ${it.subText}` : "";
               return `- ${it.displayName || it.name}${tagPart}: ${blocksStr}${prevPart}`;
             })
-          : [`- ${rec.title}${rec.reason ? ` (${rec.reason})` : ""}`];
+          : [`- ${targetRec.title}${targetRec.reason ? ` (${targetRec.reason})` : ""}`];
 
         return [
           `Режим: ${modeLabel}, вес тела: ${bwStr}, фокус: ${advFocusOverride}.`,
           `Недельный объём (за 14 дн., эфф. подх./нед.): ${volLine}.`,
           `Последние тренировки:`,
           ...(recentSessLines.length ? recentSessLines : ["- нет записей"]),
-          `Предложенный план на сегодня (${rec.title}${rec.estMinutes ? `, ~${rec.estMinutes} мин, ${rec.totalSets} подх.` : ""}):`,
-          ...(rec.reason ? [`Причина алгоритма: ${rec.reason}`] : []),
+          `План на сегодня (${targetRec.title}${targetRec.estMinutes ? `, ~${targetRec.estMinutes} мин, ${targetRec.totalSets} подх.` : ""}):`,
+          ...(targetRec.reason ? [`Причина алгоритма: ${targetRec.reason}`] : []),
           ...planLines
         ].join("\n");
       };
 
-      const actionsRow = advCard.createDiv({ cls: "dh-adv-actions-row" });
-
       if (rec.items.length > 0) {
-        const importBtn = actionsRow.createEl("button", {
+        const importBtn = advCard.createEl("button", {
           cls: "dh-adv-import-btn",
           attr: { type: "button" }
         });
@@ -7451,93 +7964,138 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         };
       }
 
-      let aiBtn = null;
-      let aiBtnLabel = null;
-      const aiSlot = advCard.createDiv();
+      if (canAiCheck) {
+        const aiBar = advCard.createDiv({ cls: "dh-adv-ai-bar" });
+        const aiSlot = advCard.createDiv();
+        const aiControls = [];
 
-      const runAiCheck = async () => {
-        const reqSig = planSig;
-        advAiCache.set(reqSig, { loading: true });
-        renderAiSlot();
-        const res = await askOpenRouterAdvisorCheck(buildAiPromptText());
-        advAiCache.set(reqSig, { loading: false, ...res });
-        if (aiSlot.isConnected) renderAiSlot();
-      };
-
-      const renderAiSlot = () => {
-        aiSlot.replaceChildren();
-        const st = advAiCache.get(planSig);
-        const isLoading = Boolean(st?.loading);
-        if (aiBtn) aiBtn.disabled = isLoading;
-        if (aiBtnLabel) {
-          aiBtnLabel.textContent = isLoading
-            ? "Проверяю…"
-            : rec.items.length > 0
-              ? "ИИ"
-              : "Проверить день отдыха (ИИ)";
-        }
-        if (!st || isLoading) return;
-
-        const boxCls = !st.ok
-          ? " is-err"
-          : st.verdict === "warn"
-            ? " is-warn"
-            : " is-ok";
-        const box = aiSlot.createDiv({ cls: "dh-adv-ai-box" + boxCls });
-        const head = box.createDiv({ cls: "dh-adv-ai-head" });
-        const statusEl = head.createSpan({
-          cls: "dh-adv-ai-status",
-          attr: st.model ? { title: `Модель: ${st.model}` } : {}
-        });
-        const stIcon = !st.ok ? "alert-circle" : st.verdict === "warn" ? "alert-triangle" : "check-circle";
-        renderHealthIcon(statusEl, stIcon, "dh-icon dh-icon-sm");
-        statusEl.createSpan({
-          text: !st.ok
-            ? "Ошибка проверки"
-            : st.verdict === "warn"
-              ? "Есть замечание"
-              : "План выглядит ок"
-        });
-
-        const tools = head.createDiv({ cls: "dh-adv-ai-tools" });
-        const retryBtn = tools.createEl("button", {
-          cls: "dh-adv-ai-mini-btn",
-          attr: { type: "button", title: "Проверить ещё раз" }
-        });
-        renderHealthIcon(retryBtn, "refresh-cw", "dh-icon dh-icon-sm");
-        retryBtn.onclick = () => runAiCheck();
-
-        const closeBtn = tools.createEl("button", {
-          cls: "dh-adv-ai-mini-btn",
-          attr: { type: "button", title: "Скрыть" }
-        });
-        renderHealthIcon(closeBtn, "x", "dh-icon dh-icon-sm");
-        closeBtn.onclick = () => {
-          advAiCache.delete(planSig);
-          renderAiSlot();
+        const runAiCheck = async () => {
+          advAiCache.set(checkSig, { loading: true, loadingAction: "check" });
+          renderAiUi();
+          const res = await askOpenRouterAdvisorCheck(buildAiPromptText(rec));
+          advAiCache.set(checkSig, { loading: false, ...res });
+          if (aiSlot.isConnected) renderAiUi();
         };
 
-        const linesWrap = box.createDiv({ cls: "dh-adv-ai-lines" });
-        if (!st.ok) {
-          linesWrap.createDiv({ text: st.error || "Неизвестная ошибка." });
-        } else {
-          (st.lines || []).forEach(line => {
-            linesWrap.createDiv({ text: line });
+        const runAiAdjust = async (direction) => {
+          advAiCache.set(checkSig, { loading: true, loadingAction: direction });
+          renderAiUi();
+          const res = await askOpenRouterAdjustPlan(
+            buildAiPromptText(baseRec),
+            baseRec.presetPlan,
+            direction,
+            advisorData.globalWeights
+          );
+          if (!res.ok) {
+            advAiCache.set(checkSig, { loading: false, ok: false, error: res.error });
+            if (aiSlot.isConnected) renderAiUi();
+            return;
+          }
+          advAiCache.delete(checkSig);
+          advAiPlans.set(basePlanSig, {
+            direction: res.direction,
+            note: res.note,
+            plan: res.plan,
+            model: res.model
           });
-        }
-      };
+          if (advCard.isConnected) renderWorkoutInsights();
+        };
 
-      if (canAiCheck) {
-        aiBtn = actionsRow.createEl("button", {
-          cls: "dh-adv-ai-btn" + (rec.items.length === 0 ? " is-full" : ""),
-          attr: { type: "button", title: "Проверить план через OpenRouter" }
-        });
-        renderHealthIcon(aiBtn, "sparkles", "dh-icon dh-icon-sm");
-        aiBtnLabel = aiBtn.createSpan({
-          text: rec.items.length > 0 ? "ИИ" : "Проверить день отдыха (ИИ)"
-        });
-        aiBtn.onclick = () => runAiCheck();
-        renderAiSlot();
+        const addAiBtn = (action, icon, label, extraCls, onClick) => {
+          const btn = aiBar.createEl("button", {
+            cls: "dh-adv-ai-btn" + (extraCls ? " " + extraCls : ""),
+            attr: { type: "button" }
+          });
+          renderHealthIcon(btn, icon, "dh-icon dh-icon-sm");
+          const lbl = btn.createSpan({ text: label });
+          btn.onclick = onClick;
+          aiControls.push({ action, btn, lbl, defaultLabel: label });
+        };
+
+        addAiBtn(
+          "check",
+          "sparkles",
+          rec.kind === "workout" ? "Проверить" : "Проверить день отдыха (ИИ)",
+          "",
+          () => runAiCheck()
+        );
+
+        if (rec.kind === "workout") {
+          addAiBtn(
+            "easier",
+            "minus",
+            "Легче",
+            rec.aiAdjusted?.direction === "easier" ? "is-active" : "",
+            () => runAiAdjust("easier")
+          );
+          addAiBtn(
+            "harder",
+            "plus",
+            "Сложнее",
+            rec.aiAdjusted?.direction === "harder" ? "is-active" : "",
+            () => runAiAdjust("harder")
+          );
+          if (rec.aiAdjusted) {
+            addAiBtn("reset", "rotate-ccw", "Сбросить", "is-reset", () => {
+              advAiPlans.delete(basePlanSig);
+              advAiCache.delete(checkSig);
+              renderWorkoutInsights();
+            });
+          }
+        }
+
+        const renderAiUi = () => {
+          aiSlot.replaceChildren();
+          const st = advAiCache.get(checkSig);
+          const isLoading = Boolean(st?.loading);
+          aiControls.forEach(c => {
+            c.btn.disabled = isLoading;
+            c.lbl.textContent = isLoading && st.loadingAction === c.action ? "Думаю…" : c.defaultLabel;
+          });
+          if (!st || isLoading) return;
+
+          const boxCls = !st.ok ? " is-err" : st.verdict === "warn" ? " is-warn" : " is-ok";
+          const box = aiSlot.createDiv({ cls: "dh-adv-ai-box" + boxCls });
+          const head = box.createDiv({ cls: "dh-adv-ai-head" });
+          const statusEl = head.createSpan({
+            cls: "dh-adv-ai-status",
+            attr: st.model ? { title: `Модель: ${st.model}` } : {}
+          });
+          const stIcon = !st.ok ? "alert-circle" : st.verdict === "warn" ? "alert-triangle" : "check-circle";
+          renderHealthIcon(statusEl, stIcon, "dh-icon dh-icon-sm");
+          statusEl.createSpan({
+            text: !st.ok ? "Ошибка ИИ" : st.verdict === "warn" ? "Есть замечание" : "План выглядит ок"
+          });
+
+          const tools = head.createDiv({ cls: "dh-adv-ai-tools" });
+          const retryBtn = tools.createEl("button", {
+            cls: "dh-adv-ai-mini-btn",
+            attr: { type: "button", title: "Повторить проверку" }
+          });
+          renderHealthIcon(retryBtn, "refresh-cw", "dh-icon dh-icon-sm");
+          retryBtn.onclick = () => runAiCheck();
+
+          const closeBtn = tools.createEl("button", {
+            cls: "dh-adv-ai-mini-btn",
+            attr: { type: "button", title: "Скрыть" }
+          });
+          renderHealthIcon(closeBtn, "x", "dh-icon dh-icon-sm");
+          closeBtn.onclick = () => {
+            advAiCache.delete(checkSig);
+            renderAiUi();
+          };
+
+          const linesWrap = box.createDiv({ cls: "dh-adv-ai-lines" });
+          if (!st.ok) {
+            linesWrap.createDiv({ text: st.error || "Неизвестная ошибка." });
+          } else {
+            (st.lines || []).forEach(line => {
+              linesWrap.createDiv({ text: line });
+            });
+          }
+        };
+
+        renderAiUi();
       }
     }
 
@@ -7659,6 +8217,171 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
   wiPanel.ontoggle = () => persistWiState();
   renderWorkoutInsights();
   sharedCtx?.onGoalChange(() => renderWorkoutInsights());
+
+  // ========================================================
+  // ОСТРОВ: РАЗБОР НЕДЕЛИ (ИИ-АНАЛИЗ НА СТЫКЕ ПИТАНИЯ, ВЕСА И ТРЕНИРОВОК)
+  // ========================================================
+  const AI_WEEKLY_STORAGE_KEY = "dh-health-ai-weekly-v1";
+  const aiWeeklyState = (() => {
+    try {
+      const raw = localStorage.getItem(AI_WEEKLY_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch { return {}; }
+  })();
+  const persistAiWeeklyState = () => {
+    try { localStorage.setItem(AI_WEEKLY_STORAGE_KEY, JSON.stringify(aiWeeklyState)); } catch {}
+  };
+
+  let aiWeeklyLoading = false;
+  let aiWeeklyError = "";
+
+  const aiRevPanel = insightsLayout.createEl("details", {
+    cls: "dh-dyn-panel dh-ai-review-panel",
+    attr: { style: "--dh-block-accent: var(--color-purple, #8b8dff);" }
+  });
+  aiRevPanel.open = aiWeeklyState.open === true;
+
+  const aiRevSummary = aiRevPanel.createEl("summary", { cls: "dh-dyn-summary" });
+  const aiRevTitleWrap = aiRevSummary.createDiv({ cls: "dh-dyn-summary-title" });
+  aiRevTitleWrap.createSpan({ cls: "dh-dyn-chevron", text: "▶" });
+  renderHealthIcon(aiRevTitleWrap, "sparkles", "dh-icon dh-icon-title");
+  aiRevTitleWrap.createSpan({ text: "Разбор недели" });
+  aiRevTitleWrap.createSpan({ cls: "dh-ai-pill-tag", text: "ИИ · мнение" });
+  const aiRevMeta = aiRevSummary.createSpan({ cls: "dh-dyn-summary-meta" });
+  const aiRevBody = aiRevPanel.createDiv({ cls: "dh-dyn-body" });
+
+  const buildWeeklyDigestText = () => {
+    const mode = sharedCtx?.goalConfig?.mode || "maintain";
+    const modeLabel = HEALTH_GOAL_META[mode]?.label || mode;
+    const nut = sharedCtx?.nutritionDigest14 || null;
+    const tdee = sharedCtx?.tdeeInfo || null;
+    const bw = sharedCtx?.lastWeightKg;
+
+    const lines = [];
+    const weightTrend = tdee?.weeklyDeltaKg != null
+      ? `${tdee.weeklyDeltaKg > 0 ? "+" : ""}${fmt(tdee.weeklyDeltaKg)} кг/нед`
+      : "нет тренда";
+    lines.push(`Режим: ${modeLabel}. Вес: ${bw ? fmt(bw) + " кг" : "—"} (тренд: ${weightTrend}, TDEE: ${tdee?.tdee || "—"} ккал).`);
+
+    if (nut && nut.daysCals > 0) {
+      lines.push(
+        `Питание за 14 дн. (${nut.daysCals} дн.): ` +
+        `ккал ${nut.avgKcal ?? "—"}/${nut.targetKcal ?? "—"}, ` +
+        `Б ${nut.avgProt ?? "—"}/${nut.targetProt ?? "—"} г, ` +
+        `Ж ${nut.avgFat ?? "—"}/≤${nut.targetFatMax ?? "—"} г, ` +
+        `У ${nut.avgCarb ?? "—"}/${nut.targetCarb ?? "—"} г, ` +
+        `вода ${nut.avgWater ?? "—"}/${nut.waterGoal ?? "—"} мл.`
+      );
+      const extraNut = [];
+      if (nut.baseShare != null) extraNut.push(`база ${nut.baseShare}% (снеки ~${nut.treatKcalPerDay || 0} ккал/д)`);
+      if (nut.weekendCalDiff != null && Math.abs(nut.weekendCalDiff) >= 180) {
+        extraNut.push(`выходные ${nut.weekendCalDiff > 0 ? "+" : ""}${nut.weekendCalDiff} ккал к будням`);
+      }
+      if (nut.workoutCarbDiff != null && Math.abs(nut.workoutCarbDiff) >= 20) {
+        extraNut.push(`углеводы в дни тренировок ${nut.workoutCarbDiff > 0 ? "+" : ""}${nut.workoutCarbDiff} г к отдыху`);
+      }
+      if (extraNut.length) lines.push(`Паттерны питания: ${extraNut.join("; ")}.`);
+    } else {
+      lines.push("Питание за 14 дн.: данных мало или нет.");
+    }
+
+    const recent14Sess = advisorData.sessions.filter(s => s.daysAgo >= 0 && s.daysAgo <= 14);
+    const strengthCount = recent14Sess.filter(s => s.hasStrength).length;
+    const cardioCount = recent14Sess.filter(s => s.hitCardio).length;
+    const diffs = recent14Sess.map(s => s.difficulty).filter(d => d != null);
+    const avgDiff = diffs.length ? fmt(Math.round(average(diffs) * 10) / 10) : "—";
+    lines.push(`Тренировки за 14 дн.: силовых ${strengthCount}, кардио ${cardioCount}, ср. сложность ${avgDiff}/5.`);
+
+    const volParts = HEALTH_MUSCLE_GROUPS.map(m => {
+      const v = Math.round((advisorData.vol14[m] || 0) * 10) / 10;
+      const d = Math.round((advisorData.directVol14[m] || 0) * 10) / 10;
+      const t = HEALTH_MUSCLE_TARGETS[m];
+      return `${m} ${fmt(v)} (норма ${t.min}–${t.max}${v > 0 && d === 0 ? ", косв." : ""})`;
+    });
+    lines.push(`Объём мышц (эфф. подх./нед.): ${volParts.join(", ")}.`);
+
+    const statusRu = { growth: "рост", plateau: "плато", drop: "спад", steady: "ровно" };
+    const exLines = advisorData.exercises
+      .filter(e => e.role === "strength" && e.recent90Count >= 2 && e.tiers.length > 0)
+      .slice(0, 8)
+      .map(e => {
+        const lastT = [...e.tiers].sort((a, b) => a.daysSince - b.daysSince)[0];
+        return `${e.displayName} (${lastT.label}): ${statusRu[lastT.status] || lastT.status}, лучш. ${fmt(lastT.lastFresh.best)}, ${lastT.daysSince} дн. назад`;
+      });
+    if (exLines.length) lines.push(`Динамика упражнений: ${exLines.join("; ")}.`);
+
+    return lines.join("\n");
+  };
+
+  const renderAiWeeklyPanel = () => {
+    aiRevMeta.textContent = aiWeeklyState.updatedLabel ? `${aiWeeklyState.updatedLabel} · 14 дн.` : "по запросу";
+    aiRevBody.replaceChildren();
+
+    const top = aiRevBody.createDiv({ cls: "dh-ai-review-top" });
+    top.createSpan({
+      cls: "dh-ai-review-sub",
+      text: "Сводка за 14 дн.: питание, вес, объём мышц и прогресс"
+    });
+
+    const runBtn = top.createEl("button", {
+      cls: "dh-ai-review-run-btn",
+      attr: { type: "button" }
+    });
+    runBtn.disabled = aiWeeklyLoading;
+    renderHealthIcon(runBtn, aiWeeklyLoading ? "loader" : (aiWeeklyState.items?.length ? "refresh-cw" : "sparkles"), "dh-icon dh-icon-sm");
+    runBtn.createSpan({
+      text: aiWeeklyLoading ? "Анализирую…" : (aiWeeklyState.items?.length ? "Обновить разбор" : "Сделать разбор")
+    });
+    runBtn.onclick = async () => {
+      if (aiWeeklyLoading) return;
+      aiWeeklyLoading = true;
+      aiWeeklyError = "";
+      renderAiWeeklyPanel();
+      const res = await askOpenRouterWeeklyReview(buildWeeklyDigestText());
+      aiWeeklyLoading = false;
+      if (!res.ok) {
+        aiWeeklyError = res.error || "Ошибка запроса.";
+      } else {
+        const now = new Date();
+        const pad2 = n => String(n).padStart(2, "0");
+        aiWeeklyState.items = res.items;
+        aiWeeklyState.model = res.model;
+        aiWeeklyState.updatedLabel = `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)}`;
+        aiWeeklyState.updatedFull = `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+        persistAiWeeklyState();
+      }
+      if (aiRevBody.isConnected) renderAiWeeklyPanel();
+    };
+
+    if (aiWeeklyError) {
+      const errBox = aiRevBody.createDiv({ cls: "dh-adv-ai-box is-err" });
+      errBox.createDiv({ cls: "dh-adv-ai-lines", text: aiWeeklyError });
+    }
+
+    if (Array.isArray(aiWeeklyState.items) && aiWeeklyState.items.length > 0) {
+      const list = aiRevBody.createDiv({ cls: "dh-ai-review-list" });
+      aiWeeklyState.items.forEach(item => {
+        const row = list.createDiv({ cls: `dh-ai-review-row is-${item.kind || "info"}` });
+        row.createSpan({ cls: "dh-ai-review-tag", text: item.tag || "Заметка" });
+        row.createDiv({ cls: "dh-ai-review-text", text: item.text });
+      });
+      const footParts = ["Оценка ИИ"];
+      if (aiWeeklyState.updatedFull) footParts.push(aiWeeklyState.updatedFull);
+      if (aiWeeklyState.model) footParts.push(aiWeeklyState.model);
+      aiRevBody.createDiv({ cls: "dh-ai-review-foot", text: footParts.join(" · ") });
+    } else if (!aiWeeklyLoading && !aiWeeklyError) {
+      aiRevBody.createDiv({
+        cls: "dh-ai-review-empty",
+        text: "Нажми «Сделать разбор», чтобы получить короткую сводку узких мест за 14 дней."
+      });
+    }
+  };
+
+  aiRevPanel.ontoggle = () => {
+    aiWeeklyState.open = aiRevPanel.open;
+    persistAiWeeklyState();
+  };
+  renderAiWeeklyPanel();
 
   const DEFAULT_RECORD_EXERCISES = new Set([
     "выходы силой",
