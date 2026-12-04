@@ -255,6 +255,1221 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
   });
 }
 
+
+// ========================================================
+// 3. ОСТРОВ «БЫСТРЫЙ ДОСТУП» (ЗАКРЕПЛЁННЫЕ ЗАМЕТКИ, СИНХРОН В _system/home-pins.md)
+// ========================================================
+{
+  const PINS_FILE_PATH = "_system/home-pins.md";
+  const PINS_LEGACY_PATH = "_system/home-pins.json";
+  const PIN_COLORS = [
+    { id: "accent", label: "Акцент", css: "var(--interactive-accent)" },
+    { id: "blue", label: "Синий", css: "var(--color-blue, #599ed6)" },
+    { id: "cyan", label: "Бирюзовый", css: "var(--color-cyan, #69b5aa)" },
+    { id: "green", label: "Зелёный", css: "var(--color-green, #4aab80)" },
+    { id: "orange", label: "Оранжевый", css: "var(--color-orange, #e5a158)" },
+    { id: "purple", label: "Фиолетовый", css: "var(--color-purple, #9c83e8)" },
+    { id: "red", label: "Красный", css: "var(--color-red, #d85b57)" }
+  ];
+  const colorById = id => (PIN_COLORS.find(c => c.id === id) || PIN_COLORS[0]).css;
+
+  if (!window.__dhHomePinsState) {
+    window.__dhHomePinsState = {
+      loaded: false,
+      loading: false,
+      items: [],
+      groupOrder: [],
+      collapsed: false,
+      editMode: false,
+      formOpen: false,
+      editingId: null,
+      activeGroup: "all",
+      draftColor: "accent",
+      lastWrittenContent: null,
+      saveQueue: Promise.resolve()
+    };
+  }
+  const pinState = window.__dhHomePinsState;
+  if (typeof pinState.collapsed !== "boolean") pinState.collapsed = false;
+  if (!Array.isArray(pinState.groupOrder)) pinState.groupOrder = [];
+  if (!pinState.saveQueue) pinState.saveQueue = Promise.resolve();
+
+  function serializePins(items, groupOrder) {
+    const json = JSON.stringify({ version: 1, items, groupOrder }, null, 2);
+    return `---\ntype: home-pins-data\n---\n\n\`\`\`json\n${json}\n\`\`\`\n`;
+  }
+
+  function parsePins(raw) {
+    const fenced = raw.match(/```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```/i);
+    const jsonText = (fenced?.[1] ?? raw).trim();
+    return JSON.parse(jsonText);
+  }
+
+  async function readVaultText(path) {
+    const file = app.vault.getAbstractFileByPath(path);
+    if (file && typeof file.extension === "string") {
+      return await app.vault.read(file);
+    }
+    if (await app.vault.adapter.exists(path)) {
+      return await app.vault.adapter.read(path);
+    }
+    return null;
+  }
+
+  async function ensurePinsFolder() {
+    const parts = PINS_FILE_PATH.split("/");
+    parts.pop();
+    let acc = "";
+    for (const part of parts) {
+      acc = acc ? `${acc}/${part}` : part;
+      const existing = app.vault.getAbstractFileByPath(acc);
+      if (!existing && !(await app.vault.adapter.exists(acc))) {
+        try {
+          await app.vault.createFolder(acc);
+        } catch {}
+      }
+    }
+  }
+
+  function persistPins() {
+    const serialized = serializePins(pinState.items, pinState.groupOrder);
+    pinState.lastWrittenContent = serialized;
+    pinState.saveQueue = pinState.saveQueue
+      .catch(() => {})
+      .then(async () => {
+        await ensurePinsFolder();
+        const existing = app.vault.getAbstractFileByPath(PINS_FILE_PATH);
+        if (existing && typeof existing.extension === "string") {
+          await app.vault.modify(existing, serialized);
+        } else if (await app.vault.adapter.exists(PINS_FILE_PATH)) {
+          await app.vault.adapter.write(PINS_FILE_PATH, serialized);
+        } else {
+          try {
+            await app.vault.create(PINS_FILE_PATH, serialized);
+          } catch {
+            await app.vault.adapter.write(PINS_FILE_PATH, serialized);
+          }
+        }
+      })
+      .catch(err => {
+        notify("Не удалось сохранить закладки: " + (err?.message || err));
+      });
+    return pinState.saveQueue;
+  }
+
+  async function loadPins(isExternal = false) {
+    if (pinState.loading) return;
+    pinState.loading = true;
+    try {
+      if (isExternal) {
+        await pinState.saveQueue;
+      }
+      const raw = await readVaultText(PINS_FILE_PATH);
+      if (raw !== null) {
+        if (isExternal && raw === pinState.lastWrittenContent) return;
+        const parsed = parsePins(raw);
+        pinState.items = Array.isArray(parsed?.items) ? parsed.items : [];
+        pinState.groupOrder = Array.isArray(parsed?.groupOrder) ? parsed.groupOrder : [];
+        pinState.lastWrittenContent = raw;
+        scheduleHomeRender(30);
+        return;
+      }
+
+      if (!isExternal) {
+        const legacyRaw = await readVaultText(PINS_LEGACY_PATH);
+        if (legacyRaw !== null) {
+          const parsed = parsePins(legacyRaw);
+          pinState.items = Array.isArray(parsed?.items) ? parsed.items : [];
+          pinState.groupOrder = Array.isArray(parsed?.groupOrder) ? parsed.groupOrder : [];
+          await persistPins();
+          notify("Быстрый доступ: закладки перенесены в .md для синхронизации");
+          scheduleHomeRender(30);
+        }
+      }
+    } catch (err) {
+      console.log("[Home Pins] Load error:", err);
+    } finally {
+      pinState.loaded = true;
+      pinState.loading = false;
+    }
+  }
+
+  pinState.reloadExternal = () => { void loadPins(true); };
+
+  if (!pinState.loaded && !pinState.loading) {
+    void loadPins(false);
+  }
+
+  const root = dv.container.createDiv({
+    cls: "dh dh-pins-island" + (pinState.collapsed ? " is-collapsed" : "")
+  });
+
+  const pinStyle = root.createEl("style");
+  pinStyle.textContent = `
+  /* === Остров «Быстрый доступ» (Velocity 2.1.0) === */
+  .dashboard-home .dh-pins-island {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: calc(var(--vl-layout-padding, 8px) * 2) calc(var(--vl-layout-padding, 8px) * 2 + 2px);
+    margin: 0 0 26px 0 !important;
+    border: none !important;
+    border-radius: calc(var(--radius-ml, 14px) + 2px) !important;
+    background: var(--trans-faint-05, var(--background-secondary)) !important;
+    box-shadow:
+      var(--glass-base-m, none),
+      0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)),
+      var(--shadow-setting-items, 0 4px 12px rgba(0, 0, 0, 0.1)) !important;
+    -electron-corner-smoothing: var(--corner-smoothing, 60%);
+    box-sizing: border-box;
+  }
+  .dashboard-home .dh-pins-island * {
+    box-sizing: border-box;
+  }
+  .dashboard-home .dh-pins-island button.dhp-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    contain: content;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--text-normal);
+    font-family: var(--font-interface);
+    font-size: 0.8rem;
+    font-weight: var(--font-semi-medium, 500);
+    line-height: 1.2;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    -electron-corner-smoothing: var(--corner-smoothing, 60%);
+    transition:
+      background-color var(--anim-super-smooth, 75ms ease-out),
+      color var(--anim-super-smooth, 75ms ease-out),
+      box-shadow var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1)),
+      filter var(--anim-super-smooth, 75ms ease-out);
+  }
+  .dashboard-home .dh-pins-island.is-collapsed {
+    gap: 0;
+  }
+  .dashboard-home .dhp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--trans-faint-20, var(--background-modifier-border));
+  }
+  .dashboard-home .dh-pins-island.is-collapsed .dhp-head {
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+  .dashboard-home .dhp-head-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dashboard-home .dh-pins-island button.dhp-collapse-btn {
+    min-height: 28px;
+    padding: 0 6px 0 2px;
+    border-radius: var(--radius-s, 8px);
+    gap: 7px;
+  }
+  .dashboard-home .dh-pins-island button.dhp-collapse-btn:hover {
+    background: var(--background-modifier-hover);
+  }
+  .dashboard-home .dhp-chevron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--icon-color, var(--text-muted));
+    transition: transform var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1));
+  }
+  .dashboard-home .dh-pins-island.is-collapsed .dhp-chevron {
+    transform: rotate(-90deg);
+  }
+  .dashboard-home .dhp-title {
+    font-size: 0.98rem;
+    font-weight: var(--font-semibold, 600);
+    font-variation-settings: "opsz" 24;
+    letter-spacing: -0.01em;
+    color: var(--color-base-100, var(--text-normal));
+  }
+  .dashboard-home .dhp-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: var(--pill-radius, var(--radius-l, 18px));
+    background: var(--background-primary);
+    box-shadow: 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border));
+    font-size: 0.74rem;
+    font-weight: var(--font-semibold, 600);
+    font-variant-numeric: tabular-nums;
+    color: var(--icon-color, var(--text-muted));
+    text-box-trim: trim-both;
+    text-box-edge: cap alphabetic;
+  }
+  .dashboard-home .dhp-head-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dashboard-home .dh-pins-island button.dhp-action-btn {
+    height: 28px;
+    padding: 0 10px;
+    border-radius: var(--radius-s, 8px);
+    color: var(--icon-color, var(--text-muted));
+    text-box-trim: trim-both;
+    text-box-edge: cap alphabetic;
+  }
+  .dashboard-home .dh-pins-island button.dhp-action-btn:hover,
+  .dashboard-home .dh-pins-island button.dhp-action-btn.is-active {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+  }
+  .dashboard-home .dh-pins-island button.dhp-icon-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-xxl, 22px);
+    color: var(--control-icon-color, var(--icon-color, var(--text-muted)));
+    flex-shrink: 0;
+  }
+  .dashboard-home .dh-pins-island button.dhp-icon-btn:hover,
+  .dashboard-home .dh-pins-island button.dhp-icon-btn.is-active {
+    background: var(--control-icon-background, var(--background-modifier-hover));
+    color: var(--text-normal);
+    box-shadow: var(--control-icon-shadow, none);
+  }
+  .dashboard-home .dh-pins-island button.dhp-icon-btn.is-danger:hover {
+    color: var(--color-red, #d85b57);
+  }
+
+  /* Фильтр по группам */
+  .dashboard-home .dhp-groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .dashboard-home .dh-pins-island button.dhp-chip {
+    height: 26px;
+    padding: 0 10px;
+    border-radius: var(--pill-radius, var(--radius-l, 18px));
+    background: transparent;
+    color: var(--icon-color, var(--text-muted));
+    font-size: 0.77rem;
+    box-shadow: none;
+    text-box-trim: trim-both;
+    text-box-edge: cap alphabetic;
+  }
+  .dashboard-home .dh-pins-island button.dhp-chip:hover {
+    background: var(--trans-faint-10, var(--background-modifier-hover));
+    color: var(--text-normal);
+  }
+  .dashboard-home .dh-pins-island button.dhp-chip.is-active {
+    background: var(--color-accent-4, var(--background-modifier-active-hover));
+    color: var(--color-accent-1, var(--text-accent));
+    box-shadow:
+      var(--glass-base, none),
+      inset 0 0 0 1px var(--color-accent-3, var(--interactive-accent));
+  }
+  .dashboard-home .dhp-chip-count {
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.6;
+  }
+  .dashboard-home .dh-pins-island button.dhp-chip.is-active .dhp-chip-count {
+    opacity: 0.85;
+  }
+  .dashboard-home .dh-pins-island button.dhp-chip.is-draggable {
+    cursor: grab;
+  }
+  .dashboard-home .dh-pins-island button.dhp-chip.is-dragging {
+    opacity: 0.45;
+    cursor: grabbing;
+  }
+  .dashboard-home .dh-pins-island button.dhp-chip.is-drag-over-left {
+    box-shadow:
+      inset 2px 0 0 0 var(--interactive-accent),
+      0 0 0 0.5px var(--color-accent-3, var(--interactive-accent));
+  }
+  .dashboard-home .dh-pins-island button.dhp-chip.is-drag-over-right {
+    box-shadow:
+      inset -2px 0 0 0 var(--interactive-accent),
+      0 0 0 0.5px var(--color-accent-3, var(--interactive-accent));
+  }
+  .dashboard-home .dhp-group-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .dashboard-home .dh-pins-island button.dhp-group-move {
+    width: 20px;
+    height: 24px;
+    border-radius: var(--radius-xs, 6px);
+    color: var(--text-faint);
+    font-size: 0.85rem;
+  }
+  .dashboard-home .dh-pins-island button.dhp-group-move:hover {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+  }
+
+  /* Сетка карточек */
+  .dashboard-home .dhp-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  @media (max-width: 900px) {
+    .dashboard-home .dhp-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .dashboard-home .dh-pins-island button.dhp-add-tile {
+    min-height: 38px;
+    border: 1px dashed var(--trans-faint-40, var(--background-modifier-border)) !important;
+    border-radius: var(--radius-s, 8px);
+    color: var(--text-muted);
+    font-size: 0.83rem;
+  }
+  .dashboard-home .dh-pins-island button.dhp-add-tile:hover,
+  .dashboard-home .dh-pins-island button.dhp-add-tile.is-active {
+    color: var(--text-normal);
+    background: var(--background-modifier-hover);
+  }
+  .dashboard-home .dhp-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: auto;
+    min-height: 38px;
+    padding: 5px 10px;
+    border-radius: var(--radius-s, 8px);
+    background: var(--background-primary);
+    box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
+    cursor: pointer;
+    -electron-corner-smoothing: var(--corner-smoothing, 60%);
+    transition:
+      background-color var(--anim-super-smooth, 75ms ease-out),
+      box-shadow var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1));
+  }
+  .dashboard-home .dhp-card:hover {
+    background: color-mix(in oklab, var(--pin-color, var(--interactive-accent)) 6%, var(--background-primary));
+    box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--pin-color, var(--interactive-accent)) 45%, var(--trans-faint-30, var(--background-modifier-border)));
+  }
+  .dashboard-home .dhp-card-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .dashboard-home .dhp-card-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--pin-color, var(--interactive-accent));
+    flex-shrink: 0;
+  }
+  .dashboard-home .dhp-card-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-width: 0;
+  }
+  .dashboard-home .dhp-card-sub {
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  .dashboard-home .dhp-cell > .dhp-card {
+    flex: 1 1 auto;
+  }
+  .dashboard-home .dhp-cell {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .dashboard-home .dhp-cell.is-editing {
+    border-radius: var(--radius-s, 8px);
+    background: var(--background-primary);
+    box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
+    overflow: hidden;
+  }
+  .dashboard-home .dhp-cell.is-editing .dhp-card {
+    border-radius: 0;
+    box-shadow: none;
+    cursor: default;
+  }
+  .dashboard-home .dhp-card-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 2px 6px;
+    border-top: 1px solid var(--trans-faint-20, var(--background-modifier-border));
+    background: var(--trans-faint-05, var(--background-secondary));
+  }
+  .dashboard-home .dhp-tools-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .dashboard-home .dhp-group-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+    min-width: 0;
+  }
+  .dashboard-home .dh-pins-island select.dhp-select {
+    width: 100%;
+    min-width: 0;
+    height: 34px;
+    padding: 0 8px;
+    border: none;
+    border-radius: var(--input-radius, var(--radius-s, 8px));
+    background: var(--trans-faint-05, var(--background-secondary));
+    color: var(--text-normal);
+    color-scheme: dark;
+    font-family: var(--font-interface);
+    font-size: 0.8rem;
+    text-overflow: ellipsis;
+    box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-30, var(--background-modifier-border)));
+  }
+  .dashboard-home .dh-pins-island select.dhp-select option {
+    background: var(--background-secondary-alt, var(--background-primary));
+    color: var(--text-normal);
+    font-size: 0.85rem;
+  }
+  .dashboard-home .dhp-card-title {
+    font-size: 0.83rem;
+    font-weight: var(--font-semi-medium, 500);
+    line-height: 1.3;
+    color: var(--color-base-100, var(--text-normal));
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .dashboard-home .dhp-card-sub {
+    font-size: 0.7rem;
+    color: var(--text-faint);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dashboard-home .dhp-card-arrow {
+    font-size: 0.72rem;
+    color: var(--text-faint);
+    opacity: 0;
+    flex-shrink: 0;
+    transition: opacity var(--anim-super-smooth, 75ms ease-out);
+  }
+  .dashboard-home .dhp-card:hover .dhp-card-arrow {
+    opacity: 0.75;
+  }
+  body.is-mobile .dashboard-home .dhp-card,
+  body.is-tablet .dashboard-home .dhp-card {
+    height: auto;
+    min-height: 42px;
+    padding: 6px 12px;
+  }
+
+  /* Форма добавления / редактирования */
+  .dashboard-home .dhp-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: var(--radius-sm, 10px);
+    background: var(--background-primary);
+    box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)));
+    -electron-corner-smoothing: var(--corner-smoothing, 60%);
+  }
+  .dashboard-home .dhp-form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .dashboard-home .dhp-form-row-meta {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 8px;
+  }
+  .dashboard-home .dhp-suggest-wrap {
+    position: relative;
+  }
+  .dashboard-home .dh-pins-island input.dhp-input {
+    width: 100% !important;
+    height: 34px !important;
+    padding: 0 11px !important;
+    border: none !important;
+    outline: none !important;
+    border-radius: var(--input-radius, var(--radius-s, 8px)) !important;
+    background: var(--trans-faint-05, var(--background-secondary)) !important;
+    color: var(--text-normal) !important;
+    font-family: var(--font-interface);
+    font-size: 0.84rem !important;
+    box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-30, var(--background-modifier-border))) !important;
+    transition: box-shadow var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1));
+  }
+  .dashboard-home .dh-pins-island input.dhp-input:focus {
+    box-shadow: var(--shadow-input-active, 0 0 0 2.5px var(--interactive-accent)) !important;
+  }
+  .dashboard-home .dh-pins-island input.dhp-input::placeholder {
+    color: var(--text-faint);
+  }
+  .dashboard-home .dhp-suggest-list {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 30;
+    max-height: 210px;
+    overflow-y: auto;
+    scrollbar-width: none;
+    padding: 4px;
+    border-radius: var(--menu-radius, var(--radius-m, 12px));
+    background: var(--modal-small-background, var(--background-primary-alt, var(--background-secondary)));
+    backdrop-filter: var(--blur-m, blur(12px));
+    -webkit-backdrop-filter: var(--blur-m, blur(12px));
+    border: 1px solid var(--menu-border-color, var(--trans-faint-30, var(--background-modifier-border)));
+    box-shadow: var(--glass-base-l, none), var(--menu-shadow, 0 10px 28px rgba(0, 0, 0, 0.28));
+  }
+  .dashboard-home .dhp-suggest-list::-webkit-scrollbar {
+    display: none;
+  }
+  .dashboard-home .dhp-suggest-item {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 7px 10px;
+    border-radius: var(--radius-xs, 6px);
+    cursor: pointer;
+  }
+  .dashboard-home .dhp-suggest-item:hover {
+    background: var(--background-modifier-hover);
+  }
+  .dashboard-home .dhp-suggest-name {
+    font-size: 0.83rem;
+    font-weight: var(--font-semi-medium, 500);
+    color: var(--text-normal);
+  }
+  .dashboard-home .dhp-suggest-path {
+    font-size: 0.72rem;
+    color: var(--text-faint);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dashboard-home .dhp-colors {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 2px;
+  }
+  .dashboard-home .dh-pins-island button.dhp-swatch {
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    background: var(--swatch-color);
+    opacity: 0.72;
+  }
+  .dashboard-home .dh-pins-island button.dhp-swatch:hover {
+    opacity: 1;
+  }
+  .dashboard-home .dh-pins-island button.dhp-swatch.is-active {
+    opacity: 1;
+    box-shadow: 0 0 0 2px var(--background-primary), 0 0 0 3.5px var(--swatch-color);
+  }
+  .dashboard-home .dhp-form-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .dashboard-home .dh-pins-island button.dhp-btn-normal {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: var(--radius-s, 8px);
+    background: var(--interactive-normal);
+    color: var(--text-normal);
+    text-box-trim: trim-both;
+    text-box-edge: cap alphabetic;
+  }
+  .dashboard-home .dh-pins-island button.dhp-btn-normal:hover {
+    background: var(--interactive-hover);
+  }
+  .dashboard-home .dh-pins-island button.dhp-btn-cta {
+    height: 30px;
+    padding: 0 14px;
+    border-radius: var(--radius-s, 8px);
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
+    box-shadow: var(--shadow-button, none);
+    text-box-trim: trim-both;
+    text-box-edge: cap alphabetic;
+  }
+  .dashboard-home .dh-pins-island button.dhp-btn-cta:hover {
+    filter: brightness(1.0625);
+  }
+  .dashboard-home .dhp-empty {
+    padding: 12px 14px;
+    border-radius: var(--radius-sm, 10px);
+    background: var(--background-primary);
+    box-shadow: inset 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border));
+    font-size: 0.82rem;
+    color: var(--text-faint);
+  }
+
+  @media (max-width: 620px) {
+    .dashboard-home .dhp-form-row,
+    .dashboard-home .dhp-form-row-meta {
+      grid-template-columns: 1fr;
+    }
+  }
+  body.is-mobile .dashboard-home .dh-pins-island input.dhp-input,
+  body.is-tablet .dashboard-home .dh-pins-island input.dhp-input {
+    height: 38px !important;
+  }
+  body.is-mobile .dashboard-home .dh-pins-island button.dhp-collapse-btn,
+  body.is-tablet .dashboard-home .dh-pins-island button.dhp-collapse-btn,
+  body.is-mobile .dashboard-home .dh-pins-island button.dhp-action-btn,
+  body.is-tablet .dashboard-home .dh-pins-island button.dhp-action-btn,
+  body.is-mobile .dashboard-home .dh-pins-island button.dhp-btn-normal,
+  body.is-tablet .dashboard-home .dh-pins-island button.dhp-btn-normal,
+  body.is-mobile .dashboard-home .dh-pins-island button.dhp-btn-cta,
+  body.is-tablet .dashboard-home .dh-pins-island button.dhp-btn-cta,
+  body.is-mobile .dashboard-home .dh-pins-island button.dhp-chip,
+  body.is-tablet .dashboard-home .dh-pins-island button.dhp-chip {
+    height: 36px;
+  }
+  body.is-mobile .dashboard-home .dh-pins-island button.dhp-icon-btn,
+  body.is-tablet .dashboard-home .dh-pins-island button.dhp-icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+  body.is-mobile .dashboard-home .dh-pins-island button.dhp-swatch,
+  body.is-tablet .dashboard-home .dh-pins-island button.dhp-swatch {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* === Phone only (Быстрый доступ) === */
+  body.is-phone .dashboard-home .dh-pins-island {
+    padding: 12px;
+    margin: 0 0 18px 0 !important;
+  }
+  body.is-phone .dashboard-home .dhp-head {
+    gap: 8px;
+  }
+  body.is-phone .dashboard-home .dhp-grid {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  body.is-phone .dashboard-home .dhp-form {
+    padding: 10px;
+  }
+  body.is-phone .dashboard-home .dhp-form-row,
+  body.is-phone .dashboard-home .dhp-form-row-meta {
+    grid-template-columns: 1fr;
+  }
+  body.is-phone .dashboard-home .dh-pins-island input.dhp-input {
+    height: 40px !important;
+    font-size: 16px !important;
+  }
+  body.is-phone .dashboard-home .dhp-colors {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 2px 0;
+  }
+  body.is-phone .dashboard-home .dhp-form-footer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  body.is-phone .dashboard-home .dh-pins-island button.dhp-btn-normal,
+  body.is-phone .dashboard-home .dh-pins-island button.dhp-btn-cta {
+    width: 100%;
+    height: 40px;
+  }
+  `;
+
+  // --- Шапка ---
+  const head = root.createDiv({ cls: "dhp-head" });
+  const headLeft = head.createDiv({ cls: "dhp-head-left" });
+  const collapseBtn = headLeft.createEl("button", {
+    cls: "dhp-btn dhp-collapse-btn",
+    attr: {
+      type: "button",
+      "aria-expanded": String(!pinState.collapsed),
+      title: pinState.collapsed ? "Развернуть «Быстрый доступ»" : "Свернуть «Быстрый доступ»"
+    }
+  });
+  const chevronSpan = collapseBtn.createSpan({ cls: "dhp-chevron" });
+  chevronSpan.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
+  collapseBtn.createSpan({ cls: "dhp-title", text: "Быстрый доступ" });
+  if (pinState.items.length > 0) {
+    collapseBtn.createSpan({ cls: "dhp-count", text: String(pinState.items.length) });
+  }
+  collapseBtn.onclick = () => {
+    pinState.collapsed = !pinState.collapsed;
+    if (pinState.collapsed) {
+      pinState.editMode = false;
+      pinState.formOpen = false;
+      pinState.editingId = null;
+    }
+    renderHomeDashboard();
+  };
+
+  const headActions = head.createDiv({ cls: "dhp-head-actions" });
+
+  if (!pinState.collapsed && pinState.items.length > 0) {
+    const editToggle = headActions.createEl("button", {
+      cls: "dhp-btn dhp-action-btn" + (pinState.editMode ? " is-active" : ""),
+      text: pinState.editMode ? "Готово" : "Изменить",
+      attr: { type: "button" }
+    });
+    editToggle.onclick = () => {
+      pinState.editMode = !pinState.editMode;
+      if (!pinState.editMode) {
+        pinState.formOpen = false;
+        pinState.editingId = null;
+      }
+      renderHomeDashboard();
+    };
+  }
+
+  const addBtnHandler = () => {
+    if (pinState.formOpen && !pinState.editingId) {
+      pinState.formOpen = false;
+    } else {
+      pinState.formOpen = true;
+      pinState.editingId = null;
+      pinState.draftColor = "accent";
+    }
+    renderHomeDashboard();
+  };
+
+  if (!pinState.collapsed) {
+  // --- Форма добавления / редактирования ---
+  if (pinState.formOpen) {
+    const editingItem = pinState.editingId
+      ? pinState.items.find(i => i.id === pinState.editingId) || null
+      : null;
+    if (editingItem) pinState.draftColor = editingItem.color || "accent";
+
+    const form = root.createDiv({ cls: "dhp-form" });
+
+    const row1 = form.createDiv({ cls: "dhp-form-row" });
+
+    const suggestWrap = row1.createDiv({ cls: "dhp-suggest-wrap" });
+    const pathInput = suggestWrap.createEl("input", {
+      cls: "dhp-input",
+      attr: { type: "text", placeholder: "Найти заметку в хранилище…" }
+    });
+    pathInput.value = editingItem?.path || "";
+
+    const titleInput = row1.createEl("input", {
+      cls: "dhp-input",
+      attr: { type: "text", placeholder: "Название на карточке" }
+    });
+    titleInput.value = editingItem?.title || "";
+
+    const suggestList = suggestWrap.createDiv({ cls: "dhp-suggest-list" });
+    suggestList.style.display = "none";
+
+    const updateSuggestions = () => {
+      const q = pathInput.value.trim().toLowerCase();
+      const files = app.vault
+        .getMarkdownFiles()
+        .filter(f => f.path !== PINS_FILE_PATH && f.path !== "_system/values-compass.md");
+      const matches = (q
+        ? files.filter(f =>
+            f.basename.toLowerCase().includes(q) || f.path.toLowerCase().includes(q)
+          )
+        : files
+      )
+        .sort((a, b) => {
+          if (q) {
+            const aStarts = a.basename.toLowerCase().startsWith(q) ? 0 : 1;
+            const bStarts = b.basename.toLowerCase().startsWith(q) ? 0 : 1;
+            if (aStarts !== bStarts) return aStarts - bStarts;
+          }
+          return (b.stat?.mtime || 0) - (a.stat?.mtime || 0);
+        })
+        .slice(0, 6);
+
+      suggestList.replaceChildren();
+      if (matches.length === 0) {
+        suggestList.style.display = "none";
+        return;
+      }
+
+      matches.forEach(file => {
+        const opt = suggestList.createDiv({ cls: "dhp-suggest-item" });
+        opt.createDiv({ cls: "dhp-suggest-name", text: file.basename });
+        opt.createDiv({ cls: "dhp-suggest-path", text: file.path });
+        opt.onmousedown = e => {
+          e.preventDefault();
+          pathInput.value = file.path;
+          if (!titleInput.value.trim()) titleInput.value = file.basename;
+          suggestList.style.display = "none";
+          titleInput.focus();
+        };
+      });
+      suggestList.style.display = "block";
+    };
+
+    pathInput.onfocus = updateSuggestions;
+    pathInput.oninput = updateSuggestions;
+    pathInput.onblur = () => {
+      setTimeout(() => { if (suggestList.isConnected) suggestList.style.display = "none"; }, 120);
+    };
+
+    const row2 = form.createDiv({ cls: "dhp-form-row-meta" });
+    const groupWrap = row2.createDiv({ cls: "dhp-group-wrap" });
+    const groupInput = groupWrap.createEl("input", {
+      cls: "dhp-input",
+      attr: { type: "text", placeholder: "Группа (например: Dev, Учёба)" }
+    });
+    groupInput.value = editingItem?.group || "";
+
+    const existingGroups = [...new Set(pinState.items.map(i => i.group).filter(Boolean))];
+    if (existingGroups.length > 0) {
+      const groupSelect = groupWrap.createEl("select", {
+        cls: "dhp-select",
+        attr: { title: "Выбрать существующую группу", "aria-label": "Выбрать существующую группу" }
+      });
+      groupSelect.createEl("option", { text: "Выбрать…", attr: { value: "" } });
+      existingGroups.forEach(g => groupSelect.createEl("option", { text: g, attr: { value: g } }));
+      groupSelect.value = existingGroups.includes(groupInput.value) ? groupInput.value : "";
+      groupSelect.onchange = () => {
+        if (groupSelect.value) groupInput.value = groupSelect.value;
+      };
+      groupInput.oninput = () => {
+        groupSelect.value = existingGroups.includes(groupInput.value.trim()) ? groupInput.value.trim() : "";
+      };
+    }
+
+    const colorsWrap = row2.createDiv({ cls: "dhp-colors" });
+    PIN_COLORS.forEach(col => {
+      const sw = colorsWrap.createEl("button", {
+        cls: "dhp-btn dhp-swatch" + (pinState.draftColor === col.id ? " is-active" : ""),
+        attr: { type: "button", title: col.label }
+      });
+      sw.style.setProperty("--swatch-color", col.css);
+      sw.onclick = () => {
+        pinState.draftColor = col.id;
+        colorsWrap.querySelectorAll(".dhp-swatch").forEach(el => el.classList.remove("is-active"));
+        sw.classList.add("is-active");
+      };
+    });
+
+    const footer = form.createDiv({ cls: "dhp-form-footer" });
+    const cancelBtn = footer.createEl("button", {
+      cls: "dhp-btn dhp-btn-normal",
+      text: "Отмена",
+      attr: { type: "button" }
+    });
+    cancelBtn.onclick = () => {
+      pinState.formOpen = false;
+      pinState.editingId = null;
+      renderHomeDashboard();
+    };
+
+    const saveBtn = footer.createEl("button", {
+      cls: "dhp-btn dhp-btn-cta",
+      text: editingItem ? "Сохранить" : "Добавить",
+      attr: { type: "button" }
+    });
+
+    const submitPin = async () => {
+      const pathVal = pathInput.value.trim();
+      const titleVal = titleInput.value.trim() || pathVal.replace(/\.md$/i, "").split("/").pop() || "";
+      if (!pathVal || !titleVal) {
+        notify("Выбери заметку и укажи название");
+        return;
+      }
+
+      const payload = {
+        id: editingItem ? editingItem.id : "pin_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
+        title: titleVal,
+        path: pathVal,
+        group: groupInput.value.trim(),
+        color: pinState.draftColor || "accent"
+      };
+
+      if (editingItem) {
+        const idx = pinState.items.findIndex(i => i.id === editingItem.id);
+        if (idx !== -1) pinState.items[idx] = payload;
+      } else {
+        pinState.items.push(payload);
+      }
+
+      pinState.formOpen = false;
+      pinState.editingId = null;
+      await persistPins();
+      renderHomeDashboard();
+    };
+
+    saveBtn.onclick = () => { void submitPin(); };
+    titleInput.onkeydown = e => {
+      if (e.key === "Enter") { e.preventDefault(); void submitPin(); }
+    };
+    groupInput.onkeydown = e => {
+      if (e.key === "Enter") { e.preventDefault(); void submitPin(); }
+    };
+
+    requestAnimationFrame(() => {
+      if (editingItem) titleInput.focus();
+      else pathInput.focus();
+    });
+  }
+
+  // --- Группы-фильтры (показываются только если заданы группы) ---
+  const rawGroups = [...new Set(pinState.items.map(i => i.group).filter(Boolean))];
+  const savedOrder = Array.isArray(pinState.groupOrder) ? pinState.groupOrder : [];
+  const uniqueGroups = [
+    ...savedOrder.filter(g => rawGroups.includes(g)),
+    ...rawGroups.filter(g => !savedOrder.includes(g))
+  ];
+  if (pinState.activeGroup !== "all" && !uniqueGroups.includes(pinState.activeGroup)) {
+    pinState.activeGroup = "all";
+  }
+
+  const moveGroupOrder = async (fromName, targetName, placeAfter = false) => {
+    if (!fromName || !targetName || fromName === targetName) return;
+    const next = uniqueGroups.filter(g => g !== fromName);
+    const targetIdx = next.indexOf(targetName);
+    if (targetIdx === -1) return;
+    next.splice(placeAfter ? targetIdx + 1 : targetIdx, 0, fromName);
+    pinState.groupOrder = next;
+    await persistPins();
+    renderHomeDashboard();
+  };
+
+  if (uniqueGroups.length > 0) {
+    const groupCounts = new Map();
+    for (const it of pinState.items) {
+      if (it.group) groupCounts.set(it.group, (groupCounts.get(it.group) || 0) + 1);
+    }
+
+    const groupsRow = root.createDiv({ cls: "dhp-groups" });
+    const allChip = groupsRow.createEl("button", {
+      cls: "dhp-btn dhp-chip" + (pinState.activeGroup === "all" ? " is-active" : ""),
+      attr: { type: "button" }
+    });
+    allChip.createSpan({ text: "Все" });
+    allChip.createSpan({ cls: "dhp-chip-count", text: String(pinState.items.length) });
+    allChip.onclick = () => {
+      pinState.activeGroup = "all";
+      renderHomeDashboard();
+    };
+
+    let draggedGroup = null;
+
+    uniqueGroups.forEach((grp, idx) => {
+      const container = pinState.editMode ? groupsRow.createDiv({ cls: "dhp-group-item" }) : groupsRow;
+
+      if (pinState.editMode && idx > 0) {
+        const leftMove = container.createEl("button", {
+          cls: "dhp-btn dhp-group-move",
+          text: "‹",
+          attr: { type: "button", title: "Сдвинуть фильтр влево" }
+        });
+        leftMove.onclick = () => { void moveGroupOrder(grp, uniqueGroups[idx - 1], false); };
+      }
+
+      const chip = container.createEl("button", {
+        cls: "dhp-btn dhp-chip is-draggable" + (pinState.activeGroup === grp ? " is-active" : ""),
+        attr: {
+          type: "button",
+          draggable: "true",
+          title: "Перетащи, чтобы изменить порядок фильтров"
+        }
+      });
+      chip.createSpan({ text: grp });
+      chip.createSpan({ cls: "dhp-chip-count", text: String(groupCounts.get(grp) || 0) });
+
+      chip.onclick = () => {
+        pinState.activeGroup = grp;
+        renderHomeDashboard();
+      };
+
+      chip.ondragstart = e => {
+        draggedGroup = grp;
+        chip.classList.add("is-dragging");
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", grp);
+        }
+      };
+
+      chip.ondragover = e => {
+        if (!draggedGroup || draggedGroup === grp) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+        const rect = chip.getBoundingClientRect();
+        const isRight = e.clientX >= rect.left + rect.width / 2;
+        chip.classList.toggle("is-drag-over-right", isRight);
+        chip.classList.toggle("is-drag-over-left", !isRight);
+      };
+
+      chip.ondragleave = () => {
+        chip.classList.remove("is-drag-over-left", "is-drag-over-right");
+      };
+
+      chip.ondrop = e => {
+        if (!draggedGroup || draggedGroup === grp) return;
+        e.preventDefault();
+        const rect = chip.getBoundingClientRect();
+        const isRight = e.clientX >= rect.left + rect.width / 2;
+        chip.classList.remove("is-drag-over-left", "is-drag-over-right");
+        const from = draggedGroup;
+        draggedGroup = null;
+        void moveGroupOrder(from, grp, isRight);
+      };
+
+      chip.ondragend = () => {
+        draggedGroup = null;
+        chip.classList.remove("is-dragging", "is-drag-over-left", "is-drag-over-right");
+      };
+
+      if (pinState.editMode && idx < uniqueGroups.length - 1) {
+        const rightMove = container.createEl("button", {
+          cls: "dhp-btn dhp-group-move",
+          text: "›",
+          attr: { type: "button", title: "Сдвинуть фильтр вправо" }
+        });
+        rightMove.onclick = () => { void moveGroupOrder(grp, uniqueGroups[idx + 1], true); };
+      }
+    });
+  }
+
+  // --- Сетка карточек ---
+  const visiblePins = pinState.activeGroup === "all"
+    ? pinState.items
+    : pinState.items.filter(i => i.group === pinState.activeGroup);
+
+  if (pinState.items.length === 0 && !pinState.formOpen) {
+    root.createDiv({
+      cls: "dhp-empty",
+      text: "Закрепи заметки, к которым часто возвращаешься (например, команды релиза плагинов)."
+    });
+  }
+  {
+    const grid = root.createDiv({ cls: "dhp-grid" });
+
+    visiblePins.forEach(item => {
+      const cell = grid.createDiv({ cls: "dhp-cell" + (pinState.editMode ? " is-editing" : "") });
+      const card = cell.createDiv({
+        cls: "dhp-card",
+        attr: { title: item.path }
+      });
+      card.style.setProperty("--pin-color", colorById(item.color));
+
+      card.onclick = e => {
+        if (pinState.editMode) return;
+        app.workspace.openLinkText(item.path, dv.currentFilePath, e.ctrlKey || e.metaKey);
+      };
+
+      const main = card.createDiv({ cls: "dhp-card-main" });
+      if (pinState.activeGroup === "all") main.createSpan({ cls: "dhp-card-dot" });
+
+      const textWrap = main.createDiv({ cls: "dhp-card-text" });
+      textWrap.createDiv({ cls: "dhp-card-title", text: item.title });
+      if (item.group && pinState.activeGroup === "all") {
+        textWrap.createDiv({ cls: "dhp-card-sub", text: item.group });
+      }
+
+      if (!pinState.editMode) {
+        card.createSpan({ cls: "dhp-card-arrow", text: "↗" });
+      } else {
+        const tools = cell.createDiv({ cls: "dhp-card-tools" });
+        const fullIdx = pinState.items.findIndex(x => x.id === item.id);
+        const moveGroup = tools.createDiv({ cls: "dhp-tools-group" });
+        const actGroup = tools.createDiv({ cls: "dhp-tools-group" });
+
+        if (fullIdx > 0) {
+          const leftBtn = moveGroup.createEl("button", {
+            cls: "dhp-btn dhp-icon-btn",
+            text: "‹",
+            attr: { type: "button", title: "Сдвинуть влево" }
+          });
+          leftBtn.onclick = async e => {
+            e.stopPropagation();
+            const tmp = pinState.items[fullIdx - 1];
+            pinState.items[fullIdx - 1] = pinState.items[fullIdx];
+            pinState.items[fullIdx] = tmp;
+            await persistPins();
+            renderHomeDashboard();
+          };
+        }
+
+        if (fullIdx !== -1 && fullIdx < pinState.items.length - 1) {
+          const rightBtn = moveGroup.createEl("button", {
+            cls: "dhp-btn dhp-icon-btn",
+            text: "›",
+            attr: { type: "button", title: "Сдвинуть вправо" }
+          });
+          rightBtn.onclick = async e => {
+            e.stopPropagation();
+            const tmp = pinState.items[fullIdx + 1];
+            pinState.items[fullIdx + 1] = pinState.items[fullIdx];
+            pinState.items[fullIdx] = tmp;
+            await persistPins();
+            renderHomeDashboard();
+          };
+        }
+
+        const editBtn = actGroup.createEl("button", {
+          cls: "dhp-btn dhp-icon-btn",
+          attr: { type: "button", title: "Редактировать" }
+        });
+        editBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>`;
+        editBtn.onclick = e => {
+          e.stopPropagation();
+          pinState.formOpen = true;
+          pinState.editingId = item.id;
+          renderHomeDashboard();
+        };
+
+        const delBtn = actGroup.createEl("button", {
+          cls: "dhp-btn dhp-icon-btn is-danger",
+          attr: { type: "button", title: "Удалить" }
+        });
+        delBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+        delBtn.onclick = async e => {
+          e.stopPropagation();
+          pinState.items = pinState.items.filter(x => x.id !== item.id);
+          if (pinState.editingId === item.id) {
+            pinState.editingId = null;
+            pinState.formOpen = false;
+          }
+          if (pinState.items.length === 0) pinState.editMode = false;
+          await persistPins();
+          renderHomeDashboard();
+        };
+      }
+    });
+
+    const addTile = grid.createEl("button", {
+      cls: "dhp-btn dhp-add-tile" + (pinState.formOpen && !pinState.editingId ? " is-active" : ""),
+      text: "+ Заметка",
+      attr: { type: "button" }
+    });
+    addTile.onclick = addBtnHandler;
+  }
+  }
+}
+
 // ========================================================
 // 2. БЛОК «СЕГОДНЯ»: СОСТОЯНИЕ, ПОКАЗАТЕЛИ, ПЛАН И ИТОГИ ДНЯ
 // ========================================================
@@ -3954,1220 +5169,6 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
         savInput.blur();
       }
     };
-  }
-}
-
-// ========================================================
-// 3. ОСТРОВ «БЫСТРЫЙ ДОСТУП» (ЗАКРЕПЛЁННЫЕ ЗАМЕТКИ, СИНХРОН В _system/home-pins.md)
-// ========================================================
-{
-  const PINS_FILE_PATH = "_system/home-pins.md";
-  const PINS_LEGACY_PATH = "_system/home-pins.json";
-  const PIN_COLORS = [
-    { id: "accent", label: "Акцент", css: "var(--interactive-accent)" },
-    { id: "blue", label: "Синий", css: "var(--color-blue, #599ed6)" },
-    { id: "cyan", label: "Бирюзовый", css: "var(--color-cyan, #69b5aa)" },
-    { id: "green", label: "Зелёный", css: "var(--color-green, #4aab80)" },
-    { id: "orange", label: "Оранжевый", css: "var(--color-orange, #e5a158)" },
-    { id: "purple", label: "Фиолетовый", css: "var(--color-purple, #9c83e8)" },
-    { id: "red", label: "Красный", css: "var(--color-red, #d85b57)" }
-  ];
-  const colorById = id => (PIN_COLORS.find(c => c.id === id) || PIN_COLORS[0]).css;
-
-  if (!window.__dhHomePinsState) {
-    window.__dhHomePinsState = {
-      loaded: false,
-      loading: false,
-      items: [],
-      groupOrder: [],
-      collapsed: false,
-      editMode: false,
-      formOpen: false,
-      editingId: null,
-      activeGroup: "all",
-      draftColor: "accent",
-      lastWrittenContent: null,
-      saveQueue: Promise.resolve()
-    };
-  }
-  const pinState = window.__dhHomePinsState;
-  if (typeof pinState.collapsed !== "boolean") pinState.collapsed = false;
-  if (!Array.isArray(pinState.groupOrder)) pinState.groupOrder = [];
-  if (!pinState.saveQueue) pinState.saveQueue = Promise.resolve();
-
-  function serializePins(items, groupOrder) {
-    const json = JSON.stringify({ version: 1, items, groupOrder }, null, 2);
-    return `---\ntype: home-pins-data\n---\n\n\`\`\`json\n${json}\n\`\`\`\n`;
-  }
-
-  function parsePins(raw) {
-    const fenced = raw.match(/```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```/i);
-    const jsonText = (fenced?.[1] ?? raw).trim();
-    return JSON.parse(jsonText);
-  }
-
-  async function readVaultText(path) {
-    const file = app.vault.getAbstractFileByPath(path);
-    if (file && typeof file.extension === "string") {
-      return await app.vault.read(file);
-    }
-    if (await app.vault.adapter.exists(path)) {
-      return await app.vault.adapter.read(path);
-    }
-    return null;
-  }
-
-  async function ensurePinsFolder() {
-    const parts = PINS_FILE_PATH.split("/");
-    parts.pop();
-    let acc = "";
-    for (const part of parts) {
-      acc = acc ? `${acc}/${part}` : part;
-      const existing = app.vault.getAbstractFileByPath(acc);
-      if (!existing && !(await app.vault.adapter.exists(acc))) {
-        try {
-          await app.vault.createFolder(acc);
-        } catch {}
-      }
-    }
-  }
-
-  function persistPins() {
-    const serialized = serializePins(pinState.items, pinState.groupOrder);
-    pinState.lastWrittenContent = serialized;
-    pinState.saveQueue = pinState.saveQueue
-      .catch(() => {})
-      .then(async () => {
-        await ensurePinsFolder();
-        const existing = app.vault.getAbstractFileByPath(PINS_FILE_PATH);
-        if (existing && typeof existing.extension === "string") {
-          await app.vault.modify(existing, serialized);
-        } else if (await app.vault.adapter.exists(PINS_FILE_PATH)) {
-          await app.vault.adapter.write(PINS_FILE_PATH, serialized);
-        } else {
-          try {
-            await app.vault.create(PINS_FILE_PATH, serialized);
-          } catch {
-            await app.vault.adapter.write(PINS_FILE_PATH, serialized);
-          }
-        }
-      })
-      .catch(err => {
-        notify("Не удалось сохранить закладки: " + (err?.message || err));
-      });
-    return pinState.saveQueue;
-  }
-
-  async function loadPins(isExternal = false) {
-    if (pinState.loading) return;
-    pinState.loading = true;
-    try {
-      if (isExternal) {
-        await pinState.saveQueue;
-      }
-      const raw = await readVaultText(PINS_FILE_PATH);
-      if (raw !== null) {
-        if (isExternal && raw === pinState.lastWrittenContent) return;
-        const parsed = parsePins(raw);
-        pinState.items = Array.isArray(parsed?.items) ? parsed.items : [];
-        pinState.groupOrder = Array.isArray(parsed?.groupOrder) ? parsed.groupOrder : [];
-        pinState.lastWrittenContent = raw;
-        scheduleHomeRender(30);
-        return;
-      }
-
-      if (!isExternal) {
-        const legacyRaw = await readVaultText(PINS_LEGACY_PATH);
-        if (legacyRaw !== null) {
-          const parsed = parsePins(legacyRaw);
-          pinState.items = Array.isArray(parsed?.items) ? parsed.items : [];
-          pinState.groupOrder = Array.isArray(parsed?.groupOrder) ? parsed.groupOrder : [];
-          await persistPins();
-          notify("Быстрый доступ: закладки перенесены в .md для синхронизации");
-          scheduleHomeRender(30);
-        }
-      }
-    } catch (err) {
-      console.log("[Home Pins] Load error:", err);
-    } finally {
-      pinState.loaded = true;
-      pinState.loading = false;
-    }
-  }
-
-  pinState.reloadExternal = () => { void loadPins(true); };
-
-  if (!pinState.loaded && !pinState.loading) {
-    void loadPins(false);
-  }
-
-  const root = dv.container.createDiv({
-    cls: "dh dh-pins-island" + (pinState.collapsed ? " is-collapsed" : "")
-  });
-
-  const pinStyle = root.createEl("style");
-  pinStyle.textContent = `
-  /* === Остров «Быстрый доступ» (Velocity 2.1.0) === */
-  .dashboard-home .dh-pins-island {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: calc(var(--vl-layout-padding, 8px) * 2) calc(var(--vl-layout-padding, 8px) * 2 + 2px);
-    margin: 0 0 26px 0 !important;
-    border: none !important;
-    border-radius: calc(var(--radius-ml, 14px) + 2px) !important;
-    background: var(--trans-faint-05, var(--background-secondary)) !important;
-    box-shadow:
-      var(--glass-base-m, none),
-      0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)),
-      var(--shadow-setting-items, 0 4px 12px rgba(0, 0, 0, 0.1)) !important;
-    -electron-corner-smoothing: var(--corner-smoothing, 60%);
-    box-sizing: border-box;
-  }
-  .dashboard-home .dh-pins-island * {
-    box-sizing: border-box;
-  }
-  .dashboard-home .dh-pins-island button.dhp-btn {
-    appearance: none;
-    -webkit-appearance: none;
-    border: none;
-    outline: none;
-    box-shadow: none;
-    contain: content;
-    margin: 0;
-    padding: 0;
-    background: transparent;
-    color: var(--text-normal);
-    font-family: var(--font-interface);
-    font-size: 0.8rem;
-    font-weight: var(--font-semi-medium, 500);
-    line-height: 1.2;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    -electron-corner-smoothing: var(--corner-smoothing, 60%);
-    transition:
-      background-color var(--anim-super-smooth, 75ms ease-out),
-      color var(--anim-super-smooth, 75ms ease-out),
-      box-shadow var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1)),
-      filter var(--anim-super-smooth, 75ms ease-out);
-  }
-  .dashboard-home .dh-pins-island.is-collapsed {
-    gap: 0;
-  }
-  .dashboard-home .dhp-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--trans-faint-20, var(--background-modifier-border));
-  }
-  .dashboard-home .dh-pins-island.is-collapsed .dhp-head {
-    padding-bottom: 0;
-    border-bottom: none;
-  }
-  .dashboard-home .dhp-head-left {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .dashboard-home .dh-pins-island button.dhp-collapse-btn {
-    min-height: 28px;
-    padding: 0 6px 0 2px;
-    border-radius: var(--radius-s, 8px);
-    gap: 7px;
-  }
-  .dashboard-home .dh-pins-island button.dhp-collapse-btn:hover {
-    background: var(--background-modifier-hover);
-  }
-  .dashboard-home .dhp-chevron {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--icon-color, var(--text-muted));
-    transition: transform var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1));
-  }
-  .dashboard-home .dh-pins-island.is-collapsed .dhp-chevron {
-    transform: rotate(-90deg);
-  }
-  .dashboard-home .dhp-title {
-    font-size: 0.98rem;
-    font-weight: var(--font-semibold, 600);
-    font-variation-settings: "opsz" 24;
-    letter-spacing: -0.01em;
-    color: var(--color-base-100, var(--text-normal));
-  }
-  .dashboard-home .dhp-count {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 22px;
-    height: 20px;
-    padding: 0 7px;
-    border-radius: var(--pill-radius, var(--radius-l, 18px));
-    background: var(--background-primary);
-    box-shadow: 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border));
-    font-size: 0.74rem;
-    font-weight: var(--font-semibold, 600);
-    font-variant-numeric: tabular-nums;
-    color: var(--icon-color, var(--text-muted));
-    text-box-trim: trim-both;
-    text-box-edge: cap alphabetic;
-  }
-  .dashboard-home .dhp-head-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .dashboard-home .dh-pins-island button.dhp-action-btn {
-    height: 28px;
-    padding: 0 10px;
-    border-radius: var(--radius-s, 8px);
-    color: var(--icon-color, var(--text-muted));
-    text-box-trim: trim-both;
-    text-box-edge: cap alphabetic;
-  }
-  .dashboard-home .dh-pins-island button.dhp-action-btn:hover,
-  .dashboard-home .dh-pins-island button.dhp-action-btn.is-active {
-    background: var(--background-modifier-hover);
-    color: var(--text-normal);
-  }
-  .dashboard-home .dh-pins-island button.dhp-icon-btn {
-    width: 28px;
-    height: 28px;
-    border-radius: var(--radius-xxl, 22px);
-    color: var(--control-icon-color, var(--icon-color, var(--text-muted)));
-    flex-shrink: 0;
-  }
-  .dashboard-home .dh-pins-island button.dhp-icon-btn:hover,
-  .dashboard-home .dh-pins-island button.dhp-icon-btn.is-active {
-    background: var(--control-icon-background, var(--background-modifier-hover));
-    color: var(--text-normal);
-    box-shadow: var(--control-icon-shadow, none);
-  }
-  .dashboard-home .dh-pins-island button.dhp-icon-btn.is-danger:hover {
-    color: var(--color-red, #d85b57);
-  }
-
-  /* Фильтр по группам */
-  .dashboard-home .dhp-groups {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .dashboard-home .dh-pins-island button.dhp-chip {
-    height: 26px;
-    padding: 0 10px;
-    border-radius: var(--pill-radius, var(--radius-l, 18px));
-    background: transparent;
-    color: var(--icon-color, var(--text-muted));
-    font-size: 0.77rem;
-    box-shadow: none;
-    text-box-trim: trim-both;
-    text-box-edge: cap alphabetic;
-  }
-  .dashboard-home .dh-pins-island button.dhp-chip:hover {
-    background: var(--trans-faint-10, var(--background-modifier-hover));
-    color: var(--text-normal);
-  }
-  .dashboard-home .dh-pins-island button.dhp-chip.is-active {
-    background: var(--color-accent-4, var(--background-modifier-active-hover));
-    color: var(--color-accent-1, var(--text-accent));
-    box-shadow:
-      var(--glass-base, none),
-      inset 0 0 0 1px var(--color-accent-3, var(--interactive-accent));
-  }
-  .dashboard-home .dhp-chip-count {
-    font-size: 0.7rem;
-    font-variant-numeric: tabular-nums;
-    opacity: 0.6;
-  }
-  .dashboard-home .dh-pins-island button.dhp-chip.is-active .dhp-chip-count {
-    opacity: 0.85;
-  }
-  .dashboard-home .dh-pins-island button.dhp-chip.is-draggable {
-    cursor: grab;
-  }
-  .dashboard-home .dh-pins-island button.dhp-chip.is-dragging {
-    opacity: 0.45;
-    cursor: grabbing;
-  }
-  .dashboard-home .dh-pins-island button.dhp-chip.is-drag-over-left {
-    box-shadow:
-      inset 2px 0 0 0 var(--interactive-accent),
-      0 0 0 0.5px var(--color-accent-3, var(--interactive-accent));
-  }
-  .dashboard-home .dh-pins-island button.dhp-chip.is-drag-over-right {
-    box-shadow:
-      inset -2px 0 0 0 var(--interactive-accent),
-      0 0 0 0.5px var(--color-accent-3, var(--interactive-accent));
-  }
-  .dashboard-home .dhp-group-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-  }
-  .dashboard-home .dh-pins-island button.dhp-group-move {
-    width: 20px;
-    height: 24px;
-    border-radius: var(--radius-xs, 6px);
-    color: var(--text-faint);
-    font-size: 0.85rem;
-  }
-  .dashboard-home .dh-pins-island button.dhp-group-move:hover {
-    background: var(--background-modifier-hover);
-    color: var(--text-normal);
-  }
-
-  /* Сетка карточек */
-  .dashboard-home .dhp-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
-  }
-  @media (max-width: 900px) {
-    .dashboard-home .dhp-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  .dashboard-home .dh-pins-island button.dhp-add-tile {
-    min-height: 38px;
-    border: 1px dashed var(--trans-faint-40, var(--background-modifier-border)) !important;
-    border-radius: var(--radius-s, 8px);
-    color: var(--text-muted);
-    font-size: 0.83rem;
-  }
-  .dashboard-home .dh-pins-island button.dhp-add-tile:hover,
-  .dashboard-home .dh-pins-island button.dhp-add-tile.is-active {
-    color: var(--text-normal);
-    background: var(--background-modifier-hover);
-  }
-  .dashboard-home .dhp-card {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    height: auto;
-    min-height: 38px;
-    padding: 5px 10px;
-    border-radius: var(--radius-s, 8px);
-    background: var(--background-primary);
-    box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
-    cursor: pointer;
-    -electron-corner-smoothing: var(--corner-smoothing, 60%);
-    transition:
-      background-color var(--anim-super-smooth, 75ms ease-out),
-      box-shadow var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1));
-  }
-  .dashboard-home .dhp-card:hover {
-    background: color-mix(in oklab, var(--pin-color, var(--interactive-accent)) 6%, var(--background-primary));
-    box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--pin-color, var(--interactive-accent)) 45%, var(--trans-faint-30, var(--background-modifier-border)));
-  }
-  .dashboard-home .dhp-card-main {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    flex: 1 1 auto;
-  }
-  .dashboard-home .dhp-card-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    background: var(--pin-color, var(--interactive-accent));
-    flex-shrink: 0;
-  }
-  .dashboard-home .dhp-card-text {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-    min-width: 0;
-  }
-  .dashboard-home .dhp-card-sub {
-    line-height: 1.15;
-    overflow-wrap: anywhere;
-  }
-  .dashboard-home .dhp-cell > .dhp-card {
-    flex: 1 1 auto;
-  }
-  .dashboard-home .dhp-cell {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .dashboard-home .dhp-cell.is-editing {
-    border-radius: var(--radius-s, 8px);
-    background: var(--background-primary);
-    box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
-    overflow: hidden;
-  }
-  .dashboard-home .dhp-cell.is-editing .dhp-card {
-    border-radius: 0;
-    box-shadow: none;
-    cursor: default;
-  }
-  .dashboard-home .dhp-card-tools {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    padding: 2px 6px;
-    border-top: 1px solid var(--trans-faint-20, var(--background-modifier-border));
-    background: var(--trans-faint-05, var(--background-secondary));
-  }
-  .dashboard-home .dhp-tools-group {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-  }
-  .dashboard-home .dhp-group-wrap {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 6px;
-    min-width: 0;
-  }
-  .dashboard-home .dh-pins-island select.dhp-select {
-    width: 100%;
-    min-width: 0;
-    height: 34px;
-    padding: 0 8px;
-    border: none;
-    border-radius: var(--input-radius, var(--radius-s, 8px));
-    background: var(--trans-faint-05, var(--background-secondary));
-    color: var(--text-normal);
-    color-scheme: dark;
-    font-family: var(--font-interface);
-    font-size: 0.8rem;
-    text-overflow: ellipsis;
-    box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-30, var(--background-modifier-border)));
-  }
-  .dashboard-home .dh-pins-island select.dhp-select option {
-    background: var(--background-secondary-alt, var(--background-primary));
-    color: var(--text-normal);
-    font-size: 0.85rem;
-  }
-  .dashboard-home .dhp-card-title {
-    font-size: 0.83rem;
-    font-weight: var(--font-semi-medium, 500);
-    line-height: 1.3;
-    color: var(--color-base-100, var(--text-normal));
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-  .dashboard-home .dhp-card-sub {
-    font-size: 0.7rem;
-    color: var(--text-faint);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .dashboard-home .dhp-card-arrow {
-    font-size: 0.72rem;
-    color: var(--text-faint);
-    opacity: 0;
-    flex-shrink: 0;
-    transition: opacity var(--anim-super-smooth, 75ms ease-out);
-  }
-  .dashboard-home .dhp-card:hover .dhp-card-arrow {
-    opacity: 0.75;
-  }
-  body.is-mobile .dashboard-home .dhp-card,
-  body.is-tablet .dashboard-home .dhp-card {
-    height: auto;
-    min-height: 42px;
-    padding: 6px 12px;
-  }
-
-  /* Форма добавления / редактирования */
-  .dashboard-home .dhp-form {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 12px 14px;
-    border-radius: var(--radius-sm, 10px);
-    background: var(--background-primary);
-    box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)));
-    -electron-corner-smoothing: var(--corner-smoothing, 60%);
-  }
-  .dashboard-home .dhp-form-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  .dashboard-home .dhp-form-row-meta {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: 8px;
-  }
-  .dashboard-home .dhp-suggest-wrap {
-    position: relative;
-  }
-  .dashboard-home .dh-pins-island input.dhp-input {
-    width: 100% !important;
-    height: 34px !important;
-    padding: 0 11px !important;
-    border: none !important;
-    outline: none !important;
-    border-radius: var(--input-radius, var(--radius-s, 8px)) !important;
-    background: var(--trans-faint-05, var(--background-secondary)) !important;
-    color: var(--text-normal) !important;
-    font-family: var(--font-interface);
-    font-size: 0.84rem !important;
-    box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-30, var(--background-modifier-border))) !important;
-    transition: box-shadow var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1));
-  }
-  .dashboard-home .dh-pins-island input.dhp-input:focus {
-    box-shadow: var(--shadow-input-active, 0 0 0 2.5px var(--interactive-accent)) !important;
-  }
-  .dashboard-home .dh-pins-island input.dhp-input::placeholder {
-    color: var(--text-faint);
-  }
-  .dashboard-home .dhp-suggest-list {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: calc(100% + 4px);
-    z-index: 30;
-    max-height: 210px;
-    overflow-y: auto;
-    scrollbar-width: none;
-    padding: 4px;
-    border-radius: var(--menu-radius, var(--radius-m, 12px));
-    background: var(--modal-small-background, var(--background-primary-alt, var(--background-secondary)));
-    backdrop-filter: var(--blur-m, blur(12px));
-    -webkit-backdrop-filter: var(--blur-m, blur(12px));
-    border: 1px solid var(--menu-border-color, var(--trans-faint-30, var(--background-modifier-border)));
-    box-shadow: var(--glass-base-l, none), var(--menu-shadow, 0 10px 28px rgba(0, 0, 0, 0.28));
-  }
-  .dashboard-home .dhp-suggest-list::-webkit-scrollbar {
-    display: none;
-  }
-  .dashboard-home .dhp-suggest-item {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    padding: 7px 10px;
-    border-radius: var(--radius-xs, 6px);
-    cursor: pointer;
-  }
-  .dashboard-home .dhp-suggest-item:hover {
-    background: var(--background-modifier-hover);
-  }
-  .dashboard-home .dhp-suggest-name {
-    font-size: 0.83rem;
-    font-weight: var(--font-semi-medium, 500);
-    color: var(--text-normal);
-  }
-  .dashboard-home .dhp-suggest-path {
-    font-size: 0.72rem;
-    color: var(--text-faint);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .dashboard-home .dhp-colors {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 2px;
-  }
-  .dashboard-home .dh-pins-island button.dhp-swatch {
-    width: 18px;
-    height: 18px;
-    border-radius: 999px;
-    background: var(--swatch-color);
-    opacity: 0.72;
-  }
-  .dashboard-home .dh-pins-island button.dhp-swatch:hover {
-    opacity: 1;
-  }
-  .dashboard-home .dh-pins-island button.dhp-swatch.is-active {
-    opacity: 1;
-    box-shadow: 0 0 0 2px var(--background-primary), 0 0 0 3.5px var(--swatch-color);
-  }
-  .dashboard-home .dhp-form-footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-  }
-  .dashboard-home .dh-pins-island button.dhp-btn-normal {
-    height: 30px;
-    padding: 0 12px;
-    border-radius: var(--radius-s, 8px);
-    background: var(--interactive-normal);
-    color: var(--text-normal);
-    text-box-trim: trim-both;
-    text-box-edge: cap alphabetic;
-  }
-  .dashboard-home .dh-pins-island button.dhp-btn-normal:hover {
-    background: var(--interactive-hover);
-  }
-  .dashboard-home .dh-pins-island button.dhp-btn-cta {
-    height: 30px;
-    padding: 0 14px;
-    border-radius: var(--radius-s, 8px);
-    background: var(--interactive-accent);
-    color: var(--text-on-accent);
-    box-shadow: var(--shadow-button, none);
-    text-box-trim: trim-both;
-    text-box-edge: cap alphabetic;
-  }
-  .dashboard-home .dh-pins-island button.dhp-btn-cta:hover {
-    filter: brightness(1.0625);
-  }
-  .dashboard-home .dhp-empty {
-    padding: 12px 14px;
-    border-radius: var(--radius-sm, 10px);
-    background: var(--background-primary);
-    box-shadow: inset 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border));
-    font-size: 0.82rem;
-    color: var(--text-faint);
-  }
-
-  @media (max-width: 620px) {
-    .dashboard-home .dhp-form-row,
-    .dashboard-home .dhp-form-row-meta {
-      grid-template-columns: 1fr;
-    }
-  }
-  body.is-mobile .dashboard-home .dh-pins-island input.dhp-input,
-  body.is-tablet .dashboard-home .dh-pins-island input.dhp-input {
-    height: 38px !important;
-  }
-  body.is-mobile .dashboard-home .dh-pins-island button.dhp-collapse-btn,
-  body.is-tablet .dashboard-home .dh-pins-island button.dhp-collapse-btn,
-  body.is-mobile .dashboard-home .dh-pins-island button.dhp-action-btn,
-  body.is-tablet .dashboard-home .dh-pins-island button.dhp-action-btn,
-  body.is-mobile .dashboard-home .dh-pins-island button.dhp-btn-normal,
-  body.is-tablet .dashboard-home .dh-pins-island button.dhp-btn-normal,
-  body.is-mobile .dashboard-home .dh-pins-island button.dhp-btn-cta,
-  body.is-tablet .dashboard-home .dh-pins-island button.dhp-btn-cta,
-  body.is-mobile .dashboard-home .dh-pins-island button.dhp-chip,
-  body.is-tablet .dashboard-home .dh-pins-island button.dhp-chip {
-    height: 36px;
-  }
-  body.is-mobile .dashboard-home .dh-pins-island button.dhp-icon-btn,
-  body.is-tablet .dashboard-home .dh-pins-island button.dhp-icon-btn {
-    width: 36px;
-    height: 36px;
-  }
-  body.is-mobile .dashboard-home .dh-pins-island button.dhp-swatch,
-  body.is-tablet .dashboard-home .dh-pins-island button.dhp-swatch {
-    width: 24px;
-    height: 24px;
-  }
-
-  /* === Phone only (Быстрый доступ) === */
-  body.is-phone .dashboard-home .dh-pins-island {
-    padding: 12px;
-    margin: 0 0 18px 0 !important;
-  }
-  body.is-phone .dashboard-home .dhp-head {
-    gap: 8px;
-  }
-  body.is-phone .dashboard-home .dhp-grid {
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-  body.is-phone .dashboard-home .dhp-form {
-    padding: 10px;
-  }
-  body.is-phone .dashboard-home .dhp-form-row,
-  body.is-phone .dashboard-home .dhp-form-row-meta {
-    grid-template-columns: 1fr;
-  }
-  body.is-phone .dashboard-home .dh-pins-island input.dhp-input {
-    height: 40px !important;
-    font-size: 16px !important;
-  }
-  body.is-phone .dashboard-home .dhp-colors {
-    flex-wrap: wrap;
-    gap: 10px;
-    padding: 2px 0;
-  }
-  body.is-phone .dashboard-home .dhp-form-footer {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  body.is-phone .dashboard-home .dh-pins-island button.dhp-btn-normal,
-  body.is-phone .dashboard-home .dh-pins-island button.dhp-btn-cta {
-    width: 100%;
-    height: 40px;
-  }
-  `;
-
-  // --- Шапка ---
-  const head = root.createDiv({ cls: "dhp-head" });
-  const headLeft = head.createDiv({ cls: "dhp-head-left" });
-  const collapseBtn = headLeft.createEl("button", {
-    cls: "dhp-btn dhp-collapse-btn",
-    attr: {
-      type: "button",
-      "aria-expanded": String(!pinState.collapsed),
-      title: pinState.collapsed ? "Развернуть «Быстрый доступ»" : "Свернуть «Быстрый доступ»"
-    }
-  });
-  const chevronSpan = collapseBtn.createSpan({ cls: "dhp-chevron" });
-  chevronSpan.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
-  collapseBtn.createSpan({ cls: "dhp-title", text: "Быстрый доступ" });
-  if (pinState.items.length > 0) {
-    collapseBtn.createSpan({ cls: "dhp-count", text: String(pinState.items.length) });
-  }
-  collapseBtn.onclick = () => {
-    pinState.collapsed = !pinState.collapsed;
-    if (pinState.collapsed) {
-      pinState.editMode = false;
-      pinState.formOpen = false;
-      pinState.editingId = null;
-    }
-    renderHomeDashboard();
-  };
-
-  const headActions = head.createDiv({ cls: "dhp-head-actions" });
-
-  if (!pinState.collapsed && pinState.items.length > 0) {
-    const editToggle = headActions.createEl("button", {
-      cls: "dhp-btn dhp-action-btn" + (pinState.editMode ? " is-active" : ""),
-      text: pinState.editMode ? "Готово" : "Изменить",
-      attr: { type: "button" }
-    });
-    editToggle.onclick = () => {
-      pinState.editMode = !pinState.editMode;
-      if (!pinState.editMode) {
-        pinState.formOpen = false;
-        pinState.editingId = null;
-      }
-      renderHomeDashboard();
-    };
-  }
-
-  const addBtnHandler = () => {
-    if (pinState.formOpen && !pinState.editingId) {
-      pinState.formOpen = false;
-    } else {
-      pinState.formOpen = true;
-      pinState.editingId = null;
-      pinState.draftColor = "accent";
-    }
-    renderHomeDashboard();
-  };
-
-  if (!pinState.collapsed) {
-  // --- Форма добавления / редактирования ---
-  if (pinState.formOpen) {
-    const editingItem = pinState.editingId
-      ? pinState.items.find(i => i.id === pinState.editingId) || null
-      : null;
-    if (editingItem) pinState.draftColor = editingItem.color || "accent";
-
-    const form = root.createDiv({ cls: "dhp-form" });
-
-    const row1 = form.createDiv({ cls: "dhp-form-row" });
-
-    const suggestWrap = row1.createDiv({ cls: "dhp-suggest-wrap" });
-    const pathInput = suggestWrap.createEl("input", {
-      cls: "dhp-input",
-      attr: { type: "text", placeholder: "Найти заметку в хранилище…" }
-    });
-    pathInput.value = editingItem?.path || "";
-
-    const titleInput = row1.createEl("input", {
-      cls: "dhp-input",
-      attr: { type: "text", placeholder: "Название на карточке" }
-    });
-    titleInput.value = editingItem?.title || "";
-
-    const suggestList = suggestWrap.createDiv({ cls: "dhp-suggest-list" });
-    suggestList.style.display = "none";
-
-    const updateSuggestions = () => {
-      const q = pathInput.value.trim().toLowerCase();
-      const files = app.vault
-        .getMarkdownFiles()
-        .filter(f => f.path !== PINS_FILE_PATH && f.path !== "_system/values-compass.md");
-      const matches = (q
-        ? files.filter(f =>
-            f.basename.toLowerCase().includes(q) || f.path.toLowerCase().includes(q)
-          )
-        : files
-      )
-        .sort((a, b) => {
-          if (q) {
-            const aStarts = a.basename.toLowerCase().startsWith(q) ? 0 : 1;
-            const bStarts = b.basename.toLowerCase().startsWith(q) ? 0 : 1;
-            if (aStarts !== bStarts) return aStarts - bStarts;
-          }
-          return (b.stat?.mtime || 0) - (a.stat?.mtime || 0);
-        })
-        .slice(0, 6);
-
-      suggestList.replaceChildren();
-      if (matches.length === 0) {
-        suggestList.style.display = "none";
-        return;
-      }
-
-      matches.forEach(file => {
-        const opt = suggestList.createDiv({ cls: "dhp-suggest-item" });
-        opt.createDiv({ cls: "dhp-suggest-name", text: file.basename });
-        opt.createDiv({ cls: "dhp-suggest-path", text: file.path });
-        opt.onmousedown = e => {
-          e.preventDefault();
-          pathInput.value = file.path;
-          if (!titleInput.value.trim()) titleInput.value = file.basename;
-          suggestList.style.display = "none";
-          titleInput.focus();
-        };
-      });
-      suggestList.style.display = "block";
-    };
-
-    pathInput.onfocus = updateSuggestions;
-    pathInput.oninput = updateSuggestions;
-    pathInput.onblur = () => {
-      setTimeout(() => { if (suggestList.isConnected) suggestList.style.display = "none"; }, 120);
-    };
-
-    const row2 = form.createDiv({ cls: "dhp-form-row-meta" });
-    const groupWrap = row2.createDiv({ cls: "dhp-group-wrap" });
-    const groupInput = groupWrap.createEl("input", {
-      cls: "dhp-input",
-      attr: { type: "text", placeholder: "Группа (например: Dev, Учёба)" }
-    });
-    groupInput.value = editingItem?.group || "";
-
-    const existingGroups = [...new Set(pinState.items.map(i => i.group).filter(Boolean))];
-    if (existingGroups.length > 0) {
-      const groupSelect = groupWrap.createEl("select", {
-        cls: "dhp-select",
-        attr: { title: "Выбрать существующую группу", "aria-label": "Выбрать существующую группу" }
-      });
-      groupSelect.createEl("option", { text: "Выбрать…", attr: { value: "" } });
-      existingGroups.forEach(g => groupSelect.createEl("option", { text: g, attr: { value: g } }));
-      groupSelect.value = existingGroups.includes(groupInput.value) ? groupInput.value : "";
-      groupSelect.onchange = () => {
-        if (groupSelect.value) groupInput.value = groupSelect.value;
-      };
-      groupInput.oninput = () => {
-        groupSelect.value = existingGroups.includes(groupInput.value.trim()) ? groupInput.value.trim() : "";
-      };
-    }
-
-    const colorsWrap = row2.createDiv({ cls: "dhp-colors" });
-    PIN_COLORS.forEach(col => {
-      const sw = colorsWrap.createEl("button", {
-        cls: "dhp-btn dhp-swatch" + (pinState.draftColor === col.id ? " is-active" : ""),
-        attr: { type: "button", title: col.label }
-      });
-      sw.style.setProperty("--swatch-color", col.css);
-      sw.onclick = () => {
-        pinState.draftColor = col.id;
-        colorsWrap.querySelectorAll(".dhp-swatch").forEach(el => el.classList.remove("is-active"));
-        sw.classList.add("is-active");
-      };
-    });
-
-    const footer = form.createDiv({ cls: "dhp-form-footer" });
-    const cancelBtn = footer.createEl("button", {
-      cls: "dhp-btn dhp-btn-normal",
-      text: "Отмена",
-      attr: { type: "button" }
-    });
-    cancelBtn.onclick = () => {
-      pinState.formOpen = false;
-      pinState.editingId = null;
-      renderHomeDashboard();
-    };
-
-    const saveBtn = footer.createEl("button", {
-      cls: "dhp-btn dhp-btn-cta",
-      text: editingItem ? "Сохранить" : "Добавить",
-      attr: { type: "button" }
-    });
-
-    const submitPin = async () => {
-      const pathVal = pathInput.value.trim();
-      const titleVal = titleInput.value.trim() || pathVal.replace(/\.md$/i, "").split("/").pop() || "";
-      if (!pathVal || !titleVal) {
-        notify("Выбери заметку и укажи название");
-        return;
-      }
-
-      const payload = {
-        id: editingItem ? editingItem.id : "pin_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
-        title: titleVal,
-        path: pathVal,
-        group: groupInput.value.trim(),
-        color: pinState.draftColor || "accent"
-      };
-
-      if (editingItem) {
-        const idx = pinState.items.findIndex(i => i.id === editingItem.id);
-        if (idx !== -1) pinState.items[idx] = payload;
-      } else {
-        pinState.items.push(payload);
-      }
-
-      pinState.formOpen = false;
-      pinState.editingId = null;
-      await persistPins();
-      renderHomeDashboard();
-    };
-
-    saveBtn.onclick = () => { void submitPin(); };
-    titleInput.onkeydown = e => {
-      if (e.key === "Enter") { e.preventDefault(); void submitPin(); }
-    };
-    groupInput.onkeydown = e => {
-      if (e.key === "Enter") { e.preventDefault(); void submitPin(); }
-    };
-
-    requestAnimationFrame(() => {
-      if (editingItem) titleInput.focus();
-      else pathInput.focus();
-    });
-  }
-
-  // --- Группы-фильтры (показываются только если заданы группы) ---
-  const rawGroups = [...new Set(pinState.items.map(i => i.group).filter(Boolean))];
-  const savedOrder = Array.isArray(pinState.groupOrder) ? pinState.groupOrder : [];
-  const uniqueGroups = [
-    ...savedOrder.filter(g => rawGroups.includes(g)),
-    ...rawGroups.filter(g => !savedOrder.includes(g))
-  ];
-  if (pinState.activeGroup !== "all" && !uniqueGroups.includes(pinState.activeGroup)) {
-    pinState.activeGroup = "all";
-  }
-
-  const moveGroupOrder = async (fromName, targetName, placeAfter = false) => {
-    if (!fromName || !targetName || fromName === targetName) return;
-    const next = uniqueGroups.filter(g => g !== fromName);
-    const targetIdx = next.indexOf(targetName);
-    if (targetIdx === -1) return;
-    next.splice(placeAfter ? targetIdx + 1 : targetIdx, 0, fromName);
-    pinState.groupOrder = next;
-    await persistPins();
-    renderHomeDashboard();
-  };
-
-  if (uniqueGroups.length > 0) {
-    const groupCounts = new Map();
-    for (const it of pinState.items) {
-      if (it.group) groupCounts.set(it.group, (groupCounts.get(it.group) || 0) + 1);
-    }
-
-    const groupsRow = root.createDiv({ cls: "dhp-groups" });
-    const allChip = groupsRow.createEl("button", {
-      cls: "dhp-btn dhp-chip" + (pinState.activeGroup === "all" ? " is-active" : ""),
-      attr: { type: "button" }
-    });
-    allChip.createSpan({ text: "Все" });
-    allChip.createSpan({ cls: "dhp-chip-count", text: String(pinState.items.length) });
-    allChip.onclick = () => {
-      pinState.activeGroup = "all";
-      renderHomeDashboard();
-    };
-
-    let draggedGroup = null;
-
-    uniqueGroups.forEach((grp, idx) => {
-      const container = pinState.editMode ? groupsRow.createDiv({ cls: "dhp-group-item" }) : groupsRow;
-
-      if (pinState.editMode && idx > 0) {
-        const leftMove = container.createEl("button", {
-          cls: "dhp-btn dhp-group-move",
-          text: "‹",
-          attr: { type: "button", title: "Сдвинуть фильтр влево" }
-        });
-        leftMove.onclick = () => { void moveGroupOrder(grp, uniqueGroups[idx - 1], false); };
-      }
-
-      const chip = container.createEl("button", {
-        cls: "dhp-btn dhp-chip is-draggable" + (pinState.activeGroup === grp ? " is-active" : ""),
-        attr: {
-          type: "button",
-          draggable: "true",
-          title: "Перетащи, чтобы изменить порядок фильтров"
-        }
-      });
-      chip.createSpan({ text: grp });
-      chip.createSpan({ cls: "dhp-chip-count", text: String(groupCounts.get(grp) || 0) });
-
-      chip.onclick = () => {
-        pinState.activeGroup = grp;
-        renderHomeDashboard();
-      };
-
-      chip.ondragstart = e => {
-        draggedGroup = grp;
-        chip.classList.add("is-dragging");
-        if (e.dataTransfer) {
-          e.dataTransfer.effectAllowed = "move";
-          e.dataTransfer.setData("text/plain", grp);
-        }
-      };
-
-      chip.ondragover = e => {
-        if (!draggedGroup || draggedGroup === grp) return;
-        e.preventDefault();
-        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-        const rect = chip.getBoundingClientRect();
-        const isRight = e.clientX >= rect.left + rect.width / 2;
-        chip.classList.toggle("is-drag-over-right", isRight);
-        chip.classList.toggle("is-drag-over-left", !isRight);
-      };
-
-      chip.ondragleave = () => {
-        chip.classList.remove("is-drag-over-left", "is-drag-over-right");
-      };
-
-      chip.ondrop = e => {
-        if (!draggedGroup || draggedGroup === grp) return;
-        e.preventDefault();
-        const rect = chip.getBoundingClientRect();
-        const isRight = e.clientX >= rect.left + rect.width / 2;
-        chip.classList.remove("is-drag-over-left", "is-drag-over-right");
-        const from = draggedGroup;
-        draggedGroup = null;
-        void moveGroupOrder(from, grp, isRight);
-      };
-
-      chip.ondragend = () => {
-        draggedGroup = null;
-        chip.classList.remove("is-dragging", "is-drag-over-left", "is-drag-over-right");
-      };
-
-      if (pinState.editMode && idx < uniqueGroups.length - 1) {
-        const rightMove = container.createEl("button", {
-          cls: "dhp-btn dhp-group-move",
-          text: "›",
-          attr: { type: "button", title: "Сдвинуть фильтр вправо" }
-        });
-        rightMove.onclick = () => { void moveGroupOrder(grp, uniqueGroups[idx + 1], true); };
-      }
-    });
-  }
-
-  // --- Сетка карточек ---
-  const visiblePins = pinState.activeGroup === "all"
-    ? pinState.items
-    : pinState.items.filter(i => i.group === pinState.activeGroup);
-
-  if (pinState.items.length === 0 && !pinState.formOpen) {
-    root.createDiv({
-      cls: "dhp-empty",
-      text: "Закрепи заметки, к которым часто возвращаешься (например, команды релиза плагинов)."
-    });
-  }
-  {
-    const grid = root.createDiv({ cls: "dhp-grid" });
-
-    visiblePins.forEach(item => {
-      const cell = grid.createDiv({ cls: "dhp-cell" + (pinState.editMode ? " is-editing" : "") });
-      const card = cell.createDiv({
-        cls: "dhp-card",
-        attr: { title: item.path }
-      });
-      card.style.setProperty("--pin-color", colorById(item.color));
-
-      card.onclick = e => {
-        if (pinState.editMode) return;
-        app.workspace.openLinkText(item.path, dv.currentFilePath, e.ctrlKey || e.metaKey);
-      };
-
-      const main = card.createDiv({ cls: "dhp-card-main" });
-      if (pinState.activeGroup === "all") main.createSpan({ cls: "dhp-card-dot" });
-
-      const textWrap = main.createDiv({ cls: "dhp-card-text" });
-      textWrap.createDiv({ cls: "dhp-card-title", text: item.title });
-      if (item.group && pinState.activeGroup === "all") {
-        textWrap.createDiv({ cls: "dhp-card-sub", text: item.group });
-      }
-
-      if (!pinState.editMode) {
-        card.createSpan({ cls: "dhp-card-arrow", text: "↗" });
-      } else {
-        const tools = cell.createDiv({ cls: "dhp-card-tools" });
-        const fullIdx = pinState.items.findIndex(x => x.id === item.id);
-        const moveGroup = tools.createDiv({ cls: "dhp-tools-group" });
-        const actGroup = tools.createDiv({ cls: "dhp-tools-group" });
-
-        if (fullIdx > 0) {
-          const leftBtn = moveGroup.createEl("button", {
-            cls: "dhp-btn dhp-icon-btn",
-            text: "‹",
-            attr: { type: "button", title: "Сдвинуть влево" }
-          });
-          leftBtn.onclick = async e => {
-            e.stopPropagation();
-            const tmp = pinState.items[fullIdx - 1];
-            pinState.items[fullIdx - 1] = pinState.items[fullIdx];
-            pinState.items[fullIdx] = tmp;
-            await persistPins();
-            renderHomeDashboard();
-          };
-        }
-
-        if (fullIdx !== -1 && fullIdx < pinState.items.length - 1) {
-          const rightBtn = moveGroup.createEl("button", {
-            cls: "dhp-btn dhp-icon-btn",
-            text: "›",
-            attr: { type: "button", title: "Сдвинуть вправо" }
-          });
-          rightBtn.onclick = async e => {
-            e.stopPropagation();
-            const tmp = pinState.items[fullIdx + 1];
-            pinState.items[fullIdx + 1] = pinState.items[fullIdx];
-            pinState.items[fullIdx] = tmp;
-            await persistPins();
-            renderHomeDashboard();
-          };
-        }
-
-        const editBtn = actGroup.createEl("button", {
-          cls: "dhp-btn dhp-icon-btn",
-          attr: { type: "button", title: "Редактировать" }
-        });
-        editBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>`;
-        editBtn.onclick = e => {
-          e.stopPropagation();
-          pinState.formOpen = true;
-          pinState.editingId = item.id;
-          renderHomeDashboard();
-        };
-
-        const delBtn = actGroup.createEl("button", {
-          cls: "dhp-btn dhp-icon-btn is-danger",
-          attr: { type: "button", title: "Удалить" }
-        });
-        delBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
-        delBtn.onclick = async e => {
-          e.stopPropagation();
-          pinState.items = pinState.items.filter(x => x.id !== item.id);
-          if (pinState.editingId === item.id) {
-            pinState.editingId = null;
-            pinState.formOpen = false;
-          }
-          if (pinState.items.length === 0) pinState.editMode = false;
-          await persistPins();
-          renderHomeDashboard();
-        };
-      }
-    });
-
-    const addTile = grid.createEl("button", {
-      cls: "dhp-btn dhp-add-tile" + (pinState.formOpen && !pinState.editingId ? " is-active" : ""),
-      text: "+ Заметка",
-      attr: { type: "button" }
-    });
-    addTile.onclick = addBtnHandler;
-  }
   }
 }
 
