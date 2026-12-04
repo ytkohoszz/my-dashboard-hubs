@@ -5260,8 +5260,8 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
     if (/брусь|жим на кольц/i.test(full)) return "dip";
     if (/стойк|пайк|жим стоя|жим вверх|дельт|плеч/i.test(full)) return "vertical_push";
     if (/отжиман/i.test(full)) return "horizontal_push";
+    if (/выпад|болгарск|сплит/i.test(full)) return "lunge";
     if (/присед/i.test(full)) return "squat";
-    if (/выпад|болгарск/i.test(full)) return "lunge";
     if (/носк|икр/i.test(full)) return "calves";
     if (/передний вис/i.test(full)) return "front_lever";
     if (/уголок|подъ[её]м ног|пресс|планк|ролик/i.test(full)) return "core";
@@ -5274,7 +5274,8 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
     const prim = mInfo.primary || [];
     const sec = mInfo.secondary || [];
     if (CARDIO_NAME_RE.test(name)) return "cardio";
-    if (unit === "с" && medianVal > 90) return "cardio";
+    const isStaticSkillMuscle = prim.some(m => m === "Спина" || m === "Грудь" || m === "Плечи" || m === "Трицепс");
+    if (unit === "с" && medianVal > 90 && !isStaticSkillMuscle) return "cardio";
     if (prim.length === 0 && sec.length === 0 && (unit === "с" || medianVal >= 45)) return "cardio";
     if (
       unit === "с" &&
@@ -5403,6 +5404,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
     const exHistory = new Map();
     const globalWeightSet = new Set();
     const hasExplicitLoadByKey = new Set();
+    const normDifficulty = d => (typeof d === "number" && d >= 1 && d <= 5 ? d : null);
 
     for (const g of all) {
       if (!g.date) continue;
@@ -5442,10 +5444,11 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       }
       let dayEntry = ex.byDate.get(iso);
       if (!dayEntry) {
-        dayEntry = { iso, date: g.date, order: g.order, difficulty: g.difficulty ?? null, blocks: [] };
+        dayEntry = { iso, date: g.date, order: g.order, difficulty: normDifficulty(g.difficulty), blocks: [] };
         ex.byDate.set(iso, dayEntry);
       }
-      if (g.difficulty != null && dayEntry.difficulty == null) dayEntry.difficulty = g.difficulty;
+      if (dayEntry.difficulty == null) dayEntry.difficulty = normDifficulty(g.difficulty);
+      if (g.order > dayEntry.order) dayEntry.order = g.order;
       dayEntry.blocks.push({
         weight: g.loadType === "weighted" && g.weight != null ? g.weight : 0,
         loadType: g.loadType,
@@ -5507,8 +5510,19 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
           const refAsc = freshAsc.length ? freshAsc : asc;
           const lastAny = asc[asc.length - 1];
           const lastFresh = refAsc[refAsc.length - 1];
-          const prevFresh = refAsc.length >= 2 ? refAsc[refAsc.length - 2] : null;
-          const thirdFresh = refAsc.length >= 3 ? refAsc[refAsc.length - 3] : null;
+          // Сравниваем только сессии без больших пауз (>28 дн.): после перерыва «падение» и «плато» не информативны
+          let chainStart = refAsc.length - 1;
+          while (
+            chainStart > 0 &&
+            refAsc[chainStart].date.diff(refAsc[chainStart - 1].date, "days").days <= 28
+          ) chainStart--;
+          const chain = refAsc.slice(chainStart);
+          const prevFresh = chain.length >= 2 ? chain[chain.length - 2] : null;
+          const thirdFresh = chain.length >= 3 ? chain[chain.length - 3] : null;
+          const earlierBest = refAsc.length >= 2 ? Math.max(...refAsc.slice(0, -1).map(x => x.best)) : null;
+          const isNewRecord =
+            earlierBest !== null &&
+            lastFresh.best >= earlierBest + Math.max(2, earlierBest * 0.2);
           const daysSince = Math.max(0, Math.round(today.diff(lastAny.date, "days").days));
           const freshDaysSince = Math.max(0, Math.round(today.diff(lastFresh.date, "days").days));
 
@@ -5551,6 +5565,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
             lastAny,
             lastFresh,
             prevFresh,
+            isNewRecord,
             daysSince,
             freshDaysSince,
             isDropOnly: freshAsc.length === 0,
@@ -5619,7 +5634,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
           iso,
           date: g.date,
           daysAgo: Math.max(0, Math.round(today.diff(g.date, "days").days)),
-          difficulty: g.difficulty ?? null,
+          difficulty: normDifficulty(g.difficulty),
           totalSets: 0,
           totalEffSets: 0,
           maxDropOff: 0,
@@ -5637,7 +5652,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         };
         sessionsByDate.set(iso, sess);
       }
-      if (g.difficulty != null && sess.difficulty == null) sess.difficulty = g.difficulty;
+      if (sess.difficulty == null) sess.difficulty = normDifficulty(g.difficulty);
       sess.totalSets += setsCount;
 
       if (role === "cardio") {
@@ -5739,7 +5754,12 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
     ).length;
     const highFatigueByDiff = recent14Diffs.length >= 3 && avgRecentDiff != null && avgRecentDiff >= 4.4;
     const highFatigueByLoad = recent14Diffs.length < 3 && (recent7HardCount >= 4 || recent7Strength.length >= 5);
-    const highFatigue = highFatigueByDiff || highFatigueByLoad;
+    const lastStrengthAgo = pastSessions.length ? pastSessions[0].daysAgo : null;
+    const returningFromBreak = lastStrengthAgo !== null && lastStrengthAgo >= 14;
+    const highFatigue = highFatigueByDiff || highFatigueByLoad || returningFromBreak;
+    const lowLoadTag = returningFromBreak && !highFatigueByDiff && !highFatigueByLoad
+      ? "Возврат после перерыва"
+      : "Разгрузка · контроль";
     const yesterday = pastSessions.find(s => s.daysAgo === 1) || null;
     let streakDays = 0;
     for (let d = 1; d <= 10; d++) {
@@ -5777,6 +5797,8 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
     const pull = bucketInfo("pull");
     const push = bucketInfo("push");
     const legs = bucketInfo("legs");
+    // Несуществующая группа (нет упражнений) не должна считаться «свежей» при проверке дня отдыха
+    const existingBuckets = [pull, push, legs].filter(b => b.exists);
     const upperBothPool = exercises.filter(e => e.role === "strength" && e.bucket === "upper_both");
     const upperBothRecent = upperBothPool.filter(e => e.recent90Count > 0);
     const upperBoth = upperBothRecent.length ? upperBothRecent : upperBothPool;
@@ -5800,7 +5822,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
           : `2 дня подряд · вчера объёмная тренировка (${fmt(Math.round(yesterday.totalEffSets))} эфф. подх.)`;
       } else if (mode === "cut" && streakDays >= 2) {
         restReason = "2 силовых дня подряд на сушке";
-      } else if (!pull.isFresh && !push.isFresh && !legs.isFresh) {
+      } else if (existingBuckets.length > 0 && existingBuckets.every(b => !b.isFresh)) {
         restReason = "Основные группы ещё восстанавливаются";
       }
 
@@ -5940,7 +5962,9 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       if (legsScore >= upperScore && legsScore >= 0) {
         chosenFocus = "legs";
         const agoTxt = legs.daysSince >= 99 ? "давно не было" : `${legs.daysSince} дн. назад`;
-        reason = `Ноги свежие (${agoTxt}, ${fmt(legs.weeklyVol)} подх./нед.) — верх пока восстанавливается.`;
+        reason = upperFresh
+          ? `Ноги в приоритете (${agoTxt}, ${fmt(legs.weeklyVol)} подх./нед.) — отстают по объёму и свежести.`
+          : `Ноги свежие (${agoTxt}, ${fmt(legs.weeklyVol)} подх./нед.) — верх пока восстанавливается.`;
       } else {
         chosenFocus = upperSub;
         if (chosenFocus === "pull") {
@@ -6113,7 +6137,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       const tierMeta = tiers.map(t => {
         const pat = analyzeValuesPattern(t.lastFresh.values, t.weight, ex.unit);
         const cap = getRepCeiling(ex, t, pat);
-        return { pat, cap, overCap: cap !== null && pat.workReps >= cap };
+        return { pat, cap, overCap: cap !== null && pat.workReps >= cap && t.freshDaysSince <= 21 };
       });
 
       const scored = tiers.map((t, idx) => {
@@ -6124,6 +6148,10 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         score += Math.min(t.refSessions.length, 8) * 0.8;
         if (t.isDropOnly) {
           score -= 24;
+        }
+        // Вес, который давно не использовался на фоне регулярных занятий этим упражнением, не должен выигрывать только за счёт «свежести»
+        if (t.weight > 0 && ex.daysSince <= 14 && t.freshDaysSince > 45) {
+          score -= 12;
         }
         if (tierMeta[idx].overCap && idx < tiers.length - 1 && mode !== "cut" && !highFatigue) {
           score -= 22;
@@ -6221,10 +6249,24 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       let capHint = "";
       let plateauHint = "";
 
+      // Пауза в этом весе: ≥14 дн. — повторяем уровень без прогрессии, ≥28 дн. — возвращаемся с ~90% и меньшим объёмом
+      const gapDays = tier.freshDaysSince ?? 0;
+      const longGap = gapDays >= 28;
+      const holdAfterGap = gapDays >= 14;
+      const easy = highFatigue || longGap;
+      const easyTag = highFatigue ? lowLoadTag : "Возврат после паузы";
+      const gapHint = longGap
+        ? `Пауза ${gapDays} дн. — возвращаемся с ~90% прошлого уровня, без прогрессии.`
+        : holdAfterGap
+          ? `Пауза ${gapDays} дн. — повторяем прошлый уровень без прогрессии.`
+          : "";
+      const recordHold = tier.isNewRecord && gapDays <= 10;
+      const recordHint = "Недавний рекорд — закрепляем уровень без добавления повторов.";
+
       const catItem = pluginCatalogByName.get(ex.name.toLowerCase());
       const allowsWeight = catItem?.useWeight !== undefined ? catItem.useWeight : ex.unit !== "с";
       const repCap = getRepCeiling(ex, tier, pat);
-      const hitRepCap = mode !== "cut" && repCap !== null && pat.workReps >= repCap;
+      const hitRepCap = mode !== "cut" && !holdAfterGap && repCap !== null && pat.workReps >= repCap;
       const nextGlobalWeight = allowsWeight ? (globalWeights.find(w => w > tier.weight) ?? null) : null;
       const canStepNextWeight =
         nextGlobalWeight !== null &&
@@ -6237,11 +6279,15 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       }
 
       if (pat.kind === "series") {
-        if (highFatigue) {
-          strategyTag = "Разгрузка серий";
+        if (easy) {
+          strategyTag = easyTag === "Разгрузка · контроль" ? "Разгрузка серий" : easyTag;
           seriesCount = Math.max(1, Math.min(seriesCount, 2));
+          if (longGap) workReps = Math.max(1, Math.round(pat.workReps * 0.9));
         } else if (tier.daysSince >= 14) {
           strategyTag = "Волна · Серии";
+        } else if (recordHold) {
+          strategyTag = "Закрепление рекорда";
+          plateauHint = recordHint;
         } else if (mode === "bulk" || (mode === "maintain" && tier.status !== "drop")) {
           strategyTag = "Прогрессия серий";
           workReps = pat.workReps + 1;
@@ -6250,17 +6296,23 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         }
         sets = seriesCount * setsPerSeries;
       } else if (pat.kind === "max_plus_work") {
-        const maxS = mode === "cut" || highFatigue ? 4 : 5;
-        const minS = mode === "cut" || highFatigue ? 3 : 4;
-        const baseS = highFatigue ? Math.max(3, (tier.medianSets || sets) - 1) : (tier.medianSets || sets);
+        const maxS = mode === "cut" || easy ? 4 : 5;
+        const minS = 3;
+        const baseS = easy ? Math.max(3, (tier.medianSets || sets) - 1) : (tier.medianSets || sets);
         sets = Math.max(minS, Math.min(maxS, baseS));
+        const volumeRaised = sets > (tier.medianSets || ref.setsCount);
 
-        if (highFatigue) {
-          strategyTag = "Разгрузка · контроль";
+        if (easy) {
+          strategyTag = easyTag;
+          if (longGap) workReps = Math.max(1, Math.round(pat.workReps * 0.9));
         } else if (mode === "cut") {
           strategyTag = "Удержание силы";
         } else if (hitRepCap) {
           strategyTag = canStepNextWeight ? `Пора на +${fmt(nextGlobalWeight)} кг` : "Усложнить вариант";
+        } else if (holdAfterGap) {
+          strategyTag = "Возврат после паузы";
+        } else if (tier.status === "drop") {
+          strategyTag = "Возврат уровня";
         } else if (tier.status === "plateau") {
           if (sets < maxS) {
             sets += 1;
@@ -6271,23 +6323,30 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
             strategyTag = "Пробой плато · пауза";
             plateauHint = "Плато 3+ сессий — −1 подход, но с паузой 1–2 с в нижней точке.";
           }
+        } else if (recordHold) {
+          strategyTag = "Закрепление рекорда";
+          plateauHint = recordHint;
         } else {
           strategyTag = "Выравнивание рабочих";
-          workReps = pat.workReps + 1;
+          if (!volumeRaised) workReps = pat.workReps + 1;
         }
         setsPerSeries = sets;
       } else {
-        const maxS = mode === "cut" || highFatigue ? 4 : 5;
-        const minS = mode === "cut" || highFatigue ? 3 : ex.role === "strength" ? 4 : 3;
-        const baseS = highFatigue ? Math.max(3, (tier.medianSets || sets) - 1) : (tier.medianSets || sets);
+        const maxS = mode === "cut" || easy ? 4 : 5;
+        const minS = 3;
+        const baseS = easy ? Math.max(3, (tier.medianSets || sets) - 1) : (tier.medianSets || sets);
         sets = Math.max(minS, Math.min(maxS, baseS));
+        const volumeRaised = sets > (tier.medianSets || ref.setsCount);
 
-        if (highFatigue) {
-          strategyTag = "Разгрузка · контроль";
+        if (easy) {
+          strategyTag = easyTag;
+          if (longGap) workReps = Math.max(1, Math.round(pat.workReps * 0.9));
         } else if (mode === "cut") {
           strategyTag = "Удержание силы";
         } else if (hitRepCap) {
           strategyTag = canStepNextWeight ? `Пора на +${fmt(nextGlobalWeight)} кг` : "Усложнить вариант";
+        } else if (holdAfterGap) {
+          strategyTag = "Возврат после паузы";
         } else if (tier.status === "drop") {
           strategyTag = "Возврат уровня";
           if (tier.prevFresh) workReps = Math.max(workReps, Math.round(tier.prevFresh.avg));
@@ -6301,10 +6360,17 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
             strategyTag = "Пробой плато · пауза";
             plateauHint = "Плато 3+ сессий — −1 подход, но с паузой 1–2 с в нижней точке.";
           }
+        } else if (recordHold) {
+          strategyTag = "Закрепление рекорда";
+          plateauHint = recordHint;
         } else {
-          strategyTag = mode === "bulk" ? "Прогрессия объёма" : "Прогрессия повторов";
-          workReps = pat.workReps + (ex.unit === "с" ? getTimedStep(pat.workReps, false) : 1);
-          progressivePlus = true;
+          if (volumeRaised) {
+            strategyTag = "Прогрессия объёма";
+          } else {
+            strategyTag = mode === "bulk" ? "Прогрессия объёма" : "Прогрессия повторов";
+            workReps = pat.workReps + (ex.unit === "с" ? getTimedStep(pat.workReps, false) : 1);
+            progressivePlus = true;
+          }
         }
         setsPerSeries = sets;
       }
@@ -6319,11 +6385,13 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         seriesCount,
         setsPerSeries,
         workReps,
+        baseReps: pat.workReps,
         rest: restSec,
         progressivePlus,
         strategyTag,
         capHint,
-        plateauHint
+        plateauHint,
+        gapHint
       };
     };
 
@@ -6336,7 +6404,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       const allowsWeight = catItem?.useWeight !== undefined ? catItem.useWeight : ex.unit !== "с";
       const heaviestCap = getRepCeiling(ex, heaviestTier, heaviestPat);
       const nextStepW =
-        allowsWeight && heaviestCap !== null && heaviestPat.workReps >= heaviestCap
+        allowsWeight && heaviestCap !== null && heaviestPat.workReps >= heaviestCap && heaviestTier.freshDaysSince <= 21
           ? (globalWeights.find(w => w > heaviestTier.weight) ?? null)
           : null;
 
@@ -6382,6 +6450,8 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         whyText = `На ${activeTier.label.toLowerCase()} уже ~${heaviestPat.workReps} повт. — для роста лучше выбрать ${recTier.label.toLowerCase()}.`;
       } else if (primary.capHint) {
         whyText = primary.capHint;
+      } else if (primary.gapHint) {
+        whyText = primary.gapHint;
       } else if (primary.plateauHint) {
         whyText = primary.plateauHint;
       } else if (activeTier.weight === recTier.weight) {
@@ -6413,7 +6483,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       const baseSets = Math.max(3, Math.min(highFatigue ? 3 : 4, ref.setsCount || 3));
       const medWork = Math.max(1, Math.round(medianNum(ref.values)));
       const step = ex.unit === "с" ? getTimedStep(medWork, false) : 1;
-      const addProg = mode !== "cut" && !highFatigue && tier.status !== "drop";
+      const addProg = mode !== "cut" && !highFatigue && tier.status !== "drop" && tier.freshDaysSince < 14 && baseSets <= (ref.setsCount || 3);
       const workReps = medWork + (addProg ? step : 0);
       const restSec =
         restByExercise.get(ex.name.toLowerCase()) ||
@@ -6438,6 +6508,7 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
             seriesCount: 1,
             setsPerSeries: baseSets,
             workReps,
+            baseReps: medWork,
             rest: restSec,
             progressivePlus: addProg,
             strategyTag
@@ -6752,6 +6823,11 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
         if (!targetBlock) break;
         targetBlock.sets += 1;
         targetBlock.setsPerSeries = targetBlock.sets;
+        // Объём вырос — повторы не добавляем одновременно
+        if (targetBlock.progressivePlus && targetBlock.baseReps != null) {
+          targetBlock.workReps = targetBlock.baseReps;
+          targetBlock.progressivePlus = false;
+        }
       }
     }
 
@@ -6834,7 +6910,9 @@ function computeExNiceScale(minVal, maxVal, tickCount = 4) {
       ? `Сложность за 14 дн. ${fmt(Math.round(avgRecentDiff * 10) / 10)}/5 — держим спокойный объём без отказа. ${reason}`.trim()
       : highFatigueByLoad
         ? `Плотная нагрузка за 7 дн. (${recent7Strength.length} тр.) — держим спокойный объём без отказа. ${reason}`.trim()
-        : reason;
+        : returningFromBreak
+          ? `Перерыв ${lastStrengthAgo} дн. — возвращаемся мягко: −1 подход и без прогрессии. ${reason}`.trim()
+          : reason;
 
     return {
       kind: "workout",
