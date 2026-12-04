@@ -605,8 +605,11 @@ let selectedISO =
   .dashboard-home .dh-date-picker-wrap {
     position: relative;
     display: inline-flex;
+    flex-direction: column;
     align-items: center;
-    padding: 4px 10px;
+    gap: 1px;
+    min-width: 190px;
+    padding: 3px 10px;
     border-radius: var(--radius-s, 8px);
     cursor: pointer;
     transition: background-color var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1));
@@ -1822,11 +1825,6 @@ const openOrCreateDay = async () => {
 
   const head = root.createDiv({ cls: "dh-today-head" });
   const titles = head.createDiv({ cls: "dh-today-titles" });
-  titles.createDiv({
-    cls: "dh-kicker",
-    text: isToday ? "Сегодня" : isYesterday ? "Вчера" : selectedDate.toFormat("dd.MM.yyyy")
-  });
-
   const dateRow = titles.createDiv({ cls: "dh-today-date-row" });
   const navWrap = dateRow.createDiv({ cls: "dh-date-nav" });
 
@@ -1843,7 +1841,10 @@ const openOrCreateDay = async () => {
     attr: { title: "Нажми, чтобы выбрать любую дату" }
   });
   pickerWrap.createDiv({
-    cls: "dh-today-date",
+    cls: "dh-kicker",
+    text: isToday ? "Сегодня" : isYesterday ? "Вчера" : selectedDate.toFormat("dd.MM.yyyy")
+  });
+  pickerWrap.createDiv({
     text: selectedDate.setLocale("ru").toFormat("cccc, d MMMM")
   });
   const pickerInput = pickerWrap.createEl("input", {
@@ -4334,8 +4335,9 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    min-height: 36px;
-    padding: 7px 10px;
+    height: 38px;
+    min-height: 38px;
+    padding: 0 10px;
     border-radius: var(--radius-s, 8px);
     background: var(--background-primary);
     box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
@@ -4366,15 +4368,76 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
   .dashboard-home .dhp-card-text {
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    gap: 0;
     min-width: 0;
+  }
+  .dashboard-home .dhp-card-sub {
+    line-height: 1.15;
+  }
+  .dashboard-home .dhp-cell {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .dashboard-home .dhp-cell.is-editing {
+    border-radius: var(--radius-s, 8px);
+    background: var(--background-primary);
+    box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
+    overflow: hidden;
+  }
+  .dashboard-home .dhp-cell.is-editing .dhp-card {
+    border-radius: 0;
+    box-shadow: none;
+    cursor: default;
+  }
+  .dashboard-home .dhp-card-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 2px 6px;
+    border-top: 1px solid var(--trans-faint-20, var(--background-modifier-border));
+    background: var(--trans-faint-05, var(--background-secondary));
+  }
+  .dashboard-home .dhp-tools-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .dashboard-home .dhp-group-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+    min-width: 0;
+  }
+  .dashboard-home .dh-pins-island select.dhp-select {
+    width: 100%;
+    min-width: 0;
+    height: 34px;
+    padding: 0 8px;
+    border: none;
+    border-radius: var(--input-radius, var(--radius-s, 8px));
+    background: var(--trans-faint-05, var(--background-secondary));
+    color: var(--text-normal);
+    color-scheme: dark;
+    font-family: var(--font-interface);
+    font-size: 0.8rem;
+    text-overflow: ellipsis;
+    box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-30, var(--background-modifier-border)));
+  }
+  .dashboard-home .dh-pins-island select.dhp-select option {
+    background: var(--background-secondary-alt, var(--background-primary));
+    color: var(--text-normal);
+    font-size: 0.85rem;
   }
   .dashboard-home .dhp-card-title {
     font-size: 0.83rem;
     font-weight: var(--font-semi-medium, 500);
     line-height: 1.3;
     color: var(--color-base-100, var(--text-normal));
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .dashboard-home .dhp-card-sub {
     font-size: 0.7rem;
@@ -4393,41 +4456,11 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
   .dashboard-home .dhp-card:hover .dhp-card-arrow {
     opacity: 0.75;
   }
-  .dashboard-home .dhp-cell {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-  .dashboard-home .dhp-card-tools {
-    display: inline-flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 2px;
-    flex-shrink: 0;
-  }
-  .dashboard-home .dhp-group-wrap {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 6px;
-    min-width: 0;
-  }
-  .dashboard-home .dh-pins-island select.dhp-select {
-    height: 34px;
-    max-width: 150px;
-    padding: 0 8px;
-    border: none;
-    border-radius: var(--input-radius, var(--radius-s, 8px));
-    background: var(--trans-faint-05, var(--background-secondary));
-    color: var(--text-normal);
-    font-family: var(--font-interface);
-    font-size: 0.84rem;
-    box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-30, var(--background-modifier-border)));
-  }
   body.is-mobile .dashboard-home .dhp-card,
   body.is-tablet .dashboard-home .dhp-card {
-    min-height: 40px;
-    padding: 8px 12px;
+    height: 42px;
+    min-height: 42px;
+    padding: 0 12px;
   }
 
   /* Форма добавления / редактирования */
@@ -5026,7 +5059,7 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
     const grid = root.createDiv({ cls: "dhp-grid" });
 
     visiblePins.forEach(item => {
-      const cell = grid.createDiv({ cls: "dhp-cell" });
+      const cell = grid.createDiv({ cls: "dhp-cell" + (pinState.editMode ? " is-editing" : "") });
       const card = cell.createDiv({
         cls: "dhp-card",
         attr: { title: item.path }
@@ -5052,9 +5085,11 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
       } else {
         const tools = cell.createDiv({ cls: "dhp-card-tools" });
         const fullIdx = pinState.items.findIndex(x => x.id === item.id);
+        const moveGroup = tools.createDiv({ cls: "dhp-tools-group" });
+        const actGroup = tools.createDiv({ cls: "dhp-tools-group" });
 
         if (fullIdx > 0) {
-          const leftBtn = tools.createEl("button", {
+          const leftBtn = moveGroup.createEl("button", {
             cls: "dhp-btn dhp-icon-btn",
             text: "‹",
             attr: { type: "button", title: "Сдвинуть влево" }
@@ -5070,7 +5105,7 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
         }
 
         if (fullIdx !== -1 && fullIdx < pinState.items.length - 1) {
-          const rightBtn = tools.createEl("button", {
+          const rightBtn = moveGroup.createEl("button", {
             cls: "dhp-btn dhp-icon-btn",
             text: "›",
             attr: { type: "button", title: "Сдвинуть вправо" }
@@ -5085,7 +5120,7 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
           };
         }
 
-        const editBtn = tools.createEl("button", {
+        const editBtn = actGroup.createEl("button", {
           cls: "dhp-btn dhp-icon-btn",
           attr: { type: "button", title: "Редактировать" }
         });
@@ -5097,7 +5132,7 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
           renderHomeDashboard();
         };
 
-        const delBtn = tools.createEl("button", {
+        const delBtn = actGroup.createEl("button", {
           cls: "dhp-btn dhp-icon-btn is-danger",
           attr: { type: "button", title: "Удалить" }
         });
