@@ -230,7 +230,7 @@ const cleanAiLine = (line) =>
     .replace(/\*\*/g, "")
     .trim();
 
-async function callOpenRouter(systemPrompt, userPrompt, { temperature = 0.2, maxTokens = 2500 } = {}) {
+async function callOpenRouter(systemPrompt, userPrompt, { temperature = 0.2, maxTokens = 8192 } = {}) {
   const cfg = await loadOpenRouterConfig();
   if (!cfg) {
     return { ok: false, error: `Файл ${OPENROUTER_CONFIG_PATH} не найден или повреждён.` };
@@ -242,7 +242,7 @@ async function callOpenRouter(systemPrompt, userPrompt, { temperature = 0.2, max
   const reqBody = JSON.stringify({
     model: cfg.model,
     temperature,
-    max_tokens: maxTokens,
+    max_tokens: Math.max(maxTokens, 8192),
     reasoning: { effort: "low" },
     messages: [
       { role: "system", content: systemPrompt },
