@@ -1840,12 +1840,11 @@ const openOrCreateDay = async () => {
     cls: "dh-date-picker-wrap",
     attr: { title: "Нажми, чтобы выбрать любую дату" }
   });
+  if (isToday) pickerWrap.createDiv({ cls: "dh-kicker", text: "Сегодня" });
+  const dateText = selectedDate.setLocale("ru").toFormat("cccc, d MMMM");
   pickerWrap.createDiv({
-    cls: "dh-kicker",
-    text: isToday ? "Сегодня" : isYesterday ? "Вчера" : selectedDate.toFormat("dd.MM.yyyy")
-  });
-  pickerWrap.createDiv({
-    text: selectedDate.setLocale("ru").toFormat("cccc, d MMMM")
+    cls: "dh-today-date",
+    text: dateText.charAt(0).toUpperCase() + dateText.slice(1)
   });
   const pickerInput = pickerWrap.createEl("input", {
     cls: "dh-date-picker-native",
@@ -4327,17 +4326,34 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
   /* Сетка карточек */
   .dashboard-home .dhp-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
+  }
+  @media (max-width: 900px) {
+    .dashboard-home .dhp-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .dashboard-home .dh-pins-island button.dhp-add-tile {
+    min-height: 38px;
+    border: 1px dashed var(--trans-faint-40, var(--background-modifier-border)) !important;
+    border-radius: var(--radius-s, 8px);
+    color: var(--text-muted);
+    font-size: 0.83rem;
+  }
+  .dashboard-home .dh-pins-island button.dhp-add-tile:hover,
+  .dashboard-home .dh-pins-island button.dhp-add-tile.is-active {
+    color: var(--text-normal);
+    background: var(--background-modifier-hover);
   }
   .dashboard-home .dhp-card {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    height: 38px;
+    height: auto;
     min-height: 38px;
-    padding: 0 10px;
+    padding: 5px 10px;
     border-radius: var(--radius-s, 8px);
     background: var(--background-primary);
     box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
@@ -4373,6 +4389,10 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
   }
   .dashboard-home .dhp-card-sub {
     line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  .dashboard-home .dhp-cell > .dhp-card {
+    flex: 1 1 auto;
   }
   .dashboard-home .dhp-cell {
     display: flex;
@@ -4435,9 +4455,8 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
     font-weight: var(--font-semi-medium, 500);
     line-height: 1.3;
     color: var(--color-base-100, var(--text-normal));
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
   .dashboard-home .dhp-card-sub {
     font-size: 0.7rem;
@@ -4458,9 +4477,9 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
   }
   body.is-mobile .dashboard-home .dhp-card,
   body.is-tablet .dashboard-home .dhp-card {
-    height: 42px;
+    height: auto;
     min-height: 42px;
-    padding: 0 12px;
+    padding: 6px 12px;
   }
 
   /* Форма добавления / редактирования */
@@ -4728,18 +4747,8 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
     };
   }
 
-  const addBtn = headActions.createEl("button", {
-    cls: "dhp-btn dhp-action-btn" + (!pinState.collapsed && pinState.formOpen && !pinState.editingId ? " is-active" : ""),
-    text: "+ Заметка",
-    attr: { type: "button" }
-  });
-  addBtn.onclick = () => {
-    if (pinState.collapsed) {
-      pinState.collapsed = false;
-      pinState.formOpen = true;
-      pinState.editingId = null;
-      pinState.draftColor = "accent";
-    } else if (pinState.formOpen && !pinState.editingId) {
+  const addBtnHandler = () => {
+    if (pinState.formOpen && !pinState.editingId) {
       pinState.formOpen = false;
     } else {
       pinState.formOpen = true;
@@ -5055,7 +5064,8 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
       cls: "dhp-empty",
       text: "Закрепи заметки, к которым часто возвращаешься (например, команды релиза плагинов)."
     });
-  } else if (visiblePins.length > 0) {
+  }
+  {
     const grid = root.createDiv({ cls: "dhp-grid" });
 
     visiblePins.forEach(item => {
@@ -5072,7 +5082,7 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
       };
 
       const main = card.createDiv({ cls: "dhp-card-main" });
-      main.createSpan({ cls: "dhp-card-dot" });
+      if (pinState.activeGroup === "all") main.createSpan({ cls: "dhp-card-dot" });
 
       const textWrap = main.createDiv({ cls: "dhp-card-text" });
       textWrap.createDiv({ cls: "dhp-card-title", text: item.title });
@@ -5150,6 +5160,13 @@ if (trainings.length > 0 && states.get("тренировка") !== true) {
         };
       }
     });
+
+    const addTile = grid.createEl("button", {
+      cls: "dhp-btn dhp-add-tile" + (pinState.formOpen && !pinState.editingId ? " is-active" : ""),
+      text: "+ Заметка",
+      attr: { type: "button" }
+    });
+    addTile.onclick = addBtnHandler;
   }
   }
 }
