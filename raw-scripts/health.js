@@ -245,7 +245,8 @@ async function askOpenRouterAdvisorCheck(summaryText) {
   const reqBody = JSON.stringify({
     model: cfg.model,
     temperature: 0.2,
-    max_tokens: 700,
+    max_tokens: 2500,
+    reasoning: { effort: "low" },
     messages: [
       { role: "system", content: systemPrompt },
       { role: "user", content: summaryText }
@@ -259,50 +260,85 @@ async function askOpenRouterAdvisorCheck(summaryText) {
     "X-Title": "Obsidian Health Advisor"
   };
 
-  let status = 0;
-  let rawText = "";
-  try {
-    const obsReq = getObsidianRequestUrl();
-    if (obsReq) {
-      const res = await obsReq({
-        url: "https://openrouter.ai/api/v1/chat/completions",
-        method: "POST",
-        headers,
-        body: reqBody,
-        throw: false
-      });
-      status = res.status;
-      rawText = typeof res.text === "string" ? res.text : "";
-    } else {
-      const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-        method: "POST",
-        headers,
-        body: reqBody
-      });
-      status = res.status;
-      rawText = await res.text();
+  const extractContent = (msg) => {
+    if (!msg) return "";
+    if (typeof msg.content === "string") return msg.content;
+    if (Array.isArray(msg.content)) {
+      return msg.content
+        .map(p => (typeof p === "string" ? p : typeof p?.text === "string" ? p.text : ""))
+        .join("\n");
     }
-  } catch (err) {
-    return { ok: false, error: `Нет ответа от OpenRouter: ${err instanceof Error ? err.message : String(err)}` };
-  }
+    return "";
+  };
 
   let data = null;
-  try { data = JSON.parse(rawText); } catch {}
+  let rawContent = "";
 
-  if (status < 200 || status >= 300) {
-    const apiErr = data?.error?.message || "";
-    if (status === 401 || status === 403) return { ok: false, error: "Ключ OpenRouter отклонён — проверь _system/openrouter.json." };
-    if (status === 402) return { ok: false, error: "Нужен бесплатный роутер: проверь, что model = \"openrouter/free\"." };
-    if (status === 429) return { ok: false, error: "Лимит бесплатных запросов OpenRouter — попробуй через минуту." };
-    return { ok: false, error: apiErr || `Ошибка OpenRouter (HTTP ${status}).` };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let status = 0;
+    let rawText = "";
+    let parsedJson = null;
+
+    try {
+      const obsReq = getObsidianRequestUrl();
+      if (obsReq) {
+        const res = await obsReq({
+          url: "https://openrouter.ai/api/v1/chat/completions",
+          method: "POST",
+          headers,
+          body: reqBody,
+          throw: false
+        });
+        status = res.status;
+        rawText = typeof res.text === "string" ? res.text : "";
+        try {
+          if (res.json && typeof res.json === "object") parsedJson = res.json;
+        } catch {}
+      } else {
+        const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers,
+          body: reqBody
+        });
+        status = res.status;
+        rawText = await res.text();
+      }
+    } catch (err) {
+      return { ok: false, error: `Нет ответа от OpenRouter: ${err instanceof Error ? err.message : String(err)}` };
+    }
+
+    data = parsedJson;
+    if (!data && rawText) {
+      try { data = JSON.parse(rawText); } catch {}
+    }
+
+    if (status < 200 || status >= 300) {
+      const apiErr = data?.error?.message || "";
+      if (status === 401 || status === 403) return { ok: false, error: "Ключ OpenRouter отклонён — проверь _system/openrouter.json." };
+      if (status === 402) return { ok: false, error: "Нужен бесплатный роутер: проверь, что model = \"openrouter/free\"." };
+      if (status === 429) return { ok: false, error: "Лимит бесплатных запросов OpenRouter — попробуй через минуту." };
+      return { ok: false, error: apiErr || `Ошибка OpenRouter (HTTP ${status}).` };
+    }
+
+    rawContent = extractContent(data?.choices?.[0]?.message)
+      .replace(/<think>[\s\S]*?<\/think>/gi, "")
+      .replace(/<think>[\s\S]*$/gi, "")
+      .trim();
+
+    if (rawContent) break;
   }
 
-  const rawContent = String(data?.choices?.[0]?.message?.content || "")
-    .replace(/<think>[\s\S]*?<\/think>/gi, "")
-    .trim();
-
   if (!rawContent) {
-    return { ok: false, error: "Модель вернула пустой ответ — нажми повторно, роутер выберет другую." };
+    const modelName = data?.model || cfg.model;
+    const finish = data?.choices?.[0]?.finish_reason || "нет";
+    const hasReasoning = Boolean(
+      data?.choices?.[0]?.message?.reasoning ||
+      data?.choices?.[0]?.message?.reasoning_content
+    );
+    return {
+      ok: false,
+      error: `Пустой ответ от ${modelName} (finish: ${finish}${hasReasoning ? ", ушло в reasoning" : ""}).`
+    };
   }
 
   const rawLines = rawContent
