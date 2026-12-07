@@ -201,7 +201,8 @@ const LUCIDE_SVG_PATHS = {
   "pen-line": '<path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>',
   layers: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
   "rotate-ccw": '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
-  sparkles: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/>'
+  sparkles: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/>',
+  "file-text": '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>'
 };
 
 function renderLucideIcon(parent, name, size = 14) {
@@ -1171,13 +1172,17 @@ const STUDY_HUB_CSS = [
   ".dashboard-home .dh-study-cards-hub .dsc-deck-chip { appearance: none; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; height: 29px; border: none; border-radius: var(--pill-radius, var(--radius-l, 18px)); font-size: 0.77rem; font-weight: var(--font-semi-medium, 500); background: var(--background-primary); box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-30, var(--background-modifier-border))); color: var(--text-muted); cursor: pointer; -electron-corner-smoothing: var(--corner-smoothing, 60%); transition: background-color var(--anim-duration-fast, 150ms) var(--dh-sp-ease), box-shadow var(--anim-duration-fast, 150ms) var(--dh-sp-ease), color var(--anim-duration-fast, 150ms) var(--dh-sp-ease); }",
   ".dashboard-home .dh-study-cards-hub .dsc-deck-chip:hover { color: var(--text-normal); background: var(--trans-faint-10, var(--background-modifier-hover)); box-shadow: 0 0 0 1px var(--trans-faint-40, var(--background-modifier-border)); }",
   ".dashboard-home .dh-study-cards-hub .dsc-deck-chip.is-active { background: var(--color-accent-4, var(--background-modifier-active-hover)); box-shadow: var(--glass-base, none), inset 0 0 0 1px var(--color-accent-3, var(--interactive-accent)); color: var(--color-accent-1, var(--color-base-100, var(--text-normal))); font-weight: var(--font-semibold, 600); }",
-  ".dashboard-home .dh-study-cards-hub .dsc-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; align-items: stretch; }",
-  ".dashboard-home .dh-study-cards-hub .dsc-stat-box { padding: 11px 13px; background: var(--background-primary); border: none; border-radius: var(--radius-sm, 10px); box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border))); display: flex; flex-direction: column; justify-content: space-between; gap: 4px; -electron-corner-smoothing: var(--corner-smoothing, 60%); }",
-  ".dashboard-home .dh-study-cards-hub .dsc-stat-label { font-size: 0.73rem; font-weight: var(--font-semi-medium, 500); color: var(--icon-color, var(--text-muted)); }",
-  ".dashboard-home .dh-study-cards-hub .dsc-stat-val-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }",
-  ".dashboard-home .dh-study-cards-hub .dsc-stat-val { font-size: 1.32rem; font-weight: var(--font-bold, 700); color: var(--color-base-100, var(--text-normal)); font-variant-numeric: tabular-nums; line-height: 1.15; }",
-  ".dashboard-home .dh-study-cards-hub .dsc-stat-hint { font-size: 0.7rem; color: var(--text-muted); }",
-  ".dashboard-home .dh-study-cards-hub .dsc-actions-box { padding: 11px 13px; background: var(--background-primary); border: none; border-radius: var(--radius-sm, 10px); box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border))); display: flex; flex-direction: column; justify-content: center; gap: 6px; -electron-corner-smoothing: var(--corner-smoothing, 60%); }",
+  ".dashboard-home .dh-study-cards-hub .dsc-summary-grid { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }",
+  ".dashboard-home .dh-study-cards-hub .dsc-metrics-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; flex: 1 1 320px; max-width: 520px; min-width: 0; }",
+  ".dashboard-home .dh-study-cards-hub .dsc-stat-box { padding: 10px 12px; background: var(--background-primary); border: none; border-radius: var(--radius-sm, 10px); box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border))); display: flex; flex-direction: column; justify-content: space-between; gap: 5px; min-width: 0; -electron-corner-smoothing: var(--corner-smoothing, 60%); }",
+  ".dashboard-home .dh-study-cards-hub .dsc-stat-label { font-size: 0.72rem; font-weight: var(--font-semi-medium, 500); color: var(--icon-color, var(--text-muted)); }",
+  ".dashboard-home .dh-study-cards-hub .dsc-stat-val-row { display: flex; align-items: baseline; justify-content: flex-start; flex-wrap: wrap; gap: 3px 8px; }",
+  ".dashboard-home .dh-study-cards-hub .dsc-stat-val { font-size: 1.28rem; font-weight: var(--font-bold, 700); color: var(--color-base-100, var(--text-normal)); font-variant-numeric: tabular-nums; line-height: 1.15; }",
+  ".dashboard-home .dh-study-cards-hub .dsc-stat-sub { font-size: 0.74rem; font-weight: var(--font-semi-medium, 500); color: var(--text-muted); font-variant-numeric: tabular-nums; }",
+  ".dashboard-home .dh-study-cards-hub .dsc-stat-hint { font-size: 0.7rem; color: var(--text-faint, var(--text-muted)); font-variant-numeric: tabular-nums; }",
+  ".dashboard-home .dh-study-cards-hub .dsc-mastery-track { width: 100%; height: 3px; border-radius: 99px; background: var(--trans-faint-20, var(--background-modifier-border)); overflow: hidden; }",
+  ".dashboard-home .dh-study-cards-hub .dsc-mastery-fill { height: 100%; border-radius: inherit; background: var(--interactive-accent); transition: width 220ms var(--dh-sp-ease); }",
+  ".dashboard-home .dh-study-cards-hub .dsc-actions-box { display: flex; align-items: center; flex: 0 1 auto; margin-left: auto; }",
   ".dashboard-home .dh-study-cards-hub .dsc-actions-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }",
   ".dashboard-home .dh-study-cards-hub .dsc-card-side-editor { background: var(--trans-faint-05, var(--background-primary)); border: none !important; border-radius: var(--radius-sm, 10px) !important; box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border))); transition: box-shadow var(--anim-duration-fast, 150ms) var(--dh-sp-ease); }",
   ".dashboard-home .dh-study-cards-hub .dsc-card-side-editor:focus-within { box-shadow: var(--shadow-input-active, 0 0 0 2px var(--interactive-accent)) !important; }",
@@ -1225,8 +1230,10 @@ const STUDY_HUB_CSS = [
   "  .dashboard-home .dh-study-cards-hub .dsc-drawer { padding: 10px; }",
   "  .dashboard-home .dh-study-cards-hub .dsc-image-dropzone { min-height: 96px !important; }",
   "  .dashboard-home .dh-study-cards-hub .dsc-bulk-input { min-height: 120px; font-size: 0.9rem !important; }",
-  "  .dashboard-home .dh-study-cards-hub .dsc-summary-grid { grid-template-columns: 1fr 1fr; gap: 8px; }",
-  "  .dashboard-home .dh-study-cards-hub .dsc-actions-box { grid-column: 1 / -1; padding: 10px; }",
+  "  .dashboard-home .dh-study-cards-hub .dsc-summary-grid { gap: 10px; }",
+  "  .dashboard-home .dh-study-cards-hub .dsc-metrics-row { flex: 1 1 100%; max-width: 100%; gap: 8px; }",
+  "  .dashboard-home .dh-study-cards-hub .dsc-actions-box { flex: 1 1 100%; margin-left: 0; }",
+  "  .dashboard-home .dh-study-cards-hub .dsc-actions-row { width: 100%; }",
   "}"
 ].join("\n");
 
@@ -2432,16 +2439,18 @@ if (!ui.selectedDeckPath || !deckByPath.has(ui.selectedDeckPath)) {
         attr: { style: "margin-left: auto; display: inline-flex; align-items: center; gap: 6px;" }
       });
 
-      const openDeckNoteLink = deckTools.createEl("a", {
-        cls: "internal-link",
-        text: activeDeck.fileName,
+      const openDeckNoteBtn = deckTools.createEl("button", {
+        cls: "dh-sp-icon-action",
         attr: {
-          href: activeDeck.path,
-          style: "font-size: 0.74rem; color: var(--text-muted); text-decoration: none;"
+          type: "button",
+          title: "Открыть заметку колоды: " + activeDeck.fileName,
+          "aria-label": "Открыть заметку колоды",
+          style: "opacity: 0.8;"
         }
       });
-      openDeckNoteLink.onclick = e => {
-        e.preventDefault();
+      setBtnIconLabel(openDeckNoteBtn, "file-text", "", 13);
+      openDeckNoteBtn.onclick = e => {
+        e.stopPropagation();
         app.workspace.openLinkText(activeDeck.path, dv.currentFilePath, e.ctrlKey || e.metaKey);
       };
 
@@ -2492,38 +2501,58 @@ if (!ui.selectedDeckPath || !deckByPath.has(ui.selectedDeckPath)) {
 
   // 3. Сводные плитки и действия
   const summaryGrid = panel.createDiv({ cls: "dsc-summary-grid" });
+  const metricsRow = summaryGrid.createDiv({ cls: "dsc-metrics-row" });
 
-  const dueBox = summaryGrid.createDiv({ cls: "dsc-stat-box" });
-  dueBox.createDiv({ cls: "dsc-stat-label", text: activeDeck ? "К повторению · " + activeDeck.title : "К повторению" });
+  const dueBox = metricsRow.createDiv({ cls: "dsc-stat-box" });
+  dueBox.createDiv({ cls: "dsc-stat-label", text: "На сегодня" });
   const dueValRow = dueBox.createDiv({ cls: "dsc-stat-val-row" });
-  dueValRow.createSpan({
-    cls: "dsc-stat-val",
-    text: String(scopedDue)
-  });
-  dueValRow.createSpan({
-    text: scopedDue === 0 ? "Очередь закрыта" : "карт. по расписанию",
-    attr: { style: "font-size: 0.71rem; color: var(--text-muted);" }
-  });
-  dueBox.createDiv({
-    cls: "dsc-stat-hint",
-    text: scopedNew > 0 ? "+ " + scopedNew + " новых в запасе" : "Вопросов в выборке: " + scopedEntries
-  });
+  if (scopedDue > 0) {
+    dueValRow.createSpan({ cls: "dsc-stat-val", text: String(scopedDue) });
+    dueValRow.createSpan({ cls: "dsc-stat-sub", text: "к повторению" });
+    dueBox.createDiv({
+      cls: "dsc-stat-hint",
+      text: scopedNew > 0 ? "+ " + scopedNew + " новых в запасе" : "Новых в запасе нет"
+    });
+  } else if (scopedNew > 0) {
+    dueValRow.createSpan({ cls: "dsc-stat-val", text: String(scopedNew) });
+    dueValRow.createSpan({
+      cls: "dsc-stat-sub",
+      text: plural(scopedNew, ["новая", "новые", "новых"])
+    });
+    dueBox.createDiv({
+      cls: "dsc-stat-hint",
+      text: "Повторений по плану нет"
+    });
+  } else {
+    dueValRow.createSpan({ cls: "dsc-stat-val", text: "0" });
+    dueValRow.createSpan({
+      cls: "dsc-stat-sub",
+      text: scopedEntries > 0 ? "Очередь закрыта" : "Пока пусто"
+    });
+    dueBox.createDiv({
+      cls: "dsc-stat-hint",
+      text: scopedEntries > 0 ? "Все карточки пройдены" : "Добавь вопросы или сгенерируй ИИ"
+    });
+  }
 
   const masteryPct = scopedDirections > 0 ? Math.round((scopedMature / scopedDirections) * 100) : 0;
-  const mastBox = summaryGrid.createDiv({ cls: "dsc-stat-box" });
-  mastBox.createDiv({ cls: "dsc-stat-label", text: "Усвоение и база" });
+  const mastBox = metricsRow.createDiv({ cls: "dsc-stat-box" });
+  mastBox.createDiv({ cls: "dsc-stat-label", text: "Усвоение" });
   const mastValRow = mastBox.createDiv({ cls: "dsc-stat-val-row" });
   mastValRow.createSpan({
     cls: "dsc-stat-val",
-    text: scopedEntries + " вопр."
+    text: masteryPct + "%"
   });
   mastValRow.createSpan({
-    text: "закреплено " + masteryPct + "%",
-    attr: { style: "font-size: 0.72rem; font-weight: 600; color: var(--text-muted);" }
+    cls: "dsc-stat-sub",
+    text: scopedDirections > 0 ? scopedMature + " из " + scopedDirections : "нет карточек"
   });
+  const masteryTrack = mastBox.createDiv({ cls: "dsc-mastery-track" });
+  const masteryFill = masteryTrack.createDiv({ cls: "dsc-mastery-fill" });
+  masteryFill.style.width = masteryPct + "%";
   mastBox.createDiv({
     cls: "dsc-stat-hint",
-    text: "За день: " + scopedReviewedToday + " · Сторон: " + scopedDirections
+    text: "За день: " + scopedReviewedToday + " · Вопросов: " + scopedEntries
   });
 
   const actBox = summaryGrid.createDiv({ cls: "dsc-actions-box" });
