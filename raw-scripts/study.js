@@ -200,7 +200,8 @@ const LUCIDE_SVG_PATHS = {
   list: '<line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/>',
   "pen-line": '<path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>',
   layers: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
-  "rotate-ccw": '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>'
+  "rotate-ccw": '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  sparkles: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/>'
 };
 
 function renderLucideIcon(parent, name, size = 14) {
@@ -676,6 +677,28 @@ function openStudyTrainer(mode = "DUE_AND_NEW") {
     plugin.openTrainer({ scope: "study", mode, deckPath: ui.selectedDeckPath });
   } catch (error) {
     notify("Не удалось открыть my-sr-trainer: " + (error instanceof Error ? error.message : String(error)));
+  }
+}
+
+function openStudyAiGenerator(cardsContainer, activeProjects) {
+  const plugin = app.plugins?.plugins?.["my-sr-trainer"];
+  if (!plugin || typeof plugin.openStudyAiGenerator !== "function") {
+    notify("Обнови и включи плагин my-sr-trainer для ИИ-генерации карточек.");
+    return;
+  }
+  if (!ui.selectedDeckPath || !ui.selectedDeckPath.trim()) {
+    notify("Сначала выбери или создай тему карточек.");
+    return;
+  }
+  try {
+    plugin.openStudyAiGenerator({
+      deckPath: ui.selectedDeckPath,
+      onSaved: () => {
+        void renderCardsSection(cardsContainer, activeProjects);
+      }
+    });
+  } catch (error) {
+    notify("Не удалось открыть ИИ-генератор: " + (error instanceof Error ? error.message : String(error)));
   }
 }
 
@@ -2524,6 +2547,18 @@ if (!ui.selectedDeckPath || !deckByPath.has(ui.selectedDeckPath)) {
     ui.isAddCardsOpen = !ui.isAddCardsOpen;
     if (ui.isAddCardsOpen) focusQuestionAfterRender = true;
     renderCardsSection(cardsContainer, activeProjects);
+  };
+
+  const aiGenBtn = actRow.createEl("button", {
+    cls: "dsc-btn-sec",
+    attr: {
+      type: "button",
+      title: "Сгенерировать карточки по заметкам привязанного проекта с помощью ИИ"
+    }
+  });
+  setBtnIconLabel(aiGenBtn, "sparkles", "ИИ-карточки", 13);
+  aiGenBtn.onclick = () => {
+    openStudyAiGenerator(cardsContainer, activeProjects);
   };
 
   if (scopedEntries > 0) {
