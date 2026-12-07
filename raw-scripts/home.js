@@ -279,11 +279,15 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
       loading: false,
       items: [],
       groupOrder: [],
+      subGroupOrder: {},
+      savedGroups: [],
       collapsed: false,
       editMode: false,
       formOpen: false,
       editingId: null,
       activeGroup: "all",
+      activeSubGroup: "all",
+      pendingGroupAction: null,
       draftColor: "accent",
       lastWrittenContent: null,
       saveQueue: Promise.resolve()
@@ -292,10 +296,74 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
   const pinState = window.__dhHomePinsState;
   if (typeof pinState.collapsed !== "boolean") pinState.collapsed = false;
   if (!Array.isArray(pinState.groupOrder)) pinState.groupOrder = [];
+  if (!pinState.subGroupOrder || typeof pinState.subGroupOrder !== "object" || Array.isArray(pinState.subGroupOrder)) {
+    pinState.subGroupOrder = {};
+  }
+  if (!Array.isArray(pinState.savedGroups)) pinState.savedGroups = [];
+  if (typeof pinState.activeSubGroup !== "string") pinState.activeSubGroup = "all";
   if (!pinState.saveQueue) pinState.saveQueue = Promise.resolve();
 
-  function serializePins(items, groupOrder) {
-    const json = JSON.stringify({ version: 1, items, groupOrder }, null, 2);
+  function parseGroupPath(raw) {
+    const str = String(raw || "").trim();
+    if (!str) return { root: "", sub: "" };
+    const idx = str.indexOf("/");
+    if (idx === -1) return { root: str, sub: "" };
+    const root = str.slice(0, idx).trim();
+    const sub = str.slice(idx + 1).trim();
+    return { root, sub: root ? sub : "" };
+  }
+
+  function buildGroupPath(root, sub = "") {
+    const r = String(root || "").replace(/\//g, " ").trim();
+    const s = String(sub || "").replace(/\//g, " ").trim();
+    if (!r) return "";
+    return s ? `${r}/${s}` : r;
+  }
+
+  function getAllRootGroups() {
+    const raw = [];
+    const seen = new Set();
+    const pushRoot = g => {
+      const { root } = parseGroupPath(g);
+      if (root && !seen.has(root)) {
+        seen.add(root);
+        raw.push(root);
+      }
+    };
+    pinState.items.forEach(i => pushRoot(i.group));
+    pinState.savedGroups.forEach(g => pushRoot(g));
+    const savedOrder = Array.isArray(pinState.groupOrder) ? pinState.groupOrder : [];
+    return [
+      ...savedOrder.filter(g => seen.has(g)),
+      ...raw.filter(g => !savedOrder.includes(g))
+    ];
+  }
+
+  function getSubGroupsFor(rootName) {
+    if (!rootName) return [];
+    const raw = [];
+    const seen = new Set();
+    const pushSub = g => {
+      const { root, sub } = parseGroupPath(g);
+      if (root === rootName && sub && !seen.has(sub)) {
+        seen.add(sub);
+        raw.push(sub);
+      }
+    };
+    pinState.items.forEach(i => pushSub(i.group));
+    pinState.savedGroups.forEach(g => pushSub(g));
+    const savedOrder = Array.isArray(pinState.subGroupOrder?.[rootName]) ? pinState.subGroupOrder[rootName] : [];
+    return [
+      ...savedOrder.filter(s => seen.has(s)),
+      ...raw.filter(s => !savedOrder.includes(s))
+    ];
+  }
+
+  function serializePins(items, groupOrder, subGroupOrder, savedGroups) {
+    const payload = { version: 2, items, groupOrder };
+    if (subGroupOrder && Object.keys(subGroupOrder).length > 0) payload.subGroupOrder = subGroupOrder;
+    if (Array.isArray(savedGroups) && savedGroups.length > 0) payload.savedGroups = savedGroups;
+    const json = JSON.stringify(payload, null, 2);
     return `---\ntype: home-pins-data\n---\n\n\`\`\`json\n${json}\n\`\`\`\n`;
   }
 
@@ -332,7 +400,12 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
   }
 
   function persistPins() {
-    const serialized = serializePins(pinState.items, pinState.groupOrder);
+    const serialized = serializePins(
+      pinState.items,
+      pinState.groupOrder,
+      pinState.subGroupOrder,
+      pinState.savedGroups
+    );
     pinState.lastWrittenContent = serialized;
     pinState.saveQueue = pinState.saveQueue
       .catch(() => {})
@@ -364,12 +437,18 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
       if (isExternal) {
         await pinState.saveQueue;
       }
+      const applyParsed = parsed => {
+        pinState.items = Array.isArray(parsed?.items) ? parsed.items : [];
+        pinState.groupOrder = Array.isArray(parsed?.groupOrder) ? parsed.groupOrder : [];
+        pinState.subGroupOrder = (parsed?.subGroupOrder && typeof parsed.subGroupOrder === "object" && !Array.isArray(parsed.subGroupOrder))
+          ? parsed.subGroupOrder
+          : {};
+        pinState.savedGroups = Array.isArray(parsed?.savedGroups) ? parsed.savedGroups : [];
+      };
       const raw = await readVaultText(PINS_FILE_PATH);
       if (raw !== null) {
         if (isExternal && raw === pinState.lastWrittenContent) return;
-        const parsed = parsePins(raw);
-        pinState.items = Array.isArray(parsed?.items) ? parsed.items : [];
-        pinState.groupOrder = Array.isArray(parsed?.groupOrder) ? parsed.groupOrder : [];
+        applyParsed(parsePins(raw));
         pinState.lastWrittenContent = raw;
         scheduleHomeRender(30);
         return;
@@ -378,9 +457,7 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
       if (!isExternal) {
         const legacyRaw = await readVaultText(PINS_LEGACY_PATH);
         if (legacyRaw !== null) {
-          const parsed = parsePins(legacyRaw);
-          pinState.items = Array.isArray(parsed?.items) ? parsed.items : [];
-          pinState.groupOrder = Array.isArray(parsed?.groupOrder) ? parsed.groupOrder : [];
+          applyParsed(parsePins(legacyRaw));
           await persistPins();
           notify("Быстрый доступ: закладки перенесены в .md для синхронизации");
           scheduleHomeRender(30);
@@ -999,6 +1076,199 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
     width: 100%;
     height: 40px;
   }
+
+  /* === Подтемы и управление темами === */
+  .dashboard-home .dhp-subgroups {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 5px 8px;
+    margin-top: -4px;
+    border-radius: var(--radius-sm, 10px);
+    background: var(--background-primary);
+    box-shadow: inset 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border));
+    -electron-corner-smoothing: var(--corner-smoothing, 60%);
+  }
+  .dashboard-home .dhp-subgroups-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-faint);
+    margin-right: 2px;
+    flex-shrink: 0;
+  }
+  .dashboard-home .dh-pins-island button.dhp-subchip {
+    height: 24px;
+    padding: 0 9px;
+    font-size: 0.74rem;
+  }
+  .dashboard-home .dhp-group-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+    padding: 2px 3px;
+    border-radius: var(--pill-radius, var(--radius-l, 18px));
+    background: var(--background-primary);
+    box-shadow: 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border));
+  }
+  .dashboard-home .dhp-group-pill.is-active {
+    box-shadow: 0 0 0 1px var(--color-accent-3, var(--interactive-accent));
+  }
+  .dashboard-home .dhp-group-pill .dhp-chip {
+    height: 22px;
+    padding: 0 7px;
+  }
+  .dashboard-home .dhp-group-pill .dhp-chip.is-active {
+    box-shadow: none;
+  }
+  .dashboard-home .dh-pins-island button.dhp-pill-act {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    color: var(--text-faint);
+    font-size: 0.82rem;
+    flex-shrink: 0;
+  }
+  .dashboard-home .dh-pins-island button.dhp-pill-act:hover {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+  }
+  .dashboard-home .dh-pins-island button.dhp-pill-act.is-danger:hover {
+    color: var(--color-red, #d85b57);
+  }
+  .dashboard-home .dh-pins-island button.dhp-add-chip {
+    border: 1px dashed var(--trans-faint-35, var(--background-modifier-border)) !important;
+    color: var(--text-muted);
+  }
+  .dashboard-home .dh-pins-island button.dhp-add-chip:hover,
+  .dashboard-home .dh-pins-island button.dhp-add-chip.is-active {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+  }
+
+  /* Инлайн-панель создания / редактирования / удаления темы */
+  .dashboard-home .dhp-inline-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm, 10px);
+    background: var(--background-primary);
+    box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)));
+    -electron-corner-smoothing: var(--corner-smoothing, 60%);
+  }
+  .dashboard-home .dhp-inline-title {
+    font-size: 0.8rem;
+    font-weight: var(--font-semi-medium, 500);
+    color: var(--text-normal);
+    margin-right: auto;
+  }
+  .dashboard-home .dhp-inline-bar input.dhp-input {
+    flex: 1 1 160px;
+    min-width: 140px;
+    height: 30px !important;
+  }
+  .dashboard-home .dhp-inline-bar select.dhp-select {
+    width: auto;
+    max-width: 210px;
+    height: 30px;
+  }
+  .dashboard-home .dhp-inline-actions {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .dashboard-home .dh-pins-island button.dhp-btn-danger {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: var(--radius-s, 8px);
+    background: color-mix(in oklab, var(--color-red, #d85b57) 16%, transparent);
+    color: var(--color-red, #d85b57);
+    text-box-trim: trim-both;
+    text-box-edge: cap alphabetic;
+  }
+  .dashboard-home .dh-pins-island button.dhp-btn-danger:hover {
+    background: color-mix(in oklab, var(--color-red, #d85b57) 26%, transparent);
+  }
+
+  /* Обновлённая форма (Тема + Подтема + футер с цветами) */
+  .dashboard-home .dhp-form-groups {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .dashboard-home .dhp-form-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    min-width: 0;
+  }
+  .dashboard-home .dhp-form-field.is-single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-home .dhp-form-field select.dhp-select {
+    max-width: 120px;
+  }
+  .dashboard-home .dhp-form-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  @media (max-width: 680px) {
+    .dashboard-home .dhp-form-groups {
+      grid-template-columns: 1fr;
+    }
+  }
+  body.is-mobile .dashboard-home .dh-pins-island button.dhp-subchip,
+  body.is-tablet .dashboard-home .dh-pins-island button.dhp-subchip {
+    height: 34px;
+  }
+  body.is-mobile .dashboard-home .dhp-group-pill .dhp-chip,
+  body.is-tablet .dashboard-home .dhp-group-pill .dhp-chip {
+    height: 32px;
+  }
+  body.is-mobile .dashboard-home .dh-pins-island button.dhp-pill-act,
+  body.is-tablet .dashboard-home .dh-pins-island button.dhp-pill-act {
+    width: 30px;
+    height: 30px;
+  }
+  body.is-mobile .dashboard-home .dh-pins-island button.dhp-btn-danger,
+  body.is-tablet .dashboard-home .dh-pins-island button.dhp-btn-danger {
+    height: 36px;
+  }
+  body.is-phone .dashboard-home .dhp-form-groups {
+    grid-template-columns: 1fr;
+  }
+  body.is-phone .dashboard-home .dhp-form-bottom {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  body.is-phone .dashboard-home .dhp-inline-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  body.is-phone .dashboard-home .dhp-inline-bar input.dhp-input,
+  body.is-phone .dashboard-home .dhp-inline-bar select.dhp-select {
+    width: 100%;
+    max-width: 100%;
+    height: 40px !important;
+    font-size: 16px !important;
+  }
+  body.is-phone .dashboard-home .dhp-inline-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  body.is-phone .dashboard-home .dh-pins-island button.dhp-btn-danger {
+    width: 100%;
+    height: 40px;
+  }
   `;
 
   // --- Шапка ---
@@ -1024,13 +1294,14 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
       pinState.editMode = false;
       pinState.formOpen = false;
       pinState.editingId = null;
+      pinState.pendingGroupAction = null;
     }
     renderHomeDashboard();
   };
 
   const headActions = head.createDiv({ cls: "dhp-head-actions" });
 
-  if (!pinState.collapsed && pinState.items.length > 0) {
+  if (!pinState.collapsed && (pinState.items.length > 0 || pinState.savedGroups.length > 0)) {
     const editToggle = headActions.createEl("button", {
       cls: "dhp-btn dhp-action-btn" + (pinState.editMode ? " is-active" : ""),
       text: pinState.editMode ? "Готово" : "Изменить",
@@ -1041,12 +1312,14 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
       if (!pinState.editMode) {
         pinState.formOpen = false;
         pinState.editingId = null;
+        pinState.pendingGroupAction = null;
       }
       renderHomeDashboard();
     };
   }
 
   const addBtnHandler = () => {
+    pinState.pendingGroupAction = null;
     if (pinState.formOpen && !pinState.editingId) {
       pinState.formOpen = false;
     } else {
@@ -1133,32 +1406,91 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
       setTimeout(() => { if (suggestList.isConnected) suggestList.style.display = "none"; }, 120);
     };
 
-    const row2 = form.createDiv({ cls: "dhp-form-row-meta" });
-    const groupWrap = row2.createDiv({ cls: "dhp-group-wrap" });
-    const groupInput = groupWrap.createEl("input", {
-      cls: "dhp-input",
-      attr: { type: "text", placeholder: "Группа (например: Dev, Учёба)" }
-    });
-    groupInput.value = editingItem?.group || "";
+    const initialGroup = editingItem
+      ? parseGroupPath(editingItem.group)
+      : {
+          root: pinState.activeGroup !== "all" ? pinState.activeGroup : "",
+          sub: (pinState.activeGroup !== "all" && pinState.activeSubGroup !== "all") ? pinState.activeSubGroup : ""
+        };
 
-    const existingGroups = [...new Set(pinState.items.map(i => i.group).filter(Boolean))];
-    if (existingGroups.length > 0) {
-      const groupSelect = groupWrap.createEl("select", {
+    const existingRoots = getAllRootGroups();
+    const groupsRowForm = form.createDiv({ cls: "dhp-form-groups" });
+
+    // Поле «Тема»
+    const rootField = groupsRowForm.createDiv({
+      cls: "dhp-form-field" + (existingRoots.length === 0 ? " is-single" : "")
+    });
+    const rootInput = rootField.createEl("input", {
+      cls: "dhp-input",
+      attr: { type: "text", placeholder: "Тема (например: Obsidian)" }
+    });
+    rootInput.value = initialGroup.root;
+
+    let rootSelect = null;
+    if (existingRoots.length > 0) {
+      rootSelect = rootField.createEl("select", {
         cls: "dhp-select",
-        attr: { title: "Выбрать существующую группу", "aria-label": "Выбрать существующую группу" }
+        attr: { title: "Выбрать тему", "aria-label": "Выбрать тему" }
       });
-      groupSelect.createEl("option", { text: "Выбрать…", attr: { value: "" } });
-      existingGroups.forEach(g => groupSelect.createEl("option", { text: g, attr: { value: g } }));
-      groupSelect.value = existingGroups.includes(groupInput.value) ? groupInput.value : "";
-      groupSelect.onchange = () => {
-        if (groupSelect.value) groupInput.value = groupSelect.value;
-      };
-      groupInput.oninput = () => {
-        groupSelect.value = existingGroups.includes(groupInput.value.trim()) ? groupInput.value.trim() : "";
-      };
+      rootSelect.createEl("option", { text: "Тема…", attr: { value: "" } });
+      existingRoots.forEach(r => rootSelect.createEl("option", { text: r, attr: { value: r } }));
+      rootSelect.value = existingRoots.includes(rootInput.value) ? rootInput.value : "";
     }
 
-    const colorsWrap = row2.createDiv({ cls: "dhp-colors" });
+    // Поле «Подтема»
+    const subField = groupsRowForm.createDiv({ cls: "dhp-form-field is-single" });
+    const subInput = subField.createEl("input", {
+      cls: "dhp-input",
+      attr: { type: "text", placeholder: "Подтема (необязательно)" }
+    });
+    subInput.value = initialGroup.sub;
+
+    const subSelect = subField.createEl("select", {
+      cls: "dhp-select",
+      attr: { title: "Выбрать подтему", "aria-label": "Выбрать подтему" }
+    });
+
+    const syncSubSelect = () => {
+      const curRoot = rootInput.value.trim();
+      const subs = getSubGroupsFor(curRoot);
+      subSelect.replaceChildren();
+      if (subs.length === 0) {
+        subSelect.style.display = "none";
+        subField.classList.add("is-single");
+        return;
+      }
+      subSelect.style.display = "";
+      subField.classList.remove("is-single");
+      subSelect.createEl("option", { text: "Подтема…", attr: { value: "" } });
+      subs.forEach(s => subSelect.createEl("option", { text: s, attr: { value: s } }));
+      subSelect.value = subs.includes(subInput.value.trim()) ? subInput.value.trim() : "";
+    };
+
+    if (rootSelect) {
+      rootSelect.onchange = () => {
+        if (rootSelect.value) {
+          rootInput.value = rootSelect.value;
+          syncSubSelect();
+        }
+      };
+    }
+    rootInput.oninput = () => {
+      if (rootSelect) {
+        rootSelect.value = existingRoots.includes(rootInput.value.trim()) ? rootInput.value.trim() : "";
+      }
+      syncSubSelect();
+    };
+    subSelect.onchange = () => {
+      if (subSelect.value) subInput.value = subSelect.value;
+    };
+    subInput.oninput = () => {
+      const subs = getSubGroupsFor(rootInput.value.trim());
+      subSelect.value = subs.includes(subInput.value.trim()) ? subInput.value.trim() : "";
+    };
+    syncSubSelect();
+
+    const bottomBar = form.createDiv({ cls: "dhp-form-bottom" });
+    const colorsWrap = bottomBar.createDiv({ cls: "dhp-colors" });
     PIN_COLORS.forEach(col => {
       const sw = colorsWrap.createEl("button", {
         cls: "dhp-btn dhp-swatch" + (pinState.draftColor === col.id ? " is-active" : ""),
@@ -1172,7 +1504,7 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
       };
     });
 
-    const footer = form.createDiv({ cls: "dhp-form-footer" });
+    const footer = bottomBar.createDiv({ cls: "dhp-form-footer" });
     const cancelBtn = footer.createEl("button", {
       cls: "dhp-btn dhp-btn-normal",
       text: "Отмена",
@@ -1198,11 +1530,24 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
         return;
       }
 
+      let rootVal = rootInput.value.trim();
+      let subVal = subInput.value.trim();
+      if (!subVal && rootVal.includes("/")) {
+        const parsed = parseGroupPath(rootVal);
+        rootVal = parsed.root;
+        subVal = parsed.sub;
+      }
+      if (subVal && !rootVal) {
+        notify("Укажи основную тему для подтемы");
+        rootInput.focus();
+        return;
+      }
+
       const payload = {
         id: editingItem ? editingItem.id : "pin_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
         title: titleVal,
         path: pathVal,
-        group: groupInput.value.trim(),
+        group: buildGroupPath(rootVal, subVal),
         color: pinState.draftColor || "accent"
       };
 
@@ -1223,7 +1568,10 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
     titleInput.onkeydown = e => {
       if (e.key === "Enter") { e.preventDefault(); void submitPin(); }
     };
-    groupInput.onkeydown = e => {
+    rootInput.onkeydown = e => {
+      if (e.key === "Enter") { e.preventDefault(); void submitPin(); }
+    };
+    subInput.onkeydown = e => {
       if (e.key === "Enter") { e.preventDefault(); void submitPin(); }
     };
 
@@ -1233,15 +1581,18 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
     });
   }
 
-  // --- Группы-фильтры (показываются только если заданы группы) ---
-  const rawGroups = [...new Set(pinState.items.map(i => i.group).filter(Boolean))];
-  const savedOrder = Array.isArray(pinState.groupOrder) ? pinState.groupOrder : [];
-  const uniqueGroups = [
-    ...savedOrder.filter(g => rawGroups.includes(g)),
-    ...rawGroups.filter(g => !savedOrder.includes(g))
-  ];
+  // --- Темы и подтемы ---
+  const uniqueGroups = getAllRootGroups();
   if (pinState.activeGroup !== "all" && !uniqueGroups.includes(pinState.activeGroup)) {
     pinState.activeGroup = "all";
+    pinState.activeSubGroup = "all";
+  }
+
+  const activeSubGroups = pinState.activeGroup !== "all"
+    ? getSubGroupsFor(pinState.activeGroup)
+    : [];
+  if (pinState.activeSubGroup !== "all" && !activeSubGroups.includes(pinState.activeSubGroup)) {
+    pinState.activeSubGroup = "all";
   }
 
   const moveGroupOrder = async (fromName, targetName, placeAfter = false) => {
@@ -1255,10 +1606,203 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
     renderHomeDashboard();
   };
 
-  if (uniqueGroups.length > 0) {
-    const groupCounts = new Map();
+  const moveSubGroupOrder = async (rootName, fromSub, targetSub, placeAfter = false) => {
+    if (!rootName || !fromSub || !targetSub || fromSub === targetSub) return;
+    const curSubs = getSubGroupsFor(rootName);
+    const next = curSubs.filter(s => s !== fromSub);
+    const targetIdx = next.indexOf(targetSub);
+    if (targetIdx === -1) return;
+    next.splice(placeAfter ? targetIdx + 1 : targetIdx, 0, fromSub);
+    pinState.subGroupOrder[rootName] = next;
+    await persistPins();
+    renderHomeDashboard();
+  };
+
+  const deleteGroupNow = async (rootName, subName, removeItems) => {
+    if (!subName) {
+      if (removeItems) {
+        pinState.items = pinState.items.filter(i => parseGroupPath(i.group).root !== rootName);
+      } else {
+        pinState.items = pinState.items.map(i =>
+          parseGroupPath(i.group).root === rootName ? { ...i, group: "" } : i
+        );
+      }
+      pinState.savedGroups = pinState.savedGroups.filter(g => parseGroupPath(g).root !== rootName);
+      pinState.groupOrder = pinState.groupOrder.filter(g => g !== rootName);
+      delete pinState.subGroupOrder[rootName];
+      if (pinState.activeGroup === rootName) {
+        pinState.activeGroup = "all";
+        pinState.activeSubGroup = "all";
+      }
+    } else {
+      if (removeItems) {
+        pinState.items = pinState.items.filter(i => {
+          const p = parseGroupPath(i.group);
+          return !(p.root === rootName && p.sub === subName);
+        });
+      } else {
+        pinState.items = pinState.items.map(i => {
+          const p = parseGroupPath(i.group);
+          return (p.root === rootName && p.sub === subName) ? { ...i, group: rootName } : i;
+        });
+      }
+      pinState.savedGroups = pinState.savedGroups.filter(g => {
+        const p = parseGroupPath(g);
+        return !(p.root === rootName && p.sub === subName);
+      });
+      if (Array.isArray(pinState.subGroupOrder[rootName])) {
+        pinState.subGroupOrder[rootName] = pinState.subGroupOrder[rootName].filter(s => s !== subName);
+        if (pinState.subGroupOrder[rootName].length === 0) delete pinState.subGroupOrder[rootName];
+      }
+      if (pinState.activeGroup === rootName && pinState.activeSubGroup === subName) {
+        pinState.activeSubGroup = "all";
+      }
+    }
+    pinState.pendingGroupAction = null;
+    if (pinState.items.length === 0 && pinState.savedGroups.length === 0) {
+      pinState.editMode = false;
+    }
+    await persistPins();
+    renderHomeDashboard();
+  };
+
+  const requestDeleteGroup = (rootName, subName = "") => {
+    const affectedCount = pinState.items.filter(i => {
+      const p = parseGroupPath(i.group);
+      return subName ? (p.root === rootName && p.sub === subName) : p.root === rootName;
+    }).length;
+    if (affectedCount === 0) {
+      void deleteGroupNow(rootName, subName, false);
+      return;
+    }
+    pinState.formOpen = false;
+    pinState.editingId = null;
+    pinState.pendingGroupAction = { type: "delete", root: rootName, sub: subName, count: affectedCount };
+    renderHomeDashboard();
+  };
+
+  const applyEditGroup = async (oldRoot, oldSub, newNameRaw, targetParent) => {
+    const cleanName = String(newNameRaw || "").replace(/\//g, " ").trim();
+    if (!cleanName) {
+      notify("Укажи название");
+      return;
+    }
+
+    if (!oldSub) {
+      if (!targetParent) {
+        if (cleanName !== oldRoot) {
+          pinState.items = pinState.items.map(i => {
+            const p = parseGroupPath(i.group);
+            return p.root === oldRoot ? { ...i, group: buildGroupPath(cleanName, p.sub) } : i;
+          });
+          pinState.savedGroups = [...new Set(pinState.savedGroups.map(g => {
+            const p = parseGroupPath(g);
+            return p.root === oldRoot ? buildGroupPath(cleanName, p.sub) : g;
+          }))];
+          pinState.groupOrder = [...new Set(pinState.groupOrder.map(g => g === oldRoot ? cleanName : g))];
+          if (Array.isArray(pinState.subGroupOrder[oldRoot])) {
+            const existingTargetSubs = Array.isArray(pinState.subGroupOrder[cleanName]) ? pinState.subGroupOrder[cleanName] : [];
+            pinState.subGroupOrder[cleanName] = [...new Set([...existingTargetSubs, ...pinState.subGroupOrder[oldRoot]])];
+            delete pinState.subGroupOrder[oldRoot];
+          }
+          if (pinState.activeGroup === oldRoot) pinState.activeGroup = cleanName;
+        }
+      } else {
+        const nextPath = buildGroupPath(targetParent, cleanName);
+        let movedAnyItem = false;
+        pinState.items = pinState.items.map(i => {
+          const p = parseGroupPath(i.group);
+          if (p.root === oldRoot) {
+            movedAnyItem = true;
+            return { ...i, group: nextPath };
+          }
+          return i;
+        });
+        pinState.savedGroups = pinState.savedGroups.filter(g => parseGroupPath(g).root !== oldRoot);
+        if (!movedAnyItem && !pinState.savedGroups.includes(nextPath)) {
+          pinState.savedGroups.push(nextPath);
+        }
+        pinState.groupOrder = pinState.groupOrder.filter(g => g !== oldRoot);
+        delete pinState.subGroupOrder[oldRoot];
+        if (pinState.activeGroup === oldRoot) {
+          pinState.activeGroup = targetParent;
+          pinState.activeSubGroup = cleanName;
+        }
+      }
+    } else {
+      const nextPath = targetParent
+        ? buildGroupPath(targetParent, cleanName)
+        : buildGroupPath(cleanName, "");
+      let movedAnyItem = false;
+      pinState.items = pinState.items.map(i => {
+        const p = parseGroupPath(i.group);
+        if (p.root === oldRoot && p.sub === oldSub) {
+          movedAnyItem = true;
+          return { ...i, group: nextPath };
+        }
+        return i;
+      });
+      pinState.savedGroups = [...new Set(pinState.savedGroups.map(g => {
+        const p = parseGroupPath(g);
+        return (p.root === oldRoot && p.sub === oldSub) ? nextPath : g;
+      }))];
+      if (!movedAnyItem && !pinState.savedGroups.includes(nextPath)) {
+        pinState.savedGroups.push(nextPath);
+      }
+      if (Array.isArray(pinState.subGroupOrder[oldRoot])) {
+        if (targetParent === oldRoot) {
+          pinState.subGroupOrder[oldRoot] = [...new Set(pinState.subGroupOrder[oldRoot].map(s => s === oldSub ? cleanName : s))];
+        } else {
+          pinState.subGroupOrder[oldRoot] = pinState.subGroupOrder[oldRoot].filter(s => s !== oldSub);
+          if (pinState.subGroupOrder[oldRoot].length === 0) delete pinState.subGroupOrder[oldRoot];
+        }
+      }
+      if (pinState.activeGroup === oldRoot && pinState.activeSubGroup === oldSub) {
+        if (targetParent) {
+          pinState.activeGroup = targetParent;
+          pinState.activeSubGroup = cleanName;
+        } else {
+          pinState.activeGroup = cleanName;
+          pinState.activeSubGroup = "all";
+        }
+      }
+    }
+
+    pinState.pendingGroupAction = null;
+    await persistPins();
+    renderHomeDashboard();
+  };
+
+  const applyCreateGroup = async (parentRoot, nameRaw) => {
+    const cleanName = String(nameRaw || "").replace(/\//g, " ").trim();
+    if (!cleanName) {
+      notify("Укажи название");
+      return;
+    }
+    const path = parentRoot ? buildGroupPath(parentRoot, cleanName) : buildGroupPath(cleanName, "");
+    if (!pinState.savedGroups.includes(path)) {
+      pinState.savedGroups.push(path);
+    }
+    if (parentRoot) {
+      pinState.activeGroup = parentRoot;
+      pinState.activeSubGroup = cleanName;
+    } else {
+      pinState.activeGroup = cleanName;
+      pinState.activeSubGroup = "all";
+    }
+    pinState.pendingGroupAction = null;
+    await persistPins();
+    renderHomeDashboard();
+  };
+
+  const editPencilSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>`;
+  const deleteCrossSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+
+  if (uniqueGroups.length > 0 || pinState.editMode) {
+    const rootCounts = new Map();
     for (const it of pinState.items) {
-      if (it.group) groupCounts.set(it.group, (groupCounts.get(it.group) || 0) + 1);
+      const { root: r } = parseGroupPath(it.group);
+      if (r) rootCounts.set(r, (rootCounts.get(r) || 0) + 1);
     }
 
     const groupsRow = root.createDiv({ cls: "dhp-groups" });
@@ -1270,36 +1814,45 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
     allChip.createSpan({ cls: "dhp-chip-count", text: String(pinState.items.length) });
     allChip.onclick = () => {
       pinState.activeGroup = "all";
+      pinState.activeSubGroup = "all";
       renderHomeDashboard();
     };
 
     let draggedGroup = null;
 
     uniqueGroups.forEach((grp, idx) => {
-      const container = pinState.editMode ? groupsRow.createDiv({ cls: "dhp-group-item" }) : groupsRow;
+      const isAct = pinState.activeGroup === grp;
+      const container = pinState.editMode
+        ? groupsRow.createDiv({ cls: "dhp-group-pill" + (isAct ? " is-active" : "") })
+        : groupsRow;
 
       if (pinState.editMode && idx > 0) {
         const leftMove = container.createEl("button", {
-          cls: "dhp-btn dhp-group-move",
+          cls: "dhp-btn dhp-pill-act",
           text: "‹",
-          attr: { type: "button", title: "Сдвинуть фильтр влево" }
+          attr: { type: "button", title: "Сдвинуть влево" }
         });
         leftMove.onclick = () => { void moveGroupOrder(grp, uniqueGroups[idx - 1], false); };
       }
 
       const chip = container.createEl("button", {
-        cls: "dhp-btn dhp-chip is-draggable" + (pinState.activeGroup === grp ? " is-active" : ""),
+        cls: "dhp-btn dhp-chip is-draggable" + (isAct ? " is-active" : ""),
         attr: {
           type: "button",
           draggable: "true",
-          title: "Перетащи, чтобы изменить порядок фильтров"
+          title: "Перетащи, чтобы изменить порядок тем"
         }
       });
       chip.createSpan({ text: grp });
-      chip.createSpan({ cls: "dhp-chip-count", text: String(groupCounts.get(grp) || 0) });
+      chip.createSpan({ cls: "dhp-chip-count", text: String(rootCounts.get(grp) || 0) });
 
       chip.onclick = () => {
-        pinState.activeGroup = grp;
+        if (pinState.activeGroup !== grp) {
+          pinState.activeGroup = grp;
+          pinState.activeSubGroup = "all";
+        } else {
+          pinState.activeSubGroup = "all";
+        }
         renderHomeDashboard();
       };
 
@@ -1311,7 +1864,6 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
           e.dataTransfer.setData("text/plain", grp);
         }
       };
-
       chip.ondragover = e => {
         if (!draggedGroup || draggedGroup === grp) return;
         e.preventDefault();
@@ -1321,11 +1873,9 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
         chip.classList.toggle("is-drag-over-right", isRight);
         chip.classList.toggle("is-drag-over-left", !isRight);
       };
-
       chip.ondragleave = () => {
         chip.classList.remove("is-drag-over-left", "is-drag-over-right");
       };
-
       chip.ondrop = e => {
         if (!draggedGroup || draggedGroup === grp) return;
         e.preventDefault();
@@ -1336,27 +1886,329 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
         draggedGroup = null;
         void moveGroupOrder(from, grp, isRight);
       };
-
       chip.ondragend = () => {
         draggedGroup = null;
         chip.classList.remove("is-dragging", "is-drag-over-left", "is-drag-over-right");
       };
 
-      if (pinState.editMode && idx < uniqueGroups.length - 1) {
-        const rightMove = container.createEl("button", {
-          cls: "dhp-btn dhp-group-move",
-          text: "›",
-          attr: { type: "button", title: "Сдвинуть фильтр вправо" }
+      if (pinState.editMode) {
+        const renameBtn = container.createEl("button", {
+          cls: "dhp-btn dhp-pill-act",
+          attr: { type: "button", title: "Изменить или вложить тему" }
         });
-        rightMove.onclick = () => { void moveGroupOrder(grp, uniqueGroups[idx + 1], true); };
+        renameBtn.innerHTML = editPencilSvg;
+        renameBtn.onclick = () => {
+          pinState.formOpen = false;
+          pinState.editingId = null;
+          pinState.pendingGroupAction = { type: "edit", root: grp, sub: "" };
+          renderHomeDashboard();
+        };
+
+        const delGrpBtn = container.createEl("button", {
+          cls: "dhp-btn dhp-pill-act is-danger",
+          attr: { type: "button", title: "Удалить тему" }
+        });
+        delGrpBtn.innerHTML = deleteCrossSvg;
+        delGrpBtn.onclick = () => requestDeleteGroup(grp, "");
+
+        if (idx < uniqueGroups.length - 1) {
+          const rightMove = container.createEl("button", {
+            cls: "dhp-btn dhp-pill-act",
+            text: "›",
+            attr: { type: "button", title: "Сдвинуть вправо" }
+          });
+          rightMove.onclick = () => { void moveGroupOrder(grp, uniqueGroups[idx + 1], true); };
+        }
       }
     });
+
+    if (pinState.editMode) {
+      const addRootChip = groupsRow.createEl("button", {
+        cls: "dhp-btn dhp-chip dhp-add-chip" + (pinState.pendingGroupAction?.type === "create" && !pinState.pendingGroupAction.parentRoot ? " is-active" : ""),
+        text: "+ Тема",
+        attr: { type: "button" }
+      });
+      addRootChip.onclick = () => {
+        pinState.formOpen = false;
+        pinState.editingId = null;
+        pinState.pendingGroupAction = { type: "create", parentRoot: "" };
+        renderHomeDashboard();
+      };
+    }
+  }
+
+  // --- Полоска подтем (появляется при выбранной теме с подтемами или в режиме «Изменить») ---
+  if (pinState.activeGroup !== "all" && (activeSubGroups.length > 0 || pinState.editMode)) {
+    const curRoot = pinState.activeGroup;
+    const subCounts = new Map();
+    let rootTotal = 0;
+    for (const it of pinState.items) {
+      const p = parseGroupPath(it.group);
+      if (p.root === curRoot) {
+        rootTotal++;
+        if (p.sub) subCounts.set(p.sub, (subCounts.get(p.sub) || 0) + 1);
+      }
+    }
+
+    const subRow = root.createDiv({ cls: "dhp-subgroups" });
+    const subIcon = subRow.createSpan({ cls: "dhp-subgroups-icon" });
+    subIcon.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg>`;
+
+    if (activeSubGroups.length > 0) {
+      const allSubChip = subRow.createEl("button", {
+        cls: "dhp-btn dhp-chip dhp-subchip" + (pinState.activeSubGroup === "all" ? " is-active" : ""),
+        attr: { type: "button" }
+      });
+      allSubChip.createSpan({ text: "Все" });
+      allSubChip.createSpan({ cls: "dhp-chip-count", text: String(rootTotal) });
+      allSubChip.onclick = () => {
+        pinState.activeSubGroup = "all";
+        renderHomeDashboard();
+      };
+    }
+
+    let draggedSub = null;
+
+    activeSubGroups.forEach((sub, idx) => {
+      const isAct = pinState.activeSubGroup === sub;
+      const container = pinState.editMode
+        ? subRow.createDiv({ cls: "dhp-group-pill" + (isAct ? " is-active" : "") })
+        : subRow;
+
+      if (pinState.editMode && idx > 0) {
+        const leftMove = container.createEl("button", {
+          cls: "dhp-btn dhp-pill-act",
+          text: "‹",
+          attr: { type: "button", title: "Сдвинуть влево" }
+        });
+        leftMove.onclick = () => { void moveSubGroupOrder(curRoot, sub, activeSubGroups[idx - 1], false); };
+      }
+
+      const chip = container.createEl("button", {
+        cls: "dhp-btn dhp-chip dhp-subchip is-draggable" + (isAct ? " is-active" : ""),
+        attr: {
+          type: "button",
+          draggable: "true",
+          title: "Перетащи, чтобы изменить порядок подтем"
+        }
+      });
+      chip.createSpan({ text: sub });
+      chip.createSpan({ cls: "dhp-chip-count", text: String(subCounts.get(sub) || 0) });
+
+      chip.onclick = () => {
+        pinState.activeSubGroup = sub;
+        renderHomeDashboard();
+      };
+
+      chip.ondragstart = e => {
+        draggedSub = sub;
+        chip.classList.add("is-dragging");
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", sub);
+        }
+      };
+      chip.ondragover = e => {
+        if (!draggedSub || draggedSub === sub) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+        const rect = chip.getBoundingClientRect();
+        const isRight = e.clientX >= rect.left + rect.width / 2;
+        chip.classList.toggle("is-drag-over-right", isRight);
+        chip.classList.toggle("is-drag-over-left", !isRight);
+      };
+      chip.ondragleave = () => {
+        chip.classList.remove("is-drag-over-left", "is-drag-over-right");
+      };
+      chip.ondrop = e => {
+        if (!draggedSub || draggedSub === sub) return;
+        e.preventDefault();
+        const rect = chip.getBoundingClientRect();
+        const isRight = e.clientX >= rect.left + rect.width / 2;
+        chip.classList.remove("is-drag-over-left", "is-drag-over-right");
+        const from = draggedSub;
+        draggedSub = null;
+        void moveSubGroupOrder(curRoot, from, sub, isRight);
+      };
+      chip.ondragend = () => {
+        draggedSub = null;
+        chip.classList.remove("is-dragging", "is-drag-over-left", "is-drag-over-right");
+      };
+
+      if (pinState.editMode) {
+        const renameBtn = container.createEl("button", {
+          cls: "dhp-btn dhp-pill-act",
+          attr: { type: "button", title: "Изменить или перенести подтему" }
+        });
+        renameBtn.innerHTML = editPencilSvg;
+        renameBtn.onclick = () => {
+          pinState.formOpen = false;
+          pinState.editingId = null;
+          pinState.pendingGroupAction = { type: "edit", root: curRoot, sub };
+          renderHomeDashboard();
+        };
+
+        const delSubBtn = container.createEl("button", {
+          cls: "dhp-btn dhp-pill-act is-danger",
+          attr: { type: "button", title: "Удалить подтему" }
+        });
+        delSubBtn.innerHTML = deleteCrossSvg;
+        delSubBtn.onclick = () => requestDeleteGroup(curRoot, sub);
+
+        if (idx < activeSubGroups.length - 1) {
+          const rightMove = container.createEl("button", {
+            cls: "dhp-btn dhp-pill-act",
+            text: "›",
+            attr: { type: "button", title: "Сдвинуть вправо" }
+          });
+          rightMove.onclick = () => { void moveSubGroupOrder(curRoot, sub, activeSubGroups[idx + 1], true); };
+        }
+      }
+    });
+
+    if (pinState.editMode) {
+      const addSubChip = subRow.createEl("button", {
+        cls: "dhp-btn dhp-chip dhp-subchip dhp-add-chip" + (pinState.pendingGroupAction?.type === "create" && pinState.pendingGroupAction.parentRoot === curRoot ? " is-active" : ""),
+        text: "+ Подтема",
+        attr: { type: "button" }
+      });
+      addSubChip.onclick = () => {
+        pinState.formOpen = false;
+        pinState.editingId = null;
+        pinState.pendingGroupAction = { type: "create", parentRoot: curRoot };
+        renderHomeDashboard();
+      };
+    }
+  }
+
+  // --- Инлайн-панель управления темами (создание / переименование / удаление) ---
+  if (pinState.editMode && pinState.pendingGroupAction) {
+    const act = pinState.pendingGroupAction;
+    const bar = root.createDiv({ cls: "dhp-inline-bar" });
+
+    if (act.type === "delete") {
+      const label = act.sub ? `${act.root} · ${act.sub}` : act.root;
+      bar.createSpan({ cls: "dhp-inline-title", text: `Удалить «${label}» (${act.count})?` });
+      const btns = bar.createDiv({ cls: "dhp-inline-actions" });
+
+      const keepBtn = btns.createEl("button", {
+        cls: "dhp-btn dhp-btn-normal",
+        text: act.sub ? `В «${act.root}»` : "Только тему",
+        attr: { type: "button" }
+      });
+      keepBtn.onclick = () => { void deleteGroupNow(act.root, act.sub, false); };
+
+      const wipeBtn = btns.createEl("button", {
+        cls: "dhp-btn dhp-btn-danger",
+        text: "С заметками",
+        attr: { type: "button" }
+      });
+      wipeBtn.onclick = () => { void deleteGroupNow(act.root, act.sub, true); };
+
+      const cancelBtn = btns.createEl("button", {
+        cls: "dhp-btn dhp-btn-normal",
+        text: "Отмена",
+        attr: { type: "button" }
+      });
+      cancelBtn.onclick = () => {
+        pinState.pendingGroupAction = null;
+        renderHomeDashboard();
+      };
+    } else if (act.type === "create") {
+      const nameInput = bar.createEl("input", {
+        cls: "dhp-input",
+        attr: {
+          type: "text",
+          placeholder: act.parentRoot ? `Новая подтема в «${act.parentRoot}»` : "Новая тема"
+        }
+      });
+      const btns = bar.createDiv({ cls: "dhp-inline-actions" });
+      const okBtn = btns.createEl("button", {
+        cls: "dhp-btn dhp-btn-cta",
+        text: "Создать",
+        attr: { type: "button" }
+      });
+      const cancelBtn = btns.createEl("button", {
+        cls: "dhp-btn dhp-btn-normal",
+        text: "Отмена",
+        attr: { type: "button" }
+      });
+
+      okBtn.onclick = () => { void applyCreateGroup(act.parentRoot, nameInput.value); };
+      cancelBtn.onclick = () => {
+        pinState.pendingGroupAction = null;
+        renderHomeDashboard();
+      };
+      nameInput.onkeydown = e => {
+        if (e.key === "Enter") { e.preventDefault(); void applyCreateGroup(act.parentRoot, nameInput.value); }
+        else if (e.key === "Escape") { pinState.pendingGroupAction = null; renderHomeDashboard(); }
+      };
+      requestAnimationFrame(() => nameInput.focus());
+    } else if (act.type === "edit") {
+      const nameInput = bar.createEl("input", {
+        cls: "dhp-input",
+        attr: { type: "text", placeholder: act.sub ? "Название подтемы" : "Название темы" }
+      });
+      nameInput.value = act.sub || act.root;
+
+      let parentSelect = null;
+      const otherRoots = uniqueGroups.filter(g => g !== act.root);
+      const rootHasSubs = !act.sub && getSubGroupsFor(act.root).length > 0;
+
+      if (act.sub) {
+        parentSelect = bar.createEl("select", {
+          cls: "dhp-select",
+          attr: { title: "Родительская тема", "aria-label": "Родительская тема" }
+        });
+        parentSelect.createEl("option", { text: "Сделать отдельной темой", attr: { value: "" } });
+        uniqueGroups.forEach(r => parentSelect.createEl("option", { text: `В «${r}»`, attr: { value: r } }));
+        parentSelect.value = act.root;
+      } else if (!rootHasSubs && otherRoots.length > 0) {
+        parentSelect = bar.createEl("select", {
+          cls: "dhp-select",
+          attr: { title: "Вложить в другую тему", "aria-label": "Вложить в другую тему" }
+        });
+        parentSelect.createEl("option", { text: "Верхний уровень", attr: { value: "" } });
+        otherRoots.forEach(r => parentSelect.createEl("option", { text: `Вложить в «${r}»`, attr: { value: r } }));
+        parentSelect.value = "";
+      }
+
+      const btns = bar.createDiv({ cls: "dhp-inline-actions" });
+      const saveBtn = btns.createEl("button", {
+        cls: "dhp-btn dhp-btn-cta",
+        text: "Сохранить",
+        attr: { type: "button" }
+      });
+      const cancelBtn = btns.createEl("button", {
+        cls: "dhp-btn dhp-btn-normal",
+        text: "Отмена",
+        attr: { type: "button" }
+      });
+
+      const commitEdit = () => {
+        void applyEditGroup(act.root, act.sub, nameInput.value, parentSelect ? parentSelect.value : "");
+      };
+      saveBtn.onclick = commitEdit;
+      cancelBtn.onclick = () => {
+        pinState.pendingGroupAction = null;
+        renderHomeDashboard();
+      };
+      nameInput.onkeydown = e => {
+        if (e.key === "Enter") { e.preventDefault(); commitEdit(); }
+        else if (e.key === "Escape") { pinState.pendingGroupAction = null; renderHomeDashboard(); }
+      };
+      requestAnimationFrame(() => nameInput.focus());
+    }
   }
 
   // --- Сетка карточек ---
-  const visiblePins = pinState.activeGroup === "all"
-    ? pinState.items
-    : pinState.items.filter(i => i.group === pinState.activeGroup);
+  const visiblePins = pinState.items.filter(i => {
+    if (pinState.activeGroup === "all") return true;
+    const p = parseGroupPath(i.group);
+    if (p.root !== pinState.activeGroup) return false;
+    if (pinState.activeSubGroup === "all") return true;
+    return p.sub === pinState.activeSubGroup;
+  });
 
   if (pinState.items.length === 0 && !pinState.formOpen) {
     root.createDiv({
@@ -1367,7 +2219,7 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
   {
     const grid = root.createDiv({ cls: "dhp-grid" });
 
-    visiblePins.forEach(item => {
+    visiblePins.forEach((item, visIdx) => {
       const cell = grid.createDiv({ cls: "dhp-cell" + (pinState.editMode ? " is-editing" : "") });
       const card = cell.createDiv({
         cls: "dhp-card",
@@ -1385,8 +2237,16 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
 
       const textWrap = main.createDiv({ cls: "dhp-card-text" });
       textWrap.createDiv({ cls: "dhp-card-title", text: item.title });
-      if (item.group && pinState.activeGroup === "all") {
-        textWrap.createDiv({ cls: "dhp-card-sub", text: item.group });
+
+      const parsedGrp = parseGroupPath(item.group);
+      let subLabel = "";
+      if (pinState.activeGroup === "all" && parsedGrp.root) {
+        subLabel = parsedGrp.sub ? `${parsedGrp.root} · ${parsedGrp.sub}` : parsedGrp.root;
+      } else if (pinState.activeGroup !== "all" && pinState.activeSubGroup === "all" && parsedGrp.sub) {
+        subLabel = parsedGrp.sub;
+      }
+      if (subLabel) {
+        textWrap.createDiv({ cls: "dhp-card-sub", text: subLabel });
       }
 
       if (!pinState.editMode) {
@@ -1397,7 +2257,7 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
         const moveGroup = tools.createDiv({ cls: "dhp-tools-group" });
         const actGroup = tools.createDiv({ cls: "dhp-tools-group" });
 
-        if (fullIdx > 0) {
+        if (visIdx > 0) {
           const leftBtn = moveGroup.createEl("button", {
             cls: "dhp-btn dhp-icon-btn",
             text: "‹",
@@ -1405,15 +2265,18 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
           });
           leftBtn.onclick = async e => {
             e.stopPropagation();
-            const tmp = pinState.items[fullIdx - 1];
-            pinState.items[fullIdx - 1] = pinState.items[fullIdx];
-            pinState.items[fullIdx] = tmp;
-            await persistPins();
-            renderHomeDashboard();
+            const targetIdx = pinState.items.findIndex(x => x.id === visiblePins[visIdx - 1].id);
+            if (fullIdx !== -1 && targetIdx !== -1) {
+              const tmp = pinState.items[targetIdx];
+              pinState.items[targetIdx] = pinState.items[fullIdx];
+              pinState.items[fullIdx] = tmp;
+              await persistPins();
+              renderHomeDashboard();
+            }
           };
         }
 
-        if (fullIdx !== -1 && fullIdx < pinState.items.length - 1) {
+        if (visIdx < visiblePins.length - 1) {
           const rightBtn = moveGroup.createEl("button", {
             cls: "dhp-btn dhp-icon-btn",
             text: "›",
@@ -1421,11 +2284,14 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
           });
           rightBtn.onclick = async e => {
             e.stopPropagation();
-            const tmp = pinState.items[fullIdx + 1];
-            pinState.items[fullIdx + 1] = pinState.items[fullIdx];
-            pinState.items[fullIdx] = tmp;
-            await persistPins();
-            renderHomeDashboard();
+            const targetIdx = pinState.items.findIndex(x => x.id === visiblePins[visIdx + 1].id);
+            if (fullIdx !== -1 && targetIdx !== -1) {
+              const tmp = pinState.items[targetIdx];
+              pinState.items[targetIdx] = pinState.items[fullIdx];
+              pinState.items[fullIdx] = tmp;
+              await persistPins();
+              renderHomeDashboard();
+            }
           };
         }
 
@@ -1436,6 +2302,7 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
         editBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>`;
         editBtn.onclick = e => {
           e.stopPropagation();
+          pinState.pendingGroupAction = null;
           pinState.formOpen = true;
           pinState.editingId = item.id;
           renderHomeDashboard();
@@ -1453,7 +2320,7 @@ const cardsDoneToday = parseNum(todayNote?.карточек_пройдено) ||
             pinState.editingId = null;
             pinState.formOpen = false;
           }
-          if (pinState.items.length === 0) pinState.editMode = false;
+          if (pinState.items.length === 0 && pinState.savedGroups.length === 0) pinState.editMode = false;
           await persistPins();
           renderHomeDashboard();
         };
