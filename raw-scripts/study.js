@@ -1202,6 +1202,9 @@ const STUDY_HUB_CSS = [
   ".dashboard-home .dh-study-cards-hub button.dsc-btn-sec { appearance: none; flex: 1; min-width: 100px; height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 0.78rem; font-weight: var(--font-semi-medium, 500); padding: 0 12px; border: none; border-radius: var(--input-radius, var(--radius-s, 8px)); background: var(--interactive-normal); box-shadow: none; color: var(--text-normal); cursor: pointer; -electron-corner-smoothing: var(--corner-smoothing, 60%); transition: background-color var(--anim-super-smooth, 75ms ease-out), color var(--anim-super-smooth, 75ms ease-out); }",
   ".dashboard-home .dh-study-cards-hub button.dsc-btn-sec:hover { background: var(--interactive-hover); }",
   ".dashboard-home .dh-study-cards-hub button.dsc-btn-sec.is-active { background: var(--color-accent-4, var(--background-modifier-active-hover)); color: var(--color-accent-1, var(--text-accent)); box-shadow: inset 0 0 0 1px var(--color-accent-3, transparent); }",
+  ".dashboard-home .dh-study-cards-hub button.dsc-btn-icon { flex: 0 0 34px; width: 34px; min-width: 34px; padding: 0; }",
+  ".dashboard-home .dh-study-cards-hub button.dsc-btn-sec.is-ai { color: var(--color-pink, #e06c9f); background: color-mix(in oklab, var(--color-pink, #e06c9f) 14%, var(--interactive-normal)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-pink, #e06c9f) 32%, transparent); }",
+  ".dashboard-home .dh-study-cards-hub button.dsc-btn-sec.is-ai:hover { background: color-mix(in oklab, var(--color-pink, #e06c9f) 22%, var(--interactive-hover)); }",
   ".dashboard-home .dh-study-cards-hub .dsc-drawer { margin-top: 12px; padding: 13px 15px; background: var(--background-primary); border: none; border-radius: var(--radius-m, 12px); box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border))); display: flex; flex-direction: column; gap: 10px; -electron-corner-smoothing: var(--corner-smoothing, 60%); }",
   ".dashboard-home .dh-study-cards-hub .dsc-drawer ::-webkit-scrollbar { display: none; }",
   /* === iPadOS / Touch === */
@@ -1212,6 +1215,7 @@ const STUDY_HUB_CSS = [
   ":is(body.is-mobile, body.is-tablet) .dashboard-home .dh-sp-open-btn { height: 40px !important; min-height: 40px !important; }",
   ":is(body.is-mobile, body.is-tablet) .dashboard-home .dh-sp-plus-btn { flex: 0 0 40px !important; width: 40px !important; min-width: 40px !important; height: 40px !important; min-height: 40px !important; }",
   ":is(body.is-mobile, body.is-tablet) .dashboard-home .dh-study-cards-hub button.dsc-btn-cta, :is(body.is-mobile, body.is-tablet) .dashboard-home .dh-study-cards-hub button.dsc-btn-sec { height: 38px; }",
+  ":is(body.is-mobile, body.is-tablet) .dashboard-home .dh-study-cards-hub button.dsc-btn-icon { flex: 0 0 38px; width: 38px; min-width: 38px; }",
   "@media (prefers-reduced-motion: reduce) {",
   "  .dashboard-home .dh-study-section *, .dashboard-home .dh-sp-new-box, .dashboard-home .dh-sp-date-popover { transition: none !important; animation: none !important; }",
   "}",
@@ -2550,23 +2554,28 @@ if (!ui.selectedDeckPath || !deckByPath.has(ui.selectedDeckPath)) {
   };
 
   const aiGenBtn = actRow.createEl("button", {
-    cls: "dsc-btn-sec",
+    cls: "dsc-btn-sec dsc-btn-icon is-ai",
     attr: {
       type: "button",
-      title: "Сгенерировать карточки по заметкам привязанного проекта с помощью ИИ"
+      title: "Сгенерировать карточки по заметкам проекта (ИИ)",
+      "aria-label": "Сгенерировать карточки (ИИ)"
     }
   });
-  setBtnIconLabel(aiGenBtn, "sparkles", "ИИ-карточки", 13);
+  setBtnIconLabel(aiGenBtn, "sparkles", "", 14);
   aiGenBtn.onclick = () => {
     openStudyAiGenerator(cardsContainer, activeProjects);
   };
 
   if (scopedEntries > 0) {
     const listManageBtn = actRow.createEl("button", {
-      cls: "dsc-btn-sec" + (ui.isListManageOpen ? " is-active" : ""),
-      attr: { type: "button", title: "Показать все вопросы темы для просмотра и правки" }
+      cls: "dsc-btn-sec dsc-btn-icon" + (ui.isListManageOpen ? " is-active" : ""),
+      attr: {
+        type: "button",
+        title: "Список вопросов (" + scopedEntries + ")",
+        "aria-label": "Список вопросов"
+      }
     });
-    setBtnIconLabel(listManageBtn, ui.isListManageOpen ? "x" : "list", ui.isListManageOpen ? "Список" : "Список (" + scopedEntries + ")", 13);
+    setBtnIconLabel(listManageBtn, ui.isListManageOpen ? "x" : "list", "", 14);
     listManageBtn.onclick = () => {
       ui.isListManageOpen = !ui.isListManageOpen;
       renderCardsSection(cardsContainer, activeProjects);
