@@ -566,7 +566,8 @@
     height: 1px;
     background: var(--trans-faint-20, var(--background-modifier-border));
   }
-  .dashboard-home .dh-sleep-sched {
+  .dashboard-home .dh-sleep-sched,
+  .dashboard-home .dh-sleep-dreams {
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -610,6 +611,38 @@
     outline: none !important;
     background: var(--trans-faint-20, var(--background-modifier-hover)) !important;
     box-shadow: none !important;
+  }
+  .dashboard-home textarea.dh-dream-input {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 26px !important;
+    margin: 0 !important;
+    padding: 4px 7px !important;
+    border: none !important;
+    border-radius: var(--radius-xs, 6px) !important;
+    resize: none !important;
+    overflow: hidden !important;
+    font-family: var(--font-interface) !important;
+    font-size: 0.8rem !important;
+    font-weight: var(--font-medium, 525);
+    line-height: 1.32 !important;
+    color: var(--color-base-100, var(--text-normal)) !important;
+    background: var(--trans-faint-05, var(--background-modifier-hover)) !important;
+    box-shadow: inset 0 0 0 0.5px var(--trans-faint-15, transparent) !important;
+    transition: background-color var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1));
+  }
+  .dashboard-home textarea.dh-dream-input:hover {
+    background: var(--trans-faint-10, var(--background-modifier-hover)) !important;
+  }
+  .dashboard-home textarea.dh-dream-input:focus {
+    outline: none !important;
+    background: var(--trans-faint-20, var(--background-modifier-hover)) !important;
+    box-shadow: none !important;
+  }
+  body.is-mobile .dashboard-home textarea.dh-dream-input,
+  body.is-tablet .dashboard-home textarea.dh-dream-input {
+    min-height: 34px !important;
+    padding: 6px 8px !important;
   }
   .dashboard-home .dh-metric-unit {
     font-size: 0.78rem;
@@ -1298,6 +1331,10 @@
   }
   body.is-phone .dashboard-home .dh-time-input {
     height: 36px !important;
+    font-size: 16px !important;
+  }
+  body.is-phone .dashboard-home textarea.dh-dream-input {
+    min-height: 36px !important;
     font-size: 16px !important;
   }
 

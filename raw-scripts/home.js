@@ -3067,7 +3067,8 @@ let selectedISO =
     height: 1px;
     background: var(--trans-faint-20, var(--background-modifier-border));
   }
-  .dashboard-home .dh-sleep-sched {
+  .dashboard-home .dh-sleep-sched,
+  .dashboard-home .dh-sleep-dreams {
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -3111,6 +3112,38 @@ let selectedISO =
     outline: none !important;
     background: var(--trans-faint-20, var(--background-modifier-hover)) !important;
     box-shadow: none !important;
+  }
+  .dashboard-home textarea.dh-dream-input {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 26px !important;
+    margin: 0 !important;
+    padding: 4px 7px !important;
+    border: none !important;
+    border-radius: var(--radius-xs, 6px) !important;
+    resize: none !important;
+    overflow: hidden !important;
+    font-family: var(--font-interface) !important;
+    font-size: 0.8rem !important;
+    font-weight: var(--font-medium, 525);
+    line-height: 1.32 !important;
+    color: var(--color-base-100, var(--text-normal)) !important;
+    background: var(--trans-faint-05, var(--background-modifier-hover)) !important;
+    box-shadow: inset 0 0 0 0.5px var(--trans-faint-15, transparent) !important;
+    transition: background-color var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1));
+  }
+  .dashboard-home textarea.dh-dream-input:hover {
+    background: var(--trans-faint-10, var(--background-modifier-hover)) !important;
+  }
+  .dashboard-home textarea.dh-dream-input:focus {
+    outline: none !important;
+    background: var(--trans-faint-20, var(--background-modifier-hover)) !important;
+    box-shadow: none !important;
+  }
+  body.is-mobile .dashboard-home textarea.dh-dream-input,
+  body.is-tablet .dashboard-home textarea.dh-dream-input {
+    min-height: 34px !important;
+    padding: 6px 8px !important;
   }
   .dashboard-home .dh-metric-unit {
     font-size: 0.78rem;
@@ -3799,6 +3832,10 @@ let selectedISO =
   }
   body.is-phone .dashboard-home .dh-time-input {
     height: 36px !important;
+    font-size: 16px !important;
+  }
+  body.is-phone .dashboard-home textarea.dh-dream-input {
+    min-height: 36px !important;
     font-size: 16px !important;
   }
 
@@ -4651,6 +4688,87 @@ const renderSleepUnifiedCard = (m) => {
       mountTimeField("отбой", "Отбой", "23:30");
       pair.createSpan({ cls: "dh-sleep-sep", text: "→" });
       mountTimeField("подъём", "Подъём", "07:15");
+
+      card.createDiv({ cls: "dh-sleep-divider" });
+
+      const dreamsWrap = card.createDiv({ cls: "dh-sleep-dreams" });
+      dreamsWrap.createSpan({ cls: "dh-metric-label", text: "Сны" });
+
+      const savedDream = typeof note.сны === "string" ? note.сны.trim() : "";
+      const hasDreamDraft = Object.prototype.hasOwnProperty.call(uiDrafts.inputs, "сны");
+
+      const dreamInput = dreamsWrap.createEl("textarea", {
+        cls: "dh-dream-input",
+        attr: {
+          rows: "1",
+          "aria-label": "Журнал снов"
+        }
+      });
+      dreamInput.value = hasDreamDraft ? uiDrafts.inputs["сны"] : savedDream;
+
+      const syncDreamHeight = () => {
+        if (!dreamInput.isConnected) return;
+        dreamInput.style.height = "auto";
+        dreamInput.style.height = `${Math.max(26, dreamInput.scrollHeight)}px`;
+      };
+      requestAnimationFrame(syncDreamHeight);
+
+      if (uiDrafts.savedStamp["сны"] && Date.now() - uiDrafts.savedStamp["сны"] < 2200) {
+        statusSpan.setText("✓");
+        setTimeout(() => { if (statusSpan.isConnected) statusSpan.setText(""); }, 1800);
+      }
+
+      dreamInput.onfocus = () => {
+        uiDrafts.activeKey = "сны";
+      };
+
+      dreamInput.oninput = () => {
+        syncDreamHeight();
+        uiDrafts.inputs["сны"] = dreamInput.value;
+        uiDrafts.selectionStart = dreamInput.selectionStart;
+        uiDrafts.selectionEnd = dreamInput.selectionEnd;
+      };
+
+      dreamInput.onkeydown = e => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          dreamInput.blur();
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          delete uiDrafts.inputs["сны"];
+          dreamInput.value = savedDream;
+          syncDreamHeight();
+          dreamInput.blur();
+        }
+      };
+
+      let isSavingDream = false;
+      const commitDream = async () => {
+        if (isSavingDream) return;
+        if (uiDrafts.activeKey === "сны") uiDrafts.activeKey = null;
+
+        const nextDream = dreamInput.value.replace(/\r\n/g, "\n").trim();
+        dreamInput.value = nextDream;
+        syncDreamHeight();
+        delete uiDrafts.inputs["сны"];
+
+        if (nextDream === savedDream) return;
+
+        isSavingDream = true;
+        try {
+          await saveField("сны", nextDream === "" ? null : nextDream);
+          flashSaved("сны");
+        } catch (err) {
+          uiDrafts.inputs["сны"] = nextDream;
+          notify(`Не удалось сохранить сон: ${err?.message ?? err}`);
+        } finally {
+          isSavingDream = false;
+        }
+      };
+
+      dreamInput.onchange = commitDream;
+      dreamInput.onblur = commitDream;
+      inputRefs.set("сны", dreamInput);
     };
 
     // РЯД 1: Вес (1), Калории (1), Сон и режим (2)
