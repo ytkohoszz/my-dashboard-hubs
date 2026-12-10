@@ -3839,3 +3839,449 @@ more.addEventListener("click", e => {
     if (analyticsSectionEl) root.appendChild(analyticsSectionEl);
   }
 }
+
+// ========================================================
+// ЧАСТЬ 2: ЖУРНАЛ СНОВ (СЕКЦИЯ "dreams" ИЛИ "all")
+// ========================================================
+if (mode === "all" || mode === "dreams") {
+  const SOURCE = '"Ежедневник"';
+  const PAGE_LIMIT = 30;
+
+  const empty = v => v == null || v === "";
+  function asDate(v) {
+    if (empty(v)) return null;
+    try { const d = dv.date(v); return d && d.isValid ? d.startOf("day") : null; } catch { return null; }
+  }
+  const mtime = p => { try { return p.file.mtime?.toMillis?.() ?? 0; } catch { return 0; } };
+  const parseSleep = v => {
+    if (empty(v) || typeof v === "boolean") return null;
+    const n = typeof v === "number" ? v : Number(String(v).trim().replace(",", "."));
+    return Number.isFinite(n) && n > 0 && n <= 24 ? n : null;
+  };
+  const fmtSleep = v => v == null ? "" : v.toLocaleString("ru-RU", { minimumFractionDigits: 0, maximumFractionDigits: 1 }) + " ч";
+  const getDreamText = p => {
+    if (!p || empty(p.сны)) return "";
+    if (Array.isArray(p.сны)) return p.сны.map(x => String(x ?? "").trim()).filter(Boolean).join("\n");
+    return typeof p.сны === "string" ? p.сны.trim() : String(p.сны).trim();
+  };
+
+  function renderIcon(parent, iconName, cls = "dhdj-icon") {
+    const el = parent.createSpan({ cls, attr: { "aria-hidden": "true" } });
+    try {
+      if (typeof setIcon === "function") setIcon(el, iconName);
+      else if (typeof window.setIcon === "function") window.setIcon(el, iconName);
+      else if (typeof require === "function") require("obsidian").setIcon(el, iconName);
+    } catch {}
+    return el;
+  }
+
+  const today = dv.date("today").startOf("day");
+  const byDate = new Map();
+  for (const p of dv.pages(SOURCE)) {
+    const d = asDate(p.дата) || asDate(p.file.name);
+    if (!d || d > today) continue;
+    const iso = d.toISODate();
+    const prev = byDate.get(iso);
+    if (!prev || mtime(p) > mtime(prev)) byDate.set(iso, p);
+  }
+
+  const dreams = [...byDate.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([iso, p]) => {
+      const text = getDreamText(p);
+      if (!text) return null;
+      const d = dv.date(iso);
+      const sleepH = parseSleep(p.сон_часов);
+      const otboy = typeof p.отбой === "string" ? p.отбой.trim() : "";
+      const podjom = typeof p.подъём === "string" ? p.подъём.trim() : "";
+      const schedule = otboy && podjom ? `${otboy} → ${podjom}` : (otboy || podjom || "");
+      return { iso, date: d, page: p, text, sleepH, schedule };
+    })
+    .filter(Boolean);
+
+  const root = dv.container.createDiv({ cls: "dh dh-dreams-journal" });
+  const win = root.ownerDocument.defaultView || window;
+
+  if (!win.__dhDiaryDreamsState || typeof win.__dhDiaryDreamsState !== "object") {
+    win.__dhDiaryDreamsState = { open: false, showAll: false, query: "" };
+  }
+  const dState = win.__dhDiaryDreamsState;
+
+  const style = root.createEl("style");
+  style.textContent = `
+    .dh-dreams-journal {
+      margin: 10px 0 18px;
+      font-variant-numeric: tabular-nums;
+    }
+    .dh-dreams-journal .dhdj-panel {
+      border: none;
+      border-radius: calc(var(--radius-ml, 14px) + 2px);
+      background: var(--trans-faint-05, var(--background-secondary));
+      box-shadow:
+        var(--glass-base-m, none),
+        0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)),
+        var(--shadow-setting-items, none);
+      overflow: hidden;
+      -electron-corner-smoothing: var(--corner-smoothing, 60%);
+    }
+    .dh-dreams-journal .dhdj-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: calc(var(--vl-layout-padding, 8px) + 4px) calc(var(--vl-layout-padding, 8px) + 8px);
+      cursor: pointer;
+      user-select: none;
+      transition: background-color var(--anim-super-smooth, 75ms ease-out);
+    }
+    .dh-dreams-journal .dhdj-header:hover {
+      background: var(--background-modifier-hover);
+    }
+    .dh-dreams-journal .dhdj-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .dh-dreams-journal .dhdj-arrow {
+      display: inline-block;
+      font-size: 0.72rem;
+      color: var(--icon-color, var(--text-muted));
+      transition: transform var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1));
+    }
+    .dh-dreams-journal .dhdj-panel.is-open .dhdj-arrow {
+      transform: rotate(90deg);
+    }
+    .dh-dreams-journal .dhdj-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--color-purple, #9c83e8);
+      flex-shrink: 0;
+    }
+    .dh-dreams-journal .dhdj-icon svg {
+      width: 15px;
+      height: 15px;
+      stroke-width: 1.9;
+    }
+    .dh-dreams-journal .dhdj-title {
+      font-weight: var(--font-semibold, 600);
+      font-variation-settings: "opsz" 24;
+      font-size: 0.96rem;
+      color: var(--color-base-100, var(--text-normal));
+    }
+    .dh-dreams-journal .dhdj-count {
+      font-size: 0.74rem;
+      font-weight: var(--font-semi-medium, 500);
+      color: var(--icon-color, var(--text-muted));
+      padding: 2px 8px;
+      border-radius: var(--pill-radius, var(--radius-l, 18px));
+      background: var(--pill-background, var(--code-background));
+    }
+    .dh-dreams-journal .dhdj-body {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding: 0 15px 15px;
+      border-top: 1px solid var(--trans-faint-20, var(--background-modifier-border));
+    }
+    .dh-dreams-journal .dhdj-panel.is-open .dhdj-body {
+      display: flex;
+      padding-top: 12px;
+    }
+    .dh-dreams-journal .dhdj-search-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dh-dreams-journal input.dhdj-search {
+      width: 100% !important;
+      max-width: 300px;
+      height: 30px !important;
+      padding: 0 10px !important;
+      border: none !important;
+      outline: none !important;
+      border-radius: var(--input-radius, var(--radius-s, 8px)) !important;
+      background: var(--background-primary) !important;
+      box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border))) !important;
+      color: var(--text-normal) !important;
+      font-family: var(--font-interface);
+      font-size: 0.8rem !important;
+      transition: box-shadow var(--anim-duration-fast, 150ms) var(--vl-ease-out, cubic-bezier(0.3, 0.75, 0, 1));
+    }
+    .dh-dreams-journal input.dhdj-search:focus {
+      box-shadow: var(--shadow-input-active, 0 0 0 2px var(--interactive-accent)) !important;
+    }
+    .dh-dreams-journal input.dhdj-search::placeholder {
+      color: var(--text-faint);
+    }
+    .dh-dreams-journal .dhdj-table-wrap {
+      border-radius: var(--radius-sm, 10px);
+      background: var(--background-primary);
+      box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)));
+      overflow: hidden;
+      -electron-corner-smoothing: var(--corner-smoothing, 60%);
+    }
+    .dh-dreams-journal table.dhdj-table {
+      width: 100%;
+      margin: 0 !important;
+      border-collapse: collapse;
+      border: none !important;
+      font-size: 0.82rem;
+    }
+    .dh-dreams-journal table.dhdj-table th,
+    .dh-dreams-journal table.dhdj-table td {
+      padding: 9px 12px;
+      border: none !important;
+      text-align: left;
+      vertical-align: top;
+      background: transparent !important;
+    }
+    .dh-dreams-journal table.dhdj-table thead th {
+      font-size: 0.72rem;
+      font-weight: var(--font-semi-medium, 500);
+      color: var(--icon-color, var(--text-muted));
+      border-bottom: 1px solid var(--trans-faint-20, var(--background-modifier-border)) !important;
+      white-space: nowrap;
+    }
+    .dh-dreams-journal table.dhdj-table tbody tr + tr td {
+      border-top: 1px solid var(--trans-faint-15, var(--background-modifier-border)) !important;
+    }
+    .dh-dreams-journal table.dhdj-table tbody tr:hover td {
+      background: var(--trans-faint-05, var(--background-modifier-hover)) !important;
+    }
+    .dh-dreams-journal .dhdj-col-date {
+      width: 112px;
+      white-space: nowrap;
+    }
+    .dh-dreams-journal a.dhdj-date-link {
+      color: var(--color-accent-1, var(--text-accent));
+      font-weight: var(--font-semibold, 600);
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .dh-dreams-journal a.dhdj-date-link:hover {
+      text-decoration: underline;
+    }
+    .dh-dreams-journal .dhdj-weekday {
+      display: block;
+      margin-top: 1px;
+      font-size: 0.7rem;
+      color: var(--text-faint);
+      text-transform: lowercase;
+    }
+    .dh-dreams-journal .dhdj-dream-text {
+      color: var(--text-normal);
+      line-height: 1.45;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .dh-dreams-journal .dhdj-col-sleep {
+      width: 118px;
+      white-space: nowrap;
+      text-align: right !important;
+    }
+    .dh-dreams-journal .dhdj-sleep-h {
+      font-weight: var(--font-semibold, 600);
+      color: var(--text-normal);
+    }
+    .dh-dreams-journal .dhdj-sleep-sched {
+      display: block;
+      margin-top: 1px;
+      font-size: 0.7rem;
+      color: var(--text-faint);
+    }
+    .dh-dreams-journal .dhdj-empty {
+      padding: 12px 14px;
+      font-size: 0.8rem;
+      color: var(--text-faint);
+    }
+    .dh-dreams-journal button.dhdj-more-btn {
+      appearance: none;
+      align-self: flex-start;
+      height: 28px;
+      padding: 0 12px;
+      border: none;
+      border-radius: var(--radius-s, 8px);
+      background: var(--interactive-normal);
+      color: var(--text-normal);
+      font-family: var(--font-interface);
+      font-size: 0.76rem;
+      font-weight: var(--font-semi-medium, 500);
+      cursor: pointer;
+      box-shadow: none;
+      transition: background-color var(--anim-super-smooth, 75ms ease-out);
+    }
+    .dh-dreams-journal button.dhdj-more-btn:hover {
+      background: var(--interactive-hover);
+    }
+    body.is-mobile .dh-dreams-journal input.dhdj-search,
+    body.is-tablet .dh-dreams-journal input.dhdj-search,
+    body.is-mobile .dh-dreams-journal button.dhdj-more-btn,
+    body.is-tablet .dh-dreams-journal button.dhdj-more-btn {
+      height: 36px !important;
+    }
+    @media (max-width: 600px) {
+      .dh-dreams-journal table.dhdj-table thead {
+        display: none;
+      }
+      .dh-dreams-journal table.dhdj-table,
+      .dh-dreams-journal table.dhdj-table tbody,
+      .dh-dreams-journal table.dhdj-table tr,
+      .dh-dreams-journal table.dhdj-table td {
+        display: block;
+        width: 100%;
+      }
+      .dh-dreams-journal table.dhdj-table tbody tr {
+        padding: 10px 12px;
+      }
+      .dh-dreams-journal table.dhdj-table tbody tr + tr {
+        border-top: 1px solid var(--trans-faint-15, var(--background-modifier-border));
+      }
+      .dh-dreams-journal table.dhdj-table tbody tr + tr td {
+        border-top: none !important;
+      }
+      .dh-dreams-journal table.dhdj-table td {
+        padding: 0 !important;
+      }
+      .dh-dreams-journal .dhdj-col-date {
+        display: flex !important;
+        align-items: baseline;
+        gap: 6px;
+        margin-bottom: 4px;
+      }
+      .dh-dreams-journal .dhdj-weekday {
+        display: inline;
+        margin-top: 0;
+      }
+      .dh-dreams-journal .dhdj-col-sleep {
+        text-align: left !important;
+        margin-top: 5px;
+        display: flex !important;
+        align-items: baseline;
+        gap: 8px;
+      }
+      .dh-dreams-journal .dhdj-sleep-h {
+        font-size: 0.74rem;
+        color: var(--text-muted);
+      }
+      .dh-dreams-journal .dhdj-sleep-sched {
+        display: inline;
+        margin-top: 0;
+      }
+    }
+  `;
+
+  const panel = root.createDiv({ cls: `dhdj-panel${dState.open ? " is-open" : ""}` });
+  const header = panel.createDiv({ cls: "dhdj-header" });
+  const titleWrap = header.createDiv({ cls: "dhdj-title-wrap" });
+  titleWrap.createSpan({ cls: "dhdj-arrow", text: "▶" });
+  renderIcon(titleWrap, "moon", "dhdj-icon");
+  titleWrap.createSpan({ cls: "dhdj-title", text: "Журнал снов" });
+  titleWrap.createSpan({ cls: "dhdj-count", text: String(dreams.length) });
+
+  const body = panel.createDiv({ cls: "dhdj-body" });
+
+  header.onclick = () => {
+    dState.open = !dState.open;
+    panel.classList.toggle("is-open", dState.open);
+  };
+
+  if (dreams.length === 0) {
+    body.createDiv({
+      cls: "dhdj-empty",
+      text: "Записей пока нет — отмечай сны утром в карточке сна на главной."
+    });
+  } else {
+    if (dreams.length > 5) {
+      const searchRow = body.createDiv({ cls: "dhdj-search-row" });
+      const searchInput = searchRow.createEl("input", {
+        cls: "dhdj-search",
+        attr: { type: "search", placeholder: "Поиск по снам…", "aria-label": "Поиск по снам" }
+      });
+      searchInput.value = dState.query || "";
+      searchInput.oninput = () => {
+        dState.query = searchInput.value;
+        renderTable();
+      };
+    }
+
+    const tableWrap = body.createDiv({ cls: "dhdj-table-wrap" });
+    const moreHost = body.createDiv();
+
+    function renderTable() {
+      tableWrap.replaceChildren();
+      moreHost.replaceChildren();
+
+      const q = (dState.query || "").trim().toLowerCase();
+      const filtered = q
+        ? dreams.filter(item =>
+            item.text.toLowerCase().includes(q) ||
+            item.date.toFormat("dd.MM.yyyy").includes(q)
+          )
+        : dreams;
+
+      if (filtered.length === 0) {
+        tableWrap.createDiv({ cls: "dhdj-empty", text: "Ничего не найдено." });
+        return;
+      }
+
+      const visible = dState.showAll || q ? filtered : filtered.slice(0, PAGE_LIMIT);
+      const table = tableWrap.createEl("table", { cls: "dhdj-table" });
+      const thead = table.createEl("thead");
+      const hRow = thead.createEl("tr");
+      hRow.createEl("th", { cls: "dhdj-col-date", text: "Дата" });
+      hRow.createEl("th", { text: "Сон" });
+      hRow.createEl("th", { cls: "dhdj-col-sleep", text: "Режим" });
+
+      const tbody = table.createEl("tbody");
+      for (const item of visible) {
+        const tr = tbody.createEl("tr");
+
+        const tdDate = tr.createEl("td", { cls: "dhdj-col-date" });
+        const link = tdDate.createEl("a", {
+          cls: "dhdj-date-link",
+          text: item.date.toFormat("dd.MM.yyyy"),
+          attr: { href: "#", title: "Открыть заметку дня" }
+        });
+        link.onclick = e => {
+          e.preventDefault();
+          app.workspace.openLinkText(item.page.file.path, dv.currentFilePath, e.ctrlKey || e.metaKey);
+        };
+        tdDate.createSpan({
+          cls: "dhdj-weekday",
+          text: item.date.setLocale("ru").toFormat("cccc")
+        });
+
+        const tdText = tr.createEl("td");
+        tdText.createDiv({ cls: "dhdj-dream-text", text: item.text });
+
+        const tdSleep = tr.createEl("td", { cls: "dhdj-col-sleep" });
+        if (item.sleepH !== null || item.schedule) {
+          if (item.sleepH !== null) {
+            tdSleep.createSpan({ cls: "dhdj-sleep-h", text: fmtSleep(item.sleepH) });
+          }
+          if (item.schedule) {
+            tdSleep.createSpan({ cls: "dhdj-sleep-sched", text: item.schedule });
+          }
+        } else {
+          tdSleep.createSpan({ cls: "dhdj-sleep-sched", text: "—" });
+        }
+      }
+
+      if (!q && filtered.length > PAGE_LIMIT) {
+        const btn = moreHost.createEl("button", {
+          cls: "dhdj-more-btn",
+          text: dState.showAll ? "Свернуть до 30" : `Показать все (${filtered.length})`,
+          attr: { type: "button" }
+        });
+        btn.onclick = () => {
+          dState.showAll = !dState.showAll;
+          renderTable();
+        };
+      }
+    }
+
+    renderTable();
+  }
+}
