@@ -79,6 +79,8 @@ const D3N_LUCIDE_PATHS = {
   "arrow-up-right": '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',
   "arrow-left": '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
   "maximize-2": '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/>',
+  "minimize-2": '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" x2="21" y1="10" y2="3"/><line x1="3" x2="10" y1="21" y2="14"/>',
+  expand: '<path d="m21 21-6-6m6 6v-4.8m0 4.8h-4.8"/><path d="M3 16.2V21m0 0h4.8M3 21l6-6"/><path d="M21 7.8V3m0 0h-4.8M21 3l-6 6"/><path d="M3 7.8V3m0 0h4.8M3 3l6 6"/>',
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   "trash-2": '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
   workflow: '<rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/>',
@@ -346,8 +348,10 @@ style.textContent = [
   ".dashboard-home .d3n .d3n-tree-content { min-width: 0; padding: 2px 4px 6px 6px; }",
   ".dashboard-home .d3n .d3n-empty { padding: 18px 14px; border: none; border-radius: var(--radius-ml, 14px); background: var(--trans-faint-05, var(--background-secondary)); box-shadow: inset 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)); color: var(--text-muted); font-size: 0.84em; text-align: center; -electron-corner-smoothing: var(--corner-smoothing, 60%); }",
   /* === Холст референсов (Velocity Glass) === */
-  ".d3n-ref-overlay { position: fixed; inset: 0; z-index: 9999; background-color: var(--background-primary); background-image: radial-gradient(var(--trans-faint-30, rgba(160, 170, 195, 0.14)) 1px, transparent 1px); background-size: 24px 24px; overflow: hidden; user-select: none; -webkit-user-select: none; }",
-  ".d3n-ref-top { position: absolute; top: calc(14px + var(--safe-area-inset-top, 0px)); left: 16px; z-index: 20; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: none; border-radius: var(--radius-xxl, 22px); background: var(--modal-small-background, var(--background-secondary)); backdrop-filter: var(--blur-m, blur(12px)); -webkit-backdrop-filter: var(--blur-m, blur(12px)); box-shadow: var(--glass-base-l, none), 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)), var(--shadow-strong, 0 8px 28px rgba(0, 0, 0, 0.32)); -electron-corner-smoothing: var(--corner-smoothing, 60%); }",
+  ".d3n-ref-overlay { position: fixed; inset: 0; z-index: 9999; outline: none; background-color: var(--background-primary); background-image: radial-gradient(var(--trans-faint-30, rgba(160, 170, 195, 0.14)) 1px, transparent 1px); background-size: 24px 24px; overflow: hidden; user-select: none; -webkit-user-select: none; }",
+  ".d3n-ref-overlay.is-windowed { position: absolute; inset: 0; z-index: 30; }",
+  ".d3n-ref-top { position: absolute; top: calc(14px + var(--safe-area-inset-top, 0px)); left: 16px; z-index: 20; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 32px); padding: 5px 10px; border: none; border-radius: var(--radius-xxl, 22px); background: var(--modal-small-background, var(--background-secondary)); backdrop-filter: var(--blur-m, blur(12px)); -webkit-backdrop-filter: var(--blur-m, blur(12px)); box-shadow: var(--glass-base-l, none), 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)), var(--shadow-strong, 0 8px 28px rgba(0, 0, 0, 0.32)); -electron-corner-smoothing: var(--corner-smoothing, 60%); }",
+  ".d3n-ref-overlay.is-windowed .d3n-ref-top { top: 12px; left: 12px; }",
   ".d3n-ref-pill-btn { appearance: none; height: 28px; padding: 0 11px; border-radius: var(--radius-xl, 20px); border: none; background: transparent; color: var(--text-normal); font-family: var(--font-interface); font-size: 12px; font-weight: var(--font-semi-medium, 500); cursor: pointer; box-shadow: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background-color var(--anim-super-smooth, 75ms ease-out), filter var(--anim-duration-fast, 150ms) var(--vl-ease-out, ease-out); }",
   ".d3n-ref-pill-btn:hover { background: var(--control-icon-background, var(--background-modifier-hover)); box-shadow: var(--control-icon-shadow, none); }",
   ".d3n-ref-pill-btn.is-primary { background: var(--interactive-accent); color: var(--text-on-accent); font-weight: var(--font-normal-linux, var(--font-semi-medium, 500)); box-shadow: var(--shadow-button, none); }",
@@ -355,11 +359,12 @@ style.textContent = [
   ".d3n-ref-pill-btn.is-danger:hover { color: var(--color-red, #e06c75); background: color-mix(in oklab, var(--color-red, #e06c75) 16%, transparent); box-shadow: none; }",
   ".d3n-ref-pill-btn:disabled { filter: opacity(0.32); cursor: default; pointer-events: none; }",
   ".d3n-ref-title { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: var(--font-semibold, 600); color: var(--icon-color, var(--text-muted)); padding: 0 4px; }",
-  ".d3n-ref-viewport { position: absolute; inset: 0; overflow: hidden; cursor: grab; }",
+  ".d3n-ref-viewport { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; }",
   ".d3n-ref-viewport.is-panning { cursor: grabbing; }",
   ".d3n-ref-viewport.is-drag-over { outline: 2px dashed var(--interactive-accent); outline-offset: -8px; background: var(--color-accent-4, rgba(156, 131, 232, 0.06)); }",
-  ".d3n-ref-layer { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }",
-  ".d3n-ref-item { position: absolute; border-radius: var(--radius-sm, 10px); box-shadow: var(--shadow-strong, 0 8px 28px rgba(0, 0, 0, 0.45)); cursor: move; }",
+  ".d3n-ref-layer { position: absolute; inset: 0; pointer-events: none; }",
+  ".d3n-ref-guides { position: absolute; inset: 0; pointer-events: none; z-index: 15; }",
+  ".d3n-ref-item { position: absolute; pointer-events: auto; border-radius: var(--radius-sm, 10px); box-shadow: var(--shadow-strong, 0 8px 28px rgba(0, 0, 0, 0.45)); cursor: move; }",
   ".d3n-ref-item img { display: block; width: 100%; height: 100%; object-fit: fill; border-radius: var(--radius-sm, 10px); pointer-events: none; -webkit-user-drag: none; }",
   ".d3n-ref-item.is-selected { box-shadow: var(--shadow-input-active, 0 0 0 2.5px var(--interactive-accent)), var(--shadow-strong, 0 8px 28px rgba(0, 0, 0, 0.45)); }",
   ".d3n-ref-handle { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--text-on-accent, #fff); box-shadow: 0 0 0 2px var(--interactive-accent); display: none; z-index: 5; }",
@@ -371,7 +376,9 @@ style.textContent = [
   ".d3n-ref-guide { position: absolute; pointer-events: none; z-index: 15; background: var(--interactive-accent); opacity: 0.8; }",
   ".d3n-ref-dock { position: absolute; bottom: calc(18px + var(--safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); z-index: 20; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: none; border-radius: var(--radius-xxl, 22px); background: var(--modal-small-background, var(--background-secondary)); backdrop-filter: var(--blur-m, blur(12px)); -webkit-backdrop-filter: var(--blur-m, blur(12px)); box-shadow: var(--glass-base-l, none), 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)), var(--shadow-strong, 0 8px 28px rgba(0, 0, 0, 0.34)); -electron-corner-smoothing: var(--corner-smoothing, 60%); }",
   ".d3n-ref-empty { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 12px 20px; border: none; border-radius: var(--radius-xl, 20px); background: var(--modal-small-background, var(--background-secondary)); backdrop-filter: var(--blur-s, blur(8px)); box-shadow: 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)), var(--shadow-muted, 0 4px 18px rgba(0, 0, 0, 0.2)); color: var(--text-muted); font-size: 13px; font-weight: var(--font-semi-medium, 500); pointer-events: none; }",
-  ".d3n-ref-picker { position: absolute; bottom: calc(70px + var(--safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); z-index: 25; width: min(320px, calc(100vw - 32px)); padding: 10px; border: none; border-radius: var(--menu-radius, var(--radius-ml, 14px)); background: var(--modal-small-background, var(--background-primary-alt, var(--background-secondary))); backdrop-filter: var(--blur-m, blur(12px)); -webkit-backdrop-filter: var(--blur-m, blur(12px)); box-shadow: var(--glass-base-l, none), 0 0 0 0.5px var(--menu-border-color, var(--trans-faint-30, var(--background-modifier-border))), var(--menu-shadow, 0 12px 32px rgba(0, 0, 0, 0.45)); display: none; flex-direction: column; gap: 8px; -electron-corner-smoothing: var(--corner-smoothing, 60%); }",
+  ".d3n-ref-overlay.is-windowed .d3n-ref-dock { bottom: 14px; }",
+  ".d3n-ref-picker { position: absolute; bottom: calc(70px + var(--safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); z-index: 25; width: min(320px, calc(100% - 32px)); padding: 10px; border: none; border-radius: var(--menu-radius, var(--radius-ml, 14px)); background: var(--modal-small-background, var(--background-primary-alt, var(--background-secondary))); backdrop-filter: var(--blur-m, blur(12px)); -webkit-backdrop-filter: var(--blur-m, blur(12px)); box-shadow: var(--glass-base-l, none), 0 0 0 0.5px var(--menu-border-color, var(--trans-faint-30, var(--background-modifier-border))), var(--menu-shadow, 0 12px 32px rgba(0, 0, 0, 0.45)); display: none; flex-direction: column; gap: 8px; -electron-corner-smoothing: var(--corner-smoothing, 60%); }",
+  ".d3n-ref-overlay.is-windowed .d3n-ref-picker { bottom: 64px; }",
   ".d3n-ref-picker-search { width: 100%; height: 32px; padding: 4px 10px; border: none; outline: none; border-radius: var(--input-radius, var(--radius-s, 8px)); background: var(--background-primary); box-shadow: var(--shadow-input, 0 0 0 0.5px var(--trans-faint-30, var(--background-modifier-border))); color: var(--text-normal); font-size: 12.5px; }",
   ".d3n-ref-picker-search:focus { box-shadow: var(--shadow-input-active, 0 0 0 2.5px var(--interactive-accent)); }",
   ".d3n-ref-picker-list { display: flex; flex-direction: column; gap: 3px; max-height: 220px; overflow-y: auto; scrollbar-width: none; }",
@@ -452,24 +459,50 @@ function saveRefItems(items) {
 }
 
 function openReferenceBoard() {
-  document.querySelectorAll(".d3n-ref-overlay").forEach(n => n.remove());
+  document.querySelectorAll(".d3n-ref-overlay").forEach(n => {
+    if (typeof n._d3nClose === "function") n._d3nClose();
+    else n.remove();
+  });
 
-  const overlay = el("div", document.body, "d3n-ref-overlay");
+  const FS_KEY = "d3n-ref-fullscreen-v1";
+  const hostLeafContent = root.closest(".workspace-leaf-content");
+  let isFullscreen = true;
+  if (hostLeafContent) {
+    try {
+      const saved = localStorage.getItem(FS_KEY);
+      if (saved === "0") isFullscreen = false;
+    } catch {}
+  }
+
+  const mountTarget = isFullscreen || !hostLeafContent ? document.body : hostLeafContent;
+  const overlay = el("div", mountTarget, "d3n-ref-overlay" + (isFullscreen ? "" : " is-windowed"));
+  overlay.tabIndex = -1;
   const top = el("div", overlay, "d3n-ref-top");
   const viewport = el("div", overlay, "d3n-ref-viewport");
   const layer = el("div", viewport, "d3n-ref-layer");
-  const guidesLayer = el("div", layer);
+  const guidesLayer = el("div", viewport, "d3n-ref-guides");
   const emptyHint = el("div", overlay, "d3n-ref-empty", "Вставь референс через Ctrl+V, перетащи файл или нажми «+ Картинка»");
   const dock = el("div", overlay, "d3n-ref-dock");
 
   const items = loadRefItems();
+  const itemBoxes = new Map();
   let selectedId = null;
   let scale = 1;
-  let panX = Math.round(window.innerWidth / 2);
-  let panY = Math.round(window.innerHeight / 2);
+  let panX = Math.round(viewport.clientWidth / 2 || window.innerWidth / 2);
+  let panY = Math.round(viewport.clientHeight / 2 || window.innerHeight / 2);
+
+  const positionItemEl = (box, it) => {
+    if (!box) return;
+    box.style.left = (panX + it.x * scale) + "px";
+    box.style.top = (panY + it.y * scale) + "px";
+    box.style.width = Math.max(1, it.w * scale) + "px";
+    box.style.height = Math.max(1, it.h * scale) + "px";
+  };
 
   const applyTransform = () => {
-    layer.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${scale})`;
+    for (const it of items) {
+      positionItemEl(itemBoxes.get(it.id), it);
+    }
   };
 
   const fitToAll = () => {
@@ -491,18 +524,31 @@ function openReferenceBoard() {
     const w = Math.max(1, maxX - minX);
     const h = Math.max(1, maxY - minY);
     const pad = 80;
-    scale = Math.max(0.1, Math.min(1.5, (rect.width - pad * 2) / w, (rect.height - pad * 2) / h));
+    scale = Math.max(0.05, Math.min(1.5, (rect.width - pad * 2) / w, (rect.height - pad * 2) / h));
     panX = Math.round((rect.width - w * scale) / 2 - minX * scale);
     panY = Math.round((rect.height - h * scale) / 2 - minY * scale);
     applyTransform();
   };
 
-const pickerPop = el("div", overlay, "d3n-ref-picker");
+  const pickerPop = el("div", overlay, "d3n-ref-picker");
 
   const closeOverlay = () => {
     window.removeEventListener("keydown", onKeyDown);
     document.removeEventListener("paste", onPaste, true);
     overlay.remove();
+  };
+  overlay._d3nClose = closeOverlay;
+
+  const isOverlayActive = () => {
+    if (!overlay.isConnected) {
+      closeOverlay();
+      return false;
+    }
+    const rect = overlay.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return false;
+    if (isFullscreen) return true;
+    const leaf = overlay.closest(".workspace-leaf");
+    return !leaf || leaf.classList.contains("mod-active") || overlay.contains(document.activeElement);
   };
 
   const backBtn = el("button", top, "d3n-ref-pill-btn");
@@ -519,6 +565,39 @@ const pickerPop = el("div", overlay, "d3n-ref-picker");
   setBtnIconLabel(fitBtn, "maximize-2", "Вписать", 13);
   fitBtn.addEventListener("click", fitToAll);
 
+  if (hostLeafContent) {
+    const fsToggleBtn = el("button", top, "d3n-ref-pill-btn");
+    fsToggleBtn.type = "button";
+    const paintFsBtn = () => {
+      if (isFullscreen) {
+        setBtnIconLabel(fsToggleBtn, "minimize-2", "В окне", 13);
+        fsToggleBtn.title = "Свернуть во вкладку, чтобы переключаться между вкладками";
+      } else {
+        setBtnIconLabel(fsToggleBtn, "expand", "Весь экран", 13);
+        fsToggleBtn.title = "Развернуть на весь экран";
+      }
+    };
+    paintFsBtn();
+    fsToggleBtn.addEventListener("click", () => {
+      const prevRect = viewport.getBoundingClientRect();
+      const centerWorldX = (prevRect.width / 2 - panX) / scale;
+      const centerWorldY = (prevRect.height / 2 - panY) / scale;
+
+      isFullscreen = !isFullscreen;
+      try { localStorage.setItem(FS_KEY, isFullscreen ? "1" : "0"); } catch {}
+
+      overlay.classList.toggle("is-windowed", !isFullscreen);
+      (isFullscreen ? document.body : hostLeafContent).appendChild(overlay);
+      paintFsBtn();
+
+      const nextRect = viewport.getBoundingClientRect();
+      panX = nextRect.width / 2 - centerWorldX * scale;
+      panY = nextRect.height / 2 - centerWorldY * scale;
+      applyTransform();
+      overlay.focus({ preventScroll: true });
+    });
+  }
+
   const addBtn = el("button", dock, "d3n-ref-pill-btn is-primary");
   addBtn.type = "button";
   setBtnIconLabel(addBtn, "plus", "Картинка", 13);
@@ -532,44 +611,51 @@ const pickerPop = el("div", overlay, "d3n-ref-picker");
     delBtn.disabled = !selectedId;
   };
 
+  const syncSelectionUI = () => {
+    for (const [id, box] of itemBoxes.entries()) {
+      box.classList.toggle("is-selected", id === selectedId);
+    }
+    updateDockState();
+  };
+
   const clearGuides = () => {
     guidesLayer.replaceChildren();
   };
 
   const showGuide = (isVert, pos, from, to) => {
     const g = el("div", guidesLayer, "d3n-ref-guide");
-    const thick = Math.max(1, 1.2 / scale);
+    const thick = 1.5;
     if (isVert) {
-      g.style.left = pos + "px";
-      g.style.top = from + "px";
+      g.style.left = (panX + pos * scale) + "px";
+      g.style.top = (panY + from * scale) + "px";
       g.style.width = thick + "px";
-      g.style.height = Math.max(1, to - from) + "px";
+      g.style.height = Math.max(1, (to - from) * scale) + "px";
     } else {
-      g.style.left = from + "px";
-      g.style.top = pos + "px";
-      g.style.width = Math.max(1, to - from) + "px";
+      g.style.left = (panX + from * scale) + "px";
+      g.style.top = (panY + pos * scale) + "px";
+      g.style.width = Math.max(1, (to - from) * scale) + "px";
       g.style.height = thick + "px";
     }
   };
 
   const renderItems = () => {
-    layer.querySelectorAll(".d3n-ref-item").forEach(n => n.remove());
+    layer.replaceChildren();
+    itemBoxes.clear();
     emptyHint.style.display = items.length === 0 ? "block" : "none";
     for (const it of items) {
       const box = el("div", layer, "d3n-ref-item" + (it.id === selectedId ? " is-selected" : ""));
       box.dataset.id = it.id;
-      box.style.left = it.x + "px";
-      box.style.top = it.y + "px";
-      box.style.width = it.w + "px";
-      box.style.height = it.h + "px";
 
       const img = el("img", box);
+      img.decoding = "async";
       img.src = app.vault.adapter.getResourcePath(it.path);
 
       for (const h of ["nw", "ne", "sw", "se"]) {
         const handle = el("div", box, "d3n-ref-handle");
         handle.dataset.h = h;
       }
+      itemBoxes.set(it.id, box);
+      positionItemEl(box, it);
     }
     updateDockState();
   };
@@ -579,8 +665,12 @@ const pickerPop = el("div", overlay, "d3n-ref-picker");
     const idx = items.findIndex(it => it.id === selectedId);
     if (idx !== -1) {
       items.splice(idx, 1);
+      const oldBox = itemBoxes.get(selectedId);
+      if (oldBox) oldBox.remove();
+      itemBoxes.delete(selectedId);
       selectedId = null;
-      renderItems();
+      emptyHint.style.display = items.length === 0 ? "block" : "none";
+      updateDockState();
       saveRefItems(items);
     }
   };
@@ -672,6 +762,7 @@ const pickerPop = el("div", overlay, "d3n-ref-picker");
   let dragStart = { wx: 0, wy: 0, x: 0, y: 0, w: 0, h: 0, handle: "" };
 
   viewport.addEventListener("pointerdown", e => {
+    overlay.focus({ preventScroll: true });
     pickerPop.style.display = "none";
     const handleEl = e.target.closest(".d3n-ref-handle");
     const itemEl = e.target.closest(".d3n-ref-item");
@@ -682,6 +773,7 @@ const pickerPop = el("div", overlay, "d3n-ref-picker");
       const it = items.find(x => x.id === itemEl.dataset.id);
       if (!it) return;
       selectedId = it.id;
+      syncSelectionUI();
       mode = "resize";
       const w = screenToWorld(e.clientX, e.clientY);
       dragStart = { wx: w.x, wy: w.y, x: it.x, y: it.y, w: it.w, h: it.h, handle: handleEl.dataset.h || "se" };
@@ -694,21 +786,25 @@ const pickerPop = el("div", overlay, "d3n-ref-picker");
       const it = items.find(x => x.id === itemEl.dataset.id);
       if (!it) return;
       selectedId = it.id;
-      // Поднимаем выбранную картинку наверх
+      // Поднимаем выбранную картинку наверх без пересоздания DOM
       const idx = items.indexOf(it);
       if (idx !== items.length - 1) {
         items.splice(idx, 1);
         items.push(it);
+        const box = itemBoxes.get(it.id);
+        if (box) layer.appendChild(box);
       }
-      renderItems();
+      syncSelectionUI();
       mode = "move";
       const w = screenToWorld(e.clientX, e.clientY);
       dragStart = { wx: w.x, wy: w.y, x: it.x, y: it.y, w: it.w, h: it.h, handle: "" };
       return;
     }
 
-    selectedId = null;
-    renderItems();
+    if (selectedId !== null) {
+      selectedId = null;
+      syncSelectionUI();
+    }
     if (e.button !== 0 && e.button !== 1) return;
     viewport.setPointerCapture(e.pointerId);
     mode = "pan";
@@ -726,7 +822,7 @@ const pickerPop = el("div", overlay, "d3n-ref-picker");
 
     const it = items.find(x => x.id === selectedId);
     if (!it) return;
-    const box = layer.querySelector(`.d3n-ref-item[data-id="${it.id}"]`);
+    const box = itemBoxes.get(it.id);
     if (!box) return;
     const w = screenToWorld(e.clientX, e.clientY);
     const dx = w.x - dragStart.wx;
@@ -769,8 +865,7 @@ const pickerPop = el("div", overlay, "d3n-ref-picker");
 
       it.x = Math.round(nx);
       it.y = Math.round(ny);
-      box.style.left = it.x + "px";
-      box.style.top = it.y + "px";
+      positionItemEl(box, it);
       return;
     }
 
@@ -786,10 +881,7 @@ const pickerPop = el("div", overlay, "d3n-ref-picker");
       it.y = hName.includes("n") ? Math.round(dragStart.y + dragStart.h - nextH) : dragStart.y;
       it.w = nextW;
       it.h = nextH;
-      box.style.left = it.x + "px";
-      box.style.top = it.y + "px";
-      box.style.width = it.w + "px";
-      box.style.height = it.h + "px";
+      positionItemEl(box, it);
     }
   });
 
@@ -822,6 +914,7 @@ const pickerPop = el("div", overlay, "d3n-ref-picker");
 
   // Вставка из буфера обмена Ctrl+V
   const onPaste = e => {
+    if (!isOverlayActive()) return;
     if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName || "")) return;
     const imgItem = Array.from(e.clipboardData?.items || []).find(it => it.kind === "file" && it.type.startsWith("image/"));
     const file = imgItem?.getAsFile();
@@ -840,7 +933,7 @@ const pickerPop = el("div", overlay, "d3n-ref-picker");
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
     const factor = e.deltaY < 0 ? 1.12 : 0.89;
-    const nextScale = Math.max(0.1, Math.min(6, scale * factor));
+    const nextScale = Math.max(0.05, Math.min(20, scale * factor));
     const ratio = nextScale / scale;
     panX = sx - (sx - panX) * ratio;
     panY = sy - (sy - panY) * ratio;
@@ -848,7 +941,8 @@ const pickerPop = el("div", overlay, "d3n-ref-picker");
     applyTransform();
   }, { passive: false });
 
-const onKeyDown = e => {
+  const onKeyDown = e => {
+    if (!isOverlayActive()) return;
     if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName || "")) return;
     if (e.key === "Escape") {
       e.preventDefault();
@@ -862,6 +956,7 @@ const onKeyDown = e => {
 
   renderItems();
   fitToAll();
+  overlay.focus({ preventScroll: true });
 }
 
 const results = el("div", root, "d3n-groups");
