@@ -1,6 +1,6 @@
-var F=Object.create;var D=Object.defineProperty;var R=Object.getOwnPropertyDescriptor;var _=Object.getOwnPropertyNames;var N=Object.getPrototypeOf,H=Object.prototype.hasOwnProperty;var $=(i,e)=>{for(var n in e)D(i,n,{get:e[n],enumerable:!0})},T=(i,e,n,t)=>{if(e&&typeof e=="object"||typeof e=="function")for(let s of _(e))!H.call(i,s)&&s!==n&&D(i,s,{get:()=>e[s],enumerable:!(t=R(e,s))||t.enumerable});return i};var W=(i,e,n)=>(n=i!=null?F(N(i)):{},T(e||!i||!i.__esModule?D(n,"default",{value:i,enumerable:!0}):n,i)),G=i=>T(D({},"__esModule",{value:!0}),i);var q={};$(q,{default:()=>I});module.exports=G(q);var h=require("obsidian");var f=require("obsidian"),S=W(require("obsidian")),E=()=>{var e,n,t;return(t=(e=(typeof window!="undefined"?window:{}).moment)!=null?e:S.moment)!=null?t:(n=S.default)!=null?n:null};function C(i){var t,s,a,c;let e=i.split(/\r?\n/).map(l=>l.trim()).filter(l=>l.length>0&&!l.startsWith("#")&&!l.startsWith("//"));if(e.length===1&&!((t=e[0])!=null&&t.includes(":"))){let l=((s=e[0])!=null?s:"").split(/\s+/);return{module:((a=l[0])!=null?a:"home").toLowerCase(),section:(c=l[1])!=null?c:"all"}}let n={module:"home",section:"all"};for(let l of e){let m=l.indexOf(":");if(m===-1)continue;let p=l.slice(0,m).trim().toLowerCase(),r=l.slice(m+1).trim().replace(/^["']|["']$/g,"");p==="module"||p==="hub"?n.module=r.toLowerCase():(p==="section"||p==="key"||p==="mode")&&(n.section=r)}return n}var u=class{constructor(e){var t,s,a,c;let n=E();if(!n){this.m=null;return}if(e instanceof u)this.m=e.m?e.m.clone():null;else if(e==="today")this.m=n().startOf("day");else if(e==="now")this.m=n();else if(typeof e=="number")this.m=n(e);else if(typeof e=="string"){let l=e.trim(),m=(s=n.ISO_8601)!=null?s:(t=S.moment)==null?void 0:t.ISO_8601;this.m=n(l,["YYYY-MM-DD",m],!1)}else if(e&&typeof e=="object"&&"toISODate"in e){let l=(c=(a=e.toISODate)==null?void 0:a.call(e))!=null?c:"";this.m=n(l)}else this.m=typeof n.invalid=="function"?n.invalid():n(NaN)}get isValid(){var e,n;return Boolean((n=(e=this.m)==null?void 0:e.isValid)==null?void 0:n.call(e))}toISODate(){return this.isValid?this.m.format("YYYY-MM-DD"):null}toFormat(e){if(!this.isValid)return"";let n=e.replace(/yyyy/g,"YYYY").replace(/yy/g,"YY").replace(/dd/g,"DD");return this.m.format(n)}get toMillis(){var e,n,t;return(t=(n=(e=this.m)==null?void 0:e.valueOf)==null?void 0:n.call(e))!=null?t:0}get year(){var e,n,t;return(t=(n=(e=this.m)==null?void 0:e.year)==null?void 0:n.call(e))!=null?t:1970}get month(){var e,n,t;return((t=(n=(e=this.m)==null?void 0:e.month)==null?void 0:n.call(e))!=null?t:0)+1}get day(){var e,n,t;return(t=(n=(e=this.m)==null?void 0:e.date)==null?void 0:n.call(e))!=null?t:1}get weekday(){var n,t,s;let e=(s=(t=(n=this.m)==null?void 0:n.day)==null?void 0:t.call(n))!=null?s:0;return e===0?7:e}startOf(e){if(!this.m)return new u(NaN);let n=this.m.clone().startOf(e);return new u(n.valueOf())}minus(e){if(!this.m)return new u(NaN);let n=this.m.clone();return e.months&&n.subtract(e.months,"months"),e.days&&n.subtract(e.days,"days"),e.hours&&n.subtract(e.hours,"hours"),new u(n.valueOf())}plus(e){if(!this.m)return new u(NaN);let n=this.m.clone();return e.months&&n.add(e.months,"months"),e.days&&n.add(e.days,"days"),e.hours&&n.add(e.hours,"hours"),new u(n.valueOf())}},x=class extends Array{where(e){let n=super.filter(e);return x.fromArray(n)}array(){return Array.from(this)}static fromArray(e){let n=new x;return n.push(...e),n}};function B(i,e,n,t){var l,m,p;let a=(p=(m=(l=i.plugins)==null?void 0:l.plugins)==null?void 0:m.dataview)==null?void 0:p.api;if(a&&typeof a.pages=="function")return{container:e,component:t,currentFilePath:n.sourcePath,api:a,current:()=>{var r,o;return(o=(r=a.page)==null?void 0:r.call(a,n.sourcePath))!=null?o:{file:{path:n.sourcePath}}},pages:r=>{var o,d;return(d=(o=a.pages)==null?void 0:o.call(a,r))!=null?d:[]},page:r=>{var o,d;return(d=(o=a.page)==null?void 0:o.call(a,r))!=null?d:null},date:r=>{var o,d;return(d=(o=a.date)==null?void 0:o.call(a,r))!=null?d:null},isArray:r=>{var o;return Array.isArray(r)?!0:Boolean((o=a.isArray)==null?void 0:o.call(a,r))}};let c=r=>{var w,b,k,v;let o=i.metadataCache.getFileCache(r),d=o!=null&&o.frontmatter?{...o.frontmatter}:{},g=new u(r.stat.ctime),y=new u(r.stat.mtime);return{...d,file:{name:r.basename,path:r.path,folder:(b=(w=r.parent)==null?void 0:w.path)!=null?b:"",link:`[[${r.path}|${r.basename}]]`,ctime:g,mtime:y,cday:g.startOf("day"),mday:y.startOf("day"),lists:[],tags:(v=(k=o==null?void 0:o.tags)==null?void 0:k.map(O=>O.tag))!=null?v:[]}}};return{container:e,component:t,currentFilePath:n.sourcePath,api:{table:(r,o,d)=>{let g=d.createEl("table",{cls:"dh-table"}),y=g.createEl("thead").createEl("tr");r.forEach(b=>y.createEl("th",{text:String(b)}));let w=g.createEl("tbody");o.forEach(b=>{let k=w.createEl("tr");b.forEach(v=>k.createEl("td",{text:String(v!=null?v:"")}))})}},current:()=>{let r=i.vault.getAbstractFileByPath(n.sourcePath);return r instanceof f.TFile?c(r):{file:{path:n.sourcePath,name:n.sourcePath}}},pages:r=>{let o="";typeof r=="string"&&r.trim()&&(o=r.trim().replace(/^["']|["']$/g,""));let d=i.vault.getMarkdownFiles().filter(g=>{var y;return o?g.path.startsWith(o)||((y=g.parent)==null?void 0:y.path)===o:!0});return x.fromArray(d.map(c))},page:r=>{let o=r.replace(/[\[\]]/g,"").trim(),d=i.vault.getAbstractFileByPath(o);if(d instanceof f.TFile)return c(d);let g=i.metadataCache.getFirstLinkpathDest(o,n.sourcePath);return g instanceof f.TFile?c(g):null},date:r=>{let o=new u(r);return o.isValid?o:null},isArray:r=>Array.isArray(r)}}async function L(i,e,n,t){typeof window!="undefined"&&(window.requestUrl=f.requestUrl);let s=E(),a={...S,Notice:f.Notice,normalizePath:f.normalizePath,requestUrl:f.requestUrl,moment:s},c=Object.getPrototypeOf(async function(){}).constructor;await new c("app","dv","input","moment","Notice","obsidian",i)(e,n,t,s,f.Notice,a)}var A={home:`// ========================================================
-// \u0413\u041B\u0410\u0412\u041D\u0410\u042F (Velocity 2.1.0 Minimal Edition \u2014 v3.0)
-// \u0410\u0432\u0442\u043E\u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u044F, \u0411\u044B\u0441\u0442\u0440\u044B\u0439 \u0434\u043E\u0441\u0442\u0443\u043F, \u0421\u0435\u0433\u043E\u0434\u043D\u044F, \u0422\u0438\u0445\u0438\u0439 \u043F\u043B\u0430\u043D/\u0444\u043E\u043A\u0443\u0441 \u0438 \u0426\u0435\u043D\u043D\u043E\u0441\u0442\u0438
+var F=Object.create;var D=Object.defineProperty;var R=Object.getOwnPropertyDescriptor;var _=Object.getOwnPropertyNames;var N=Object.getPrototypeOf,H=Object.prototype.hasOwnProperty;var $=(i,e)=>{for(var n in e)D(i,n,{get:e[n],enumerable:!0})},T=(i,e,n,t)=>{if(e&&typeof e=="object"||typeof e=="function")for(let s of _(e))!H.call(i,s)&&s!==n&&D(i,s,{get:()=>e[s],enumerable:!(t=R(e,s))||t.enumerable});return i};var W=(i,e,n)=>(n=i!=null?F(N(i)):{},T(e||!i||!i.__esModule?D(n,"default",{value:i,enumerable:!0}):n,i)),G=i=>T(D({},"__esModule",{value:!0}),i);var q={};$(q,{default:()=>P});module.exports=G(q);var h=require("obsidian");var f=require("obsidian"),S=W(require("obsidian")),E=()=>{var e,n,t;return(t=(e=(typeof window!="undefined"?window:{}).moment)!=null?e:S.moment)!=null?t:(n=S.default)!=null?n:null};function C(i){var t,s,a,c;let e=i.split(/\r?\n/).map(l=>l.trim()).filter(l=>l.length>0&&!l.startsWith("#")&&!l.startsWith("//"));if(e.length===1&&!((t=e[0])!=null&&t.includes(":"))){let l=((s=e[0])!=null?s:"").split(/\s+/);return{module:((a=l[0])!=null?a:"home").toLowerCase(),section:(c=l[1])!=null?c:"all"}}let n={module:"home",section:"all"};for(let l of e){let m=l.indexOf(":");if(m===-1)continue;let p=l.slice(0,m).trim().toLowerCase(),r=l.slice(m+1).trim().replace(/^["']|["']$/g,"");p==="module"||p==="hub"?n.module=r.toLowerCase():(p==="section"||p==="key"||p==="mode")&&(n.section=r)}return n}var u=class{constructor(e){var t,s,a,c;let n=E();if(!n){this.m=null;return}if(e instanceof u)this.m=e.m?e.m.clone():null;else if(e==="today")this.m=n().startOf("day");else if(e==="now")this.m=n();else if(typeof e=="number")this.m=n(e);else if(typeof e=="string"){let l=e.trim(),m=(s=n.ISO_8601)!=null?s:(t=S.moment)==null?void 0:t.ISO_8601;this.m=n(l,["YYYY-MM-DD",m],!1)}else if(e&&typeof e=="object"&&"toISODate"in e){let l=(c=(a=e.toISODate)==null?void 0:a.call(e))!=null?c:"";this.m=n(l)}else this.m=typeof n.invalid=="function"?n.invalid():n(NaN)}get isValid(){var e,n;return Boolean((n=(e=this.m)==null?void 0:e.isValid)==null?void 0:n.call(e))}toISODate(){return this.isValid?this.m.format("YYYY-MM-DD"):null}toFormat(e){if(!this.isValid)return"";let n=e.replace(/yyyy/g,"YYYY").replace(/yy/g,"YY").replace(/dd/g,"DD");return this.m.format(n)}get toMillis(){var e,n,t;return(t=(n=(e=this.m)==null?void 0:e.valueOf)==null?void 0:n.call(e))!=null?t:0}get year(){var e,n,t;return(t=(n=(e=this.m)==null?void 0:e.year)==null?void 0:n.call(e))!=null?t:1970}get month(){var e,n,t;return((t=(n=(e=this.m)==null?void 0:e.month)==null?void 0:n.call(e))!=null?t:0)+1}get day(){var e,n,t;return(t=(n=(e=this.m)==null?void 0:e.date)==null?void 0:n.call(e))!=null?t:1}get weekday(){var n,t,s;let e=(s=(t=(n=this.m)==null?void 0:n.day)==null?void 0:t.call(n))!=null?s:0;return e===0?7:e}startOf(e){if(!this.m)return new u(NaN);let n=this.m.clone().startOf(e);return new u(n.valueOf())}minus(e){if(!this.m)return new u(NaN);let n=this.m.clone();return e.months&&n.subtract(e.months,"months"),e.days&&n.subtract(e.days,"days"),e.hours&&n.subtract(e.hours,"hours"),new u(n.valueOf())}plus(e){if(!this.m)return new u(NaN);let n=this.m.clone();return e.months&&n.add(e.months,"months"),e.days&&n.add(e.days,"days"),e.hours&&n.add(e.hours,"hours"),new u(n.valueOf())}},x=class extends Array{where(e){let n=super.filter(e);return x.fromArray(n)}array(){return Array.from(this)}static fromArray(e){let n=new x;return n.push(...e),n}};function B(i,e,n,t){var l,m,p;let a=(p=(m=(l=i.plugins)==null?void 0:l.plugins)==null?void 0:m.dataview)==null?void 0:p.api;if(a&&typeof a.pages=="function")return{container:e,component:t,currentFilePath:n.sourcePath,api:a,current:()=>{var r,o;return(o=(r=a.page)==null?void 0:r.call(a,n.sourcePath))!=null?o:{file:{path:n.sourcePath}}},pages:r=>{var o,d;return(d=(o=a.pages)==null?void 0:o.call(a,r))!=null?d:[]},page:r=>{var o,d;return(d=(o=a.page)==null?void 0:o.call(a,r))!=null?d:null},date:r=>{var o,d;return(d=(o=a.date)==null?void 0:o.call(a,r))!=null?d:null},isArray:r=>{var o;return Array.isArray(r)?!0:Boolean((o=a.isArray)==null?void 0:o.call(a,r))}};let c=r=>{var w,b,k,v;let o=i.metadataCache.getFileCache(r),d=o!=null&&o.frontmatter?{...o.frontmatter}:{},g=new u(r.stat.ctime),y=new u(r.stat.mtime);return{...d,file:{name:r.basename,path:r.path,folder:(b=(w=r.parent)==null?void 0:w.path)!=null?b:"",link:`[[${r.path}|${r.basename}]]`,ctime:g,mtime:y,cday:g.startOf("day"),mday:y.startOf("day"),lists:[],tags:(v=(k=o==null?void 0:o.tags)==null?void 0:k.map(O=>O.tag))!=null?v:[]}}};return{container:e,component:t,currentFilePath:n.sourcePath,api:{table:(r,o,d)=>{let g=d.createEl("table",{cls:"dh-table"}),y=g.createEl("thead").createEl("tr");r.forEach(b=>y.createEl("th",{text:String(b)}));let w=g.createEl("tbody");o.forEach(b=>{let k=w.createEl("tr");b.forEach(v=>k.createEl("td",{text:String(v!=null?v:"")}))})}},current:()=>{let r=i.vault.getAbstractFileByPath(n.sourcePath);return r instanceof f.TFile?c(r):{file:{path:n.sourcePath,name:n.sourcePath}}},pages:r=>{let o="";typeof r=="string"&&r.trim()&&(o=r.trim().replace(/^["']|["']$/g,""));let d=i.vault.getMarkdownFiles().filter(g=>{var y;return o?g.path.startsWith(o)||((y=g.parent)==null?void 0:y.path)===o:!0});return x.fromArray(d.map(c))},page:r=>{let o=r.replace(/[\[\]]/g,"").trim(),d=i.vault.getAbstractFileByPath(o);if(d instanceof f.TFile)return c(d);let g=i.metadataCache.getFirstLinkpathDest(o,n.sourcePath);return g instanceof f.TFile?c(g):null},date:r=>{let o=new u(r);return o.isValid?o:null},isArray:r=>Array.isArray(r)}}async function L(i,e,n,t){typeof window!="undefined"&&(window.requestUrl=f.requestUrl);let s=E(),a={...S,Notice:f.Notice,normalizePath:f.normalizePath,requestUrl:f.requestUrl,moment:s},c=Object.getPrototypeOf(async function(){}).constructor;await new c("app","dv","input","moment","Notice","obsidian",i)(e,n,t,s,f.Notice,a)}var A={home:`// ========================================================
+// \u0413\u041B\u0410\u0412\u041D\u0410\u042F (Velocity 2.1.0 Minimal Edition \u2014 v3.1)
+// \u0410\u0432\u0442\u043E\u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u044F, \u0411\u044B\u0441\u0442\u0440\u044B\u0439 \u0434\u043E\u0441\u0442\u0443\u043F, \u041C\u0435\u0434\u0438\u0430\u0442\u0435\u043A\u0430, \u0421\u0435\u0433\u043E\u0434\u043D\u044F \u0438 \u0422\u0438\u0445\u0438\u0439 \u043F\u043B\u0430\u043D/\u0444\u043E\u043A\u0443\u0441
 // ========================================================
 const AUTO_SLEEP_MIN_HOURS = 6;
 const DIET_TOLERANCE_RATIO = 0.95;
@@ -172,22 +172,6 @@ function renderHomeDashboard() {
   }
   function getFocusPlugin() {
     return app.plugins?.plugins?.["my-focus-tracker"] || window.__myFocusTracker || null;
-  }
-  function getValuesCompassPlugin() {
-    return app.plugins?.plugins?.["my-values-compass"] ?? null;
-  }
-
-  function openValuesCompassFromHome(tab = "map", domainId) {
-    const plugin = getValuesCompassPlugin();
-    if (!plugin || typeof plugin.activateView !== "function") {
-      notify("\u0412\u043A\u043B\u044E\u0447\u0438 \u043F\u043B\u0430\u0433\u0438\u043D \xABValues Compass\xBB (my-values-compass) \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 Obsidian.");
-      return;
-    }
-    try {
-      plugin.activateView(tab, domainId);
-    } catch (err) {
-      notify("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u041A\u043E\u043C\u043F\u0430\u0441 \u0446\u0435\u043D\u043D\u043E\u0441\u0442\u0435\u0439: " + (err instanceof Error ? err.message : String(err)));
-    }
   }
 
   function openFocusTrackerFromHome(initialProject) {
@@ -390,7 +374,7 @@ function renderHomeDashboard() {
         groupOrder: [],
         subGroupOrder: {},
         savedGroups: [],
-        collapsed: false,
+        collapsed: true,
         editMode: false,
         formOpen: false,
         editingId: null,
@@ -403,7 +387,15 @@ function renderHomeDashboard() {
       };
     }
     const pinState = window.__dhHomePinsState;
-    if (typeof pinState.collapsed !== "boolean") pinState.collapsed = false;
+    if (typeof pinState.collapsed !== "boolean") pinState.collapsed = true;
+    if (!hostContainer.dataset.dhHomePinsMounted) {
+      hostContainer.dataset.dhHomePinsMounted = "1";
+      pinState.collapsed = true;
+      pinState.editMode = false;
+      pinState.formOpen = false;
+      pinState.editingId = null;
+      pinState.pendingGroupAction = null;
+    }
     if (!Array.isArray(pinState.groupOrder)) pinState.groupOrder = [];
     if (!pinState.subGroupOrder || typeof pinState.subGroupOrder !== "object" || Array.isArray(pinState.subGroupOrder)) {
       pinState.subGroupOrder = {};
@@ -1594,7 +1586,72 @@ function renderHomeDashboard() {
   }
 
   // ========================================================
-  // 3. \u041E\u0421\u0422\u0420\u041E\u0412 \xAB\u0421\u0415\u0413\u041E\u0414\u041D\u042F\xBB: \u0421\u041E\u0421\u0422\u041E\u042F\u041D\u0418\u0415, \u041F\u0420\u0418\u0412\u042B\u0427\u041A\u0418, \u041C\u0415\u0422\u0420\u0418\u041A\u0418 \u0418 \u0422\u0418\u0425\u0418\u0419 \u041F\u041B\u0410\u041D/\u0424\u041E\u041A\u0423\u0421
+  // 3. \u041C\u0418\u041D\u0418\u041C\u0410\u041B\u0418\u0421\u0422\u0418\u0427\u041D\u0410\u042F \u0421\u0422\u0420\u041E\u041A\u0410-\u041F\u041B\u0418\u0422\u041A\u0410 \xAB\u041C\u0415\u0414\u0418\u0410\u0422\u0415\u041A\u0410\xBB (my-media-hub \u2014 \u043F\u043E\u0434 \u0411\u044B\u0441\u0442\u0440\u044B\u043C \u0434\u043E\u0441\u0442\u0443\u043F\u043E\u043C, \u0431\u0435\u0437 \u0437\u0430\u043F\u0438\u0441\u0438 \u0432 \u0434\u0435\u043D\u044C)
+  // ========================================================
+  {
+    const mediaHook = window.__myMediaHub;
+    const mediaPlugin = app.plugins?.plugins?.["my-media-hub"];
+    let summaryText = "";
+    try {
+      const summaryObj = mediaHook?.getHomeSummary?.() || mediaPlugin?.store?.getHomeTileSummary?.();
+      if (summaryObj && typeof summaryObj.summaryLine === "string" && summaryObj.summaryLine.trim()) {
+        summaryText = summaryObj.summaryLine.trim();
+      }
+    } catch (_) {}
+
+    if (!summaryText) {
+      const mediaNotesCount = app.vault
+        .getMarkdownFiles()
+        .filter(f => f.path.startsWith("\u0417\u043D\u0430\u043D\u0438\u044F/\u041C\u0435\u0434\u0438\u0430/") && !/\u043C\u0435\u0434\u0438\u0430\u0442\u0435\u043A\u0430|^_|\u0448\u0430\u0431\u043B\u043E\u043D|template/i.test(f.basename)).length;
+      summaryText = mediaNotesCount > 0 ? \`\u0417\u0430\u043F\u0438\u0441\u0435\u0439: \${mediaNotesCount}\` : "\u0424\u0438\u043B\u044C\u043C\u044B, \u0441\u0435\u0440\u0438\u0430\u043B\u044B, \u0438\u0433\u0440\u044B";
+    } else {
+      summaryText = \`\u0424\u0438\u043B\u044C\u043C\u044B, \u0441\u0435\u0440\u0438\u0430\u043B\u044B, \u0438\u0433\u0440\u044B \xB7 \${summaryText}\`;
+    }
+
+    const mediaStrip = homeRoot.createDiv({
+      cls: "dhm-media-strip",
+      attr: { id: "home-media", "aria-label": "\u041C\u0435\u0434\u0438\u0430\u0442\u0435\u043A\u0430" }
+    });
+
+    const openMediaBtn = mediaStrip.createEl("button", {
+      cls: "dhm-media-open",
+      attr: { type: "button" }
+    });
+    renderHomeIcon(openMediaBtn, "clapperboard", "dhm-media-icon");
+    openMediaBtn.createSpan({ cls: "dhm-media-title", text: "\u041C\u0435\u0434\u0438\u0430\u0442\u0435\u043A\u0430" });
+    openMediaBtn.createSpan({ cls: "dhm-meta-dot", text: "\xB7" });
+    openMediaBtn.createSpan({ cls: "dhm-media-meta", text: summaryText });
+
+    openMediaBtn.onclick = () => {
+      if (mediaHook?.activateView) {
+        void mediaHook.activateView("profile");
+      } else if (mediaPlugin?.activateView) {
+        void mediaPlugin.activateView("profile");
+      } else {
+        window.open("obsidian://my-media?tab=profile");
+      }
+    };
+
+    const actionsWrap = mediaStrip.createDiv({ cls: "dhm-media-actions" });
+    const logMediaBtn = actionsWrap.createEl("button", {
+      cls: "dhm-media-log-btn",
+      attr: { type: "button" }
+    });
+    renderHomeIcon(logMediaBtn, "plus", "dhm-ico");
+    logMediaBtn.createSpan({ text: "\u0417\u0430\u043F\u0438\u0441\u044C" });
+    logMediaBtn.onclick = () => {
+      if (mediaHook?.openQuickLog) {
+        mediaHook.openQuickLog();
+      } else if (mediaPlugin?.openQuickLog) {
+        mediaPlugin.openQuickLog();
+      } else {
+        window.open("obsidian://my-media?action=log");
+      }
+    };
+  }
+
+  // ========================================================
+  // 4. \u041E\u0421\u0422\u0420\u041E\u0412 \xAB\u0421\u0415\u0413\u041E\u0414\u041D\u042F\xBB: \u0421\u041E\u0421\u0422\u041E\u042F\u041D\u0418\u0415, \u041F\u0420\u0418\u0412\u042B\u0427\u041A\u0418, \u041C\u0415\u0422\u0420\u0418\u041A\u0418 \u0418 \u0422\u0418\u0425\u0418\u0419 \u041F\u041B\u0410\u041D/\u0424\u041E\u041A\u0423\u0421
   // ========================================================
   {
     const HABITS = [
@@ -3091,372 +3148,6 @@ function renderHomeDashboard() {
     }
   }
 
-  // ========================================================
-  // 4. \u041E\u0421\u0422\u0420\u041E\u0412 \xAB\u0426\u0415\u041D\u041D\u041E\u0421\u0422\u0418\xBB (my-values-compass)
-  // ========================================================
-  {
-    const vcPlugin = getValuesCompassPlugin();
-    const vcStore = vcPlugin?.store;
-
-    if (vcStore) {
-      const activeISO =
-        typeof window.__dhHomeSelectedDateISO === "string" &&
-        /^\\d{4}-\\d{2}-\\d{2}$/.test(window.__dhHomeSelectedDateISO)
-          ? window.__dhHomeSelectedDateISO
-          : todayISO;
-      const isSelectedToday = activeISO === todayISO;
-
-      const visibleDomains = vcStore.getDomains(false) || [];
-      const focusDomains = vcStore.getFocusDomains() || [];
-      const dayLogs = vcStore.getLogsByDate(activeISO) || [];
-      const daySavoring = vcStore.getSavoringByDate(activeISO);
-
-      if (!window.__dhValuesHomeUi) {
-        window.__dhValuesHomeUi = { selectedDomainId: "" };
-      }
-      const vcUi = window.__dhValuesHomeUi;
-      if (!visibleDomains.some(d => d.id === vcUi.selectedDomainId)) {
-        const fallback = focusDomains[0] || visibleDomains[0];
-        vcUi.selectedDomainId = fallback ? fallback.id : "";
-      }
-
-      const vcIsland = homeRoot.createDiv({
-        cls: "dhm-island dhm-values-island dh-values-island",
-        attr: { id: "home-values" }
-      });
-
-      const head = vcIsland.createDiv({ cls: "dhm-head" });
-      const headLeft = head.createDiv({ cls: "dhm-head-left" });
-      headLeft.createSpan({ cls: "dhm-section-title", text: "\u0426\u0435\u043D\u043D\u043E\u0441\u0442\u0438" });
-
-      if (dayLogs.length > 0) {
-        headLeft.createSpan({ cls: "dhm-meta-dot", text: "\xB7" });
-        headLeft.createSpan({ cls: "dhm-meta-text", text: String(dayLogs.length) });
-      }
-      if (!isSelectedToday) {
-        const [yy, mm, dd] = activeISO.split("-");
-        headLeft.createSpan({ cls: "dhm-meta-dot", text: "\xB7" });
-        headLeft.createSpan({ cls: "dhm-meta-text", text: \`\${dd}.\${mm}.\${yy}\` });
-      }
-
-      const headRight = head.createDiv({ cls: "dhm-head-right" });
-      const mapBtn = headRight.createEl("button", {
-        cls: "dhm-btn dhm-ghost-btn",
-        text: "\u041A\u0430\u0440\u0442\u0430",
-        attr: { type: "button" }
-      });
-      mapBtn.onclick = () => openValuesCompassFromHome("map");
-
-      const dynBtn = headRight.createEl("button", {
-        cls: "dhm-btn dhm-ghost-btn",
-        text: "\u0414\u0438\u043D\u0430\u043C\u0438\u043A\u0430",
-        attr: { type: "button" }
-      });
-      dynBtn.onclick = () => openValuesCompassFromHome("analytics");
-
-      if (focusDomains.length > 0) {
-        const focusGrid = vcIsland.createDiv({ cls: "dhm-vc-focus-grid" });
-        for (const domain of focusDomains) {
-          const card = focusGrid.createDiv({ cls: "dhm-vc-card" });
-          const topBtn = card.createEl("button", {
-            cls: "dhm-btn dhm-vc-card-head",
-            attr: { type: "button", title: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0441\u0444\u0435\u0440\u0443 \u043D\u0430 \u041A\u0430\u0440\u0442\u0435" }
-          });
-          const nameWrap = topBtn.createSpan({ cls: "dhm-vc-name-wrap" });
-          nameWrap.createSpan({ cls: "dhm-vc-dot" });
-          nameWrap.createSpan({ cls: "dhm-vc-name", text: domain.name });
-          renderHomeIcon(topBtn, "arrow-up-right");
-          topBtn.onclick = () => openValuesCompassFromHome("map", domain.id);
-
-          if (domain.compassSummary) {
-            card.createDiv({ cls: "dhm-vc-summary", text: domain.compassSummary });
-          }
-
-          const pendingSteps = [];
-          const domainGoals = (vcStore.getGoalsByDomain(domain.id) || []).filter(
-            g => g.status === "active" && (g.horizon === "immediate" || g.horizon === "short")
-          );
-          for (const g of domainGoals) {
-            for (const s of g.steps || []) {
-              if (!s.done) pendingSteps.push({ goal: g, step: s });
-            }
-          }
-
-          if (pendingSteps.length > 0) {
-            const stepsWrap = card.createDiv({ cls: "dhm-vc-steps" });
-            for (const { goal, step } of pendingSteps.slice(0, 4)) {
-              const label = stepsWrap.createEl("label", { cls: "dhm-vc-step" });
-              const cb = label.createEl("input", { attr: { type: "checkbox" } });
-              label.createSpan({ text: step.text });
-              cb.onchange = async () => {
-                const nowDone = await vcStore.toggleGoalStep(goal.id, step.id);
-                if (nowDone) {
-                  await vcStore.addLog({
-                    domainId: domain.id,
-                    goalId: goal.id,
-                    text: step.text,
-                    isNewStep: false,
-                    date: activeISO
-                  });
-                  notify("\u0428\u0430\u0433 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D \u0438 \u0437\u0430\u043F\u0438\u0441\u0430\u043D \u0432 \u0446\u0435\u043D\u043D\u043E\u0441\u0442\u0438");
-                }
-              };
-            }
-          }
-        }
-      }
-
-      if (visibleDomains.length > 0) {
-        const composer = vcIsland.createDiv({ cls: "dhm-vc-composer" });
-        const inputRow = composer.createDiv({ cls: "dhm-vc-input-row" });
-
-        const actionInput = inputRow.createEl("input", {
-          cls: "dhm-vc-bare-input",
-          attr: {
-            type: "text",
-            placeholder: "\u0417\u0430\u043F\u0438\u0441\u0430\u0442\u044C \u0448\u0430\u0433 \u043F\u043E \u0446\u0435\u043D\u043D\u043E\u0441\u0442\u044F\u043C\u2026",
-            "aria-label": "\u0426\u0435\u043D\u043D\u043E\u0441\u0442\u043D\u043E\u0435 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435"
-          }
-        });
-
-        const submitBtn = inputRow.createEl("button", {
-          cls: "dhm-btn dhm-vc-send",
-          attr: { type: "button", "aria-label": "\u0417\u0430\u043F\u0438\u0441\u0430\u0442\u044C \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435" }
-        });
-        renderHomeIcon(submitBtn, "arrow-up");
-
-        const commitAction = async () => {
-          const text = actionInput.value.trim();
-          if (!text || !vcUi.selectedDomainId) return;
-          actionInput.value = "";
-          await vcStore.addLog({
-            domainId: vcUi.selectedDomainId,
-            text,
-            isNewStep: false,
-            date: activeISO
-          });
-        };
-
-        submitBtn.onclick = () => { void commitAction(); };
-        actionInput.onkeydown = e => {
-          if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            void commitAction();
-          }
-        };
-
-        const sortedDomains = [...visibleDomains].sort((a, b) =>
-          a.isFocus === b.isFocus ? 0 : a.isFocus ? -1 : 1
-        );
-        const domainsBar = composer.createDiv({ cls: "dhm-vc-domains" });
-        for (const domain of sortedDomains) {
-          const tab = domainsBar.createEl("button", {
-            cls: "dhm-btn dhm-tab-btn" + (domain.id === vcUi.selectedDomainId ? " is-active" : ""),
-            attr: { type: "button" }
-          });
-          if (domain.isFocus) tab.createSpan({ cls: "dhm-vc-dot" });
-          tab.createSpan({ text: domain.name });
-          tab.onclick = () => {
-            vcUi.selectedDomainId = domain.id;
-            domainsBar.querySelectorAll(".dhm-tab-btn").forEach(el => el.classList.remove("is-active"));
-            tab.classList.add("is-active");
-            actionInput.focus();
-          };
-        }
-
-        // \u041E\u0434\u043D\u043E\u0442\u0430\u043F\u043E\u0432\u044B\u0435 \u043F\u043E\u0434\u0441\u043A\u0430\u0437\u043A\u0438 \u0438\u0437 \u0434\u043D\u044F
-        const existingLogTexts = new Set(
-          dayLogs.map(entry => String(entry.text || "").trim().toLowerCase())
-        );
-        const healthDomain = visibleDomains.find(d => /\u0437\u0434\u043E\u0440\u043E\u0432|\u0441\u043F\u043E\u0440\u0442|\u0442\u0435\u043B\u043E|\u0444\u0438\u0437/i.test(d.name || "")) || null;
-        const suggestions = [];
-        const seenSuggestions = new Set();
-
-        const pushSuggestion = (text, domainId = null) => {
-          const clean = String(text || "").trim();
-          if (!clean) return;
-          const key = clean.toLowerCase();
-          if (existingLogTexts.has(key) || seenSuggestions.has(key)) return;
-          seenSuggestions.add(key);
-          suggestions.push({ text: clean, domainId });
-        };
-
-        const vcDayTrainings = knowledgePages.filter(
-          p => p.\u0442\u0438\u043F === "\u0422\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0430" && asDateISO(p.\u0434\u0430\u0442\u0430) === activeISO
-        );
-        for (const tr of vcDayTrainings) {
-          const rawTitle = String(tr.\u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435_\u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0438 || tr.file.name || "\u0422\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0430").trim();
-          const label = /^\u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A/i.test(rawTitle) ? rawTitle : \`\u0422\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0430: \${rawTitle}\`;
-          pushSuggestion(label, healthDomain ? healthDomain.id : null);
-        }
-
-        const vcDayNote = isSelectedToday ? todayNote : findDiaryNoteForISO(activeISO);
-        if (vcDayNote) {
-          const vcDayFile = app.vault.getAbstractFileByPath(vcDayNote.file.path);
-          const vcDayFm = vcDayFile ? (app.metadataCache.getFileCache(vcDayFile)?.frontmatter || {}) : {};
-          const vcFocusMap = (vcDayFm.\u0444\u043E\u043A\u0443\u0441_\u043F\u043E_\u0446\u0435\u043B\u044F\u043C && typeof vcDayFm.\u0444\u043E\u043A\u0443\u0441_\u043F\u043E_\u0446\u0435\u043B\u044F\u043C === "object")
-            ? vcDayFm.\u0444\u043E\u043A\u0443\u0441_\u043F\u043E_\u0446\u0435\u043B\u044F\u043C
-            : {};
-          const topFocusGoals = Object.entries(vcFocusMap)
-            .map(([goal, mins]) => [String(goal || "").trim(), Math.round(Number(mins) || 0)])
-            .filter(([goal, mins]) => goal && mins > 0)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 3);
-
-          if (topFocusGoals.length > 0) {
-            for (const [goal, mins] of topFocusGoals) {
-              pushSuggestion(\`\u0424\u043E\u043A\u0443\u0441: \${goal} (\${mins} \u043C\u0438\u043D)\`, null);
-            }
-          } else {
-            const focusHours = parseNum(vcDayNote.\u0433\u043B\u0443\u0431\u043E\u043A\u0430\u044F_\u0440\u0430\u0431\u043E\u0442\u0430_\u0447\u0430\u0441\u043E\u0432);
-            if (focusHours !== null && focusHours > 0) {
-              pushSuggestion(\`\u0413\u043B\u0443\u0431\u043E\u043A\u0430\u044F \u0440\u0430\u0431\u043E\u0442\u0430: \${String(focusHours).replace(".", ",")} \u0447\`, null);
-            }
-          }
-        }
-
-        if (suggestions.length > 0) {
-          const sugRow = vcIsland.createDiv({ cls: "dhm-vc-suggests" });
-          sugRow.createSpan({ cls: "dhm-signal-kicker", text: "\u0418\u0437 \u0434\u043D\u044F" });
-          for (const sug of suggestions) {
-            const sBtn = sugRow.createEl("button", {
-              cls: "dhm-btn dhm-vc-sug-btn",
-              text: \`+ \${sug.text}\`,
-              attr: { type: "button" }
-            });
-            sBtn.onclick = async () => {
-              const targetDomainId = sug.domainId || vcUi.selectedDomainId;
-              if (!targetDomainId) return;
-              sBtn.disabled = true;
-              try {
-                await vcStore.addLog({
-                  domainId: targetDomainId,
-                  text: sug.text,
-                  isNewStep: false,
-                  date: activeISO
-                });
-              } finally {
-                if (sBtn.isConnected) sBtn.disabled = false;
-              }
-            };
-          }
-        }
-      }
-
-      if (dayLogs.length > 0) {
-        const logsWrap = vcIsland.createDiv({ cls: "dhm-vc-logs" });
-        for (const entry of dayLogs) {
-          const domain = vcStore.getDomainById(entry.domainId);
-          const row = logsWrap.createDiv({ cls: "dhm-vc-log-row" });
-          const copy = row.createDiv({ cls: "dhm-vc-log-copy" });
-          copy.createSpan({ cls: "dhm-vc-log-domain", text: domain?.name || "\u0421\u0444\u0435\u0440\u0430" });
-          copy.createSpan({ cls: "dhm-meta-dot", text: "\xB7" });
-          copy.createSpan({ cls: "dhm-vc-log-text", text: entry.text });
-
-          const delBtn = row.createEl("button", {
-            cls: "dhm-btn dhm-icon-btn is-danger",
-            attr: { type: "button", title: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0437\u0430\u043F\u0438\u0441\u044C", "aria-label": "\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0437\u0430\u043F\u0438\u0441\u044C" }
-          });
-          renderHomeIcon(delBtn, "x");
-          delBtn.onclick = () => { void vcStore.deleteLog(entry.id); };
-        }
-      }
-
-      const savRow = vcIsland.createDiv({ cls: "dhm-vc-savoring" });
-      const savLabelWrap = savRow.createDiv({ cls: "dhm-head-left" });
-      savLabelWrap.createSpan({ cls: "dhm-event-label", text: "\u041C\u043E\u043C\u0435\u043D\u0442 \u043F\u0440\u0438\u0441\u0443\u0442\u0441\u0442\u0432\u0438\u044F" });
-      const savSaved = savLabelWrap.createSpan({ cls: "dhm-metric-status" });
-
-      const savInput = savRow.createEl("input", {
-        cls: "dhm-text-input",
-        attr: {
-          type: "text",
-          placeholder: "\u041A\u043E\u0440\u043E\u0442\u043A\u043E\u0435 \u043D\u0430\u0431\u043B\u044E\u0434\u0435\u043D\u0438\u0435 \u0434\u043D\u044F\u2026",
-          "aria-label": "\u041C\u043E\u043C\u0435\u043D\u0442 \u043F\u0440\u0438\u0441\u0443\u0442\u0441\u0442\u0432\u0438\u044F"
-        }
-      });
-      savInput.value = daySavoring?.text || "";
-
-      const commitSavoring = async () => {
-        const next = savInput.value.trim();
-        const prev = daySavoring?.text || "";
-        if (next === prev) return;
-        await vcStore.saveSavoring(next, activeISO);
-        savSaved.setText("\u2713");
-        setTimeout(() => { if (savSaved.isConnected) savSaved.setText(""); }, 1600);
-      };
-
-      savInput.onblur = () => { void commitSavoring(); };
-      savInput.onkeydown = e => {
-        if (e.key === "Enter") { e.preventDefault(); savInput.blur(); }
-        else if (e.key === "Escape") { savInput.value = daySavoring?.text || ""; savInput.blur(); }
-      };
-    }
-  }
-
-  // \u041C\u0438\u043D\u0438\u043C\u0430\u043B\u0438\u0441\u0442\u0438\u0447\u043D\u0430\u044F \u0441\u0442\u0440\u043E\u043A\u0430-\u043F\u043B\u0438\u0442\u043A\u0430 \u041C\u0435\u0434\u0438\u0430\u0442\u0435\u043A\u0438 (my-media-hub \u2014 \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u043E \u043E\u0442 \u043E\u0441\u043D\u043E\u0432\u043D\u044B\u0445 \u0445\u0430\u0431\u043E\u0432, \u0431\u0435\u0437 \u0437\u0430\u043F\u0438\u0441\u0438 \u0432 \u0434\u0435\u043D\u044C)
-  {
-    const mediaHook = window.__myMediaHub;
-    const mediaPlugin = app.plugins?.plugins?.["my-media-hub"];
-    let summaryText = "";
-    try {
-      const summaryObj = mediaHook?.getHomeSummary?.() || mediaPlugin?.store?.getHomeTileSummary?.();
-      if (summaryObj && typeof summaryObj.summaryLine === "string" && summaryObj.summaryLine.trim()) {
-        summaryText = summaryObj.summaryLine.trim();
-      }
-    } catch (_) {}
-
-    if (!summaryText) {
-      const mediaNotesCount = app.vault
-        .getMarkdownFiles()
-        .filter(f => f.path.startsWith("\u0417\u043D\u0430\u043D\u0438\u044F/\u041C\u0435\u0434\u0438\u0430/")).length;
-      summaryText = mediaNotesCount > 0 ? \`\u0417\u0430\u043F\u0438\u0441\u0435\u0439: \${mediaNotesCount}\` : "\u0424\u0438\u043B\u044C\u043C\u044B, \u0441\u0435\u0440\u0438\u0430\u043B\u044B, \u0438\u0433\u0440\u044B";
-    } else {
-      summaryText = \`\u0424\u0438\u043B\u044C\u043C\u044B, \u0441\u0435\u0440\u0438\u0430\u043B\u044B, \u0438\u0433\u0440\u044B \xB7 \${summaryText}\`;
-    }
-
-    const mediaStrip = homeRoot.createDiv({
-      cls: "dhm-media-strip",
-      attr: { id: "home-media", "aria-label": "\u041C\u0435\u0434\u0438\u0430\u0442\u0435\u043A\u0430" }
-    });
-
-    const openMediaBtn = mediaStrip.createEl("button", {
-      cls: "dhm-media-open",
-      attr: { type: "button" }
-    });
-    renderHomeIcon(openMediaBtn, "clapperboard", "dhm-media-icon");
-    openMediaBtn.createSpan({ cls: "dhm-media-title", text: "\u041C\u0435\u0434\u0438\u0430\u0442\u0435\u043A\u0430" });
-    openMediaBtn.createSpan({ cls: "dhm-meta-dot", text: "\xB7" });
-    openMediaBtn.createSpan({ cls: "dhm-media-meta", text: summaryText });
-
-    openMediaBtn.onclick = () => {
-      if (mediaHook?.activateView) {
-        void mediaHook.activateView("profile");
-      } else if (mediaPlugin?.activateView) {
-        void mediaPlugin.activateView("profile");
-      } else {
-        window.open("obsidian://my-media?tab=profile");
-      }
-    };
-
-    const actionsWrap = mediaStrip.createDiv({ cls: "dhm-media-actions" });
-    const logMediaBtn = actionsWrap.createEl("button", {
-      cls: "dhm-media-log-btn",
-      attr: { type: "button" }
-    });
-    renderHomeIcon(logMediaBtn, "plus", "dhm-ico");
-    logMediaBtn.createSpan({ text: "\u0417\u0430\u043F\u0438\u0441\u044C" });
-    logMediaBtn.onclick = () => {
-      if (mediaHook?.openQuickLog) {
-        mediaHook.openQuickLog();
-      } else if (mediaPlugin?.openQuickLog) {
-        mediaPlugin.openQuickLog();
-      } else {
-        window.open("obsidian://my-media?action=log");
-      }
-    };
-  }
-
   if (scroller) {
     requestAnimationFrame(() => {
       if (scroller.isConnected) scroller.scrollTop = prevScrollTop;
@@ -3524,7 +3215,6 @@ if (!hostContainer.dataset.dhHomeBound) {
     if (file && file.extension && file.extension !== "md") return;
     if (file?.path === "_system/home-pins.md") return;
     if (window.__dhTodayDrafts?.activeKey && document.activeElement?.closest?.(".dh-today")) return;
-    if (document.activeElement?.closest?.(".dh-values-island")) return;
     if (document.activeElement?.closest?.(".dh-pins-island")) return;
     scheduleHomeRender(220);
   };
@@ -3536,18 +3226,6 @@ if (!hostContainer.dataset.dhHomeBound) {
   app.vault.on("create", onFileChanged);
   app.vault.on("delete", onFileChanged);
   app.vault.on("rename", onFileChanged);
-
-  const vcPlugin = app.plugins?.plugins?.["my-values-compass"];
-  if (vcPlugin?.store?.subscribe) {
-    let unsubVc = null;
-    unsubVc = vcPlugin.store.subscribe(() => {
-      if (!hostContainer.isConnected) {
-        unsubVc?.();
-        return;
-      }
-      scheduleHomeRender(150);
-    });
-  }
 
   const mediaSub = window.__myMediaHub?.subscribe || app.plugins?.plugins?.["my-media-hub"]?.store?.subscribe?.bind(app.plugins?.plugins?.["my-media-hub"]?.store);
   if (typeof mediaSub === "function") {
@@ -21495,5 +21173,5 @@ async function renderHub() {
   }
 }
 
-return renderHub();`};var K={scriptsFolder:"",autoRefreshOnMetadataChange:!0,refreshDebounceMs:600},V={home:["home.js","Scripts/home.js"],diary:["diary.js","Scripts/diary.js"],health:["health.js","Scripts/health.js"],study:["study.js","Scripts/study.js"],"3d":["3d.js","3D.js","Scripts/3d.js"],english:["english_2.js","english2.js","english.js","Scripts/english.js"]},M=class extends h.MarkdownRenderChild{constructor(n,t,s,a){super(n);this.refreshTimer=null;this.isRendering=!1;this.pendingRerender=!1;this.plugin=t,this.source=s,this.ctx=a}onload(){this.plugin.activeRenderers.add(this),this.renderBlock(),this.plugin.settings.autoRefreshOnMetadataChange&&this.registerEvent(this.plugin.app.metadataCache.on("changed",n=>{this.scheduleSmartRefresh(n.path)}))}onunload(){this.plugin.activeRenderers.delete(this),this.refreshTimer!==null&&(window.clearTimeout(this.refreshTimer),this.refreshTimer=null)}scheduleSmartRefresh(n){this.refreshTimer!==null&&window.clearTimeout(this.refreshTimer),this.refreshTimer=window.setTimeout(()=>{if(this.refreshTimer=null,!this.containerEl.isConnected)return;let t=document.activeElement;t&&this.containerEl.contains(t)&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT")||document.querySelector(".modal-container")||document.querySelector(".d3n-ref-overlay")||this.renderBlock()},this.plugin.settings.refreshDebounceMs)}async renderBlock(){var n;if(this.isRendering){this.pendingRerender=!0;return}this.isRendering=!0;try{let t=C(this.source),s=await this.plugin.resolveModuleScriptCode(t.module);if(!s){this.containerEl.empty(),this.containerEl.createDiv({cls:"dh-panel"}).setText(`\u041C\u043E\u0434\u0443\u043B\u044C "${t.module}" \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D. \u0417\u0430\u043F\u0443\u0441\u0442\u0438 npm run import \u043F\u0440\u0438 \u0441\u0431\u043E\u0440\u043A\u0435 \u0438\u043B\u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u044C \u043F\u0430\u043F\u043A\u0443 \u0441\u043A\u0440\u0438\u043F\u0442\u043E\u0432 \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445.`);return}let a=this.containerEl.offsetHeight;a>40&&(this.containerEl.style.minHeight=`${a}px`),this.containerEl.empty(),this.containerEl.addClass("dashboard-home","my-hub-native-container");let c=B(this.plugin.app,this.containerEl,this.ctx,this);await L(s,this.plugin.app,c,{section:t.section}),this.containerEl.style.minHeight=""}catch(t){this.containerEl.style.minHeight="";let s=t instanceof Error?(n=t.stack)!=null?n:t.message:String(t);this.containerEl.createDiv({text:`\u041E\u0448\u0438\u0431\u043A\u0430 \u043C\u043E\u0434\u0443\u043B\u044F \u0434\u0430\u0448\u0431\u043E\u0440\u0434\u0430: ${s}`,attr:{style:"padding: 12px; color: #d85b57; background: rgba(216,91,87,0.12); border: 1px solid #d85b57; border-radius: 8px; white-space: pre-wrap; font-family: monospace; font-size: 0.8rem;"}})}finally{this.isRendering=!1,this.pendingRerender&&(this.pendingRerender=!1,this.renderBlock())}}},P=class extends h.PluginSettingTab{constructor(n,t){super(n,t);this.plugin=t}display(){let{containerEl:n}=this;n.empty(),n.createEl("h3",{text:"\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 My Dashboard Hubs"}),new h.Setting(n).setName("\u041F\u0430\u043F\u043A\u0430 \u0441\u043A\u0440\u0438\u043F\u0442\u043E\u0432 (\u043E\u043F\u0446\u0438\u043E\u043D\u0430\u043B\u044C\u043D\u043E)").setDesc("\u041F\u0443\u0442\u044C \u043A \u043F\u0430\u043F\u043A\u0435 \u0432 \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u0441\u043E \u0441\u043A\u0440\u0438\u043F\u0442\u0430\u043C\u0438 .js (\u0434\u043B\u044F \u0440\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u043A\u0438 \u0431\u0435\u0437 \u043F\u0435\u0440\u0435\u0441\u0431\u043E\u0440\u043A\u0438).").addText(t=>t.setPlaceholder("Raw Scripts").setValue(this.plugin.settings.scriptsFolder).onChange(async s=>{this.plugin.settings.scriptsFolder=s.trim(),await this.plugin.saveSettings()})),new h.Setting(n).setName("\u0410\u0432\u0442\u043E\u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u043F\u0440\u0438 \u0441\u043C\u0435\u043D\u0435 \u043C\u0435\u0442\u0430\u0434\u0430\u043D\u043D\u044B\u0445").setDesc("\u041F\u0435\u0440\u0435\u0440\u0438\u0441\u043E\u0432\u044B\u0432\u0430\u0442\u044C \u0434\u0430\u0448\u0431\u043E\u0440\u0434\u044B \u043F\u0440\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0438 \u0437\u0430\u043C\u0435\u0442\u043E\u043A.").addToggle(t=>t.setValue(this.plugin.settings.autoRefreshOnMetadataChange).onChange(async s=>{this.plugin.settings.autoRefreshOnMetadataChange=s,await this.plugin.saveSettings()}))}},I=class extends h.Plugin{constructor(){super(...arguments);this.activeRenderers=new Set}async onload(){this.settings=Object.assign({},K,await this.loadData()),this.addSettingTab(new P(this.app,this)),this.registerMarkdownCodeBlockProcessor("my-hub",(t,s,a)=>{let c=new M(s,this,t,a);a.addChild(c)});let n=["home","diary","health","study","3d","english"];for(let t of n)this.registerMarkdownCodeBlockProcessor(`my-${t}`,(s,a,c)=>{let l=s.trim(),m=l?`module: ${t}
+return renderHub();`};var K={scriptsFolder:"",autoRefreshOnMetadataChange:!0,refreshDebounceMs:600},V={home:["home.js","Scripts/home.js"],diary:["diary.js","Scripts/diary.js"],health:["health.js","Scripts/health.js"],study:["study.js","Scripts/study.js"],"3d":["3d.js","3D.js","Scripts/3d.js"],english:["english_2.js","english2.js","english.js","Scripts/english.js"]},M=class extends h.MarkdownRenderChild{constructor(n,t,s,a){super(n);this.refreshTimer=null;this.isRendering=!1;this.pendingRerender=!1;this.plugin=t,this.source=s,this.ctx=a}onload(){this.plugin.activeRenderers.add(this),this.renderBlock(),this.plugin.settings.autoRefreshOnMetadataChange&&this.registerEvent(this.plugin.app.metadataCache.on("changed",n=>{this.scheduleSmartRefresh(n.path)}))}onunload(){this.plugin.activeRenderers.delete(this),this.refreshTimer!==null&&(window.clearTimeout(this.refreshTimer),this.refreshTimer=null)}scheduleSmartRefresh(n){this.refreshTimer!==null&&window.clearTimeout(this.refreshTimer),this.refreshTimer=window.setTimeout(()=>{if(this.refreshTimer=null,!this.containerEl.isConnected)return;let t=document.activeElement;t&&this.containerEl.contains(t)&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT")||document.querySelector(".modal-container")||document.querySelector(".d3n-ref-overlay")||this.renderBlock()},this.plugin.settings.refreshDebounceMs)}async renderBlock(){var n;if(this.isRendering){this.pendingRerender=!0;return}this.isRendering=!0;try{let t=C(this.source),s=await this.plugin.resolveModuleScriptCode(t.module);if(!s){this.containerEl.empty(),this.containerEl.createDiv({cls:"dh-panel"}).setText(`\u041C\u043E\u0434\u0443\u043B\u044C "${t.module}" \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D. \u0417\u0430\u043F\u0443\u0441\u0442\u0438 npm run import \u043F\u0440\u0438 \u0441\u0431\u043E\u0440\u043A\u0435 \u0438\u043B\u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u044C \u043F\u0430\u043F\u043A\u0443 \u0441\u043A\u0440\u0438\u043F\u0442\u043E\u0432 \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445.`);return}let a=this.containerEl.offsetHeight;a>40&&(this.containerEl.style.minHeight=`${a}px`),this.containerEl.empty(),this.containerEl.addClass("dashboard-home","my-hub-native-container");let c=B(this.plugin.app,this.containerEl,this.ctx,this);await L(s,this.plugin.app,c,{section:t.section}),this.containerEl.style.minHeight=""}catch(t){this.containerEl.style.minHeight="";let s=t instanceof Error?(n=t.stack)!=null?n:t.message:String(t);this.containerEl.createDiv({text:`\u041E\u0448\u0438\u0431\u043A\u0430 \u043C\u043E\u0434\u0443\u043B\u044F \u0434\u0430\u0448\u0431\u043E\u0440\u0434\u0430: ${s}`,attr:{style:"padding: 12px; color: #d85b57; background: rgba(216,91,87,0.12); border: 1px solid #d85b57; border-radius: 8px; white-space: pre-wrap; font-family: monospace; font-size: 0.8rem;"}})}finally{this.isRendering=!1,this.pendingRerender&&(this.pendingRerender=!1,this.renderBlock())}}},I=class extends h.PluginSettingTab{constructor(n,t){super(n,t);this.plugin=t}display(){let{containerEl:n}=this;n.empty(),n.createEl("h3",{text:"\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 My Dashboard Hubs"}),new h.Setting(n).setName("\u041F\u0430\u043F\u043A\u0430 \u0441\u043A\u0440\u0438\u043F\u0442\u043E\u0432 (\u043E\u043F\u0446\u0438\u043E\u043D\u0430\u043B\u044C\u043D\u043E)").setDesc("\u041F\u0443\u0442\u044C \u043A \u043F\u0430\u043F\u043A\u0435 \u0432 \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u0441\u043E \u0441\u043A\u0440\u0438\u043F\u0442\u0430\u043C\u0438 .js (\u0434\u043B\u044F \u0440\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u043A\u0438 \u0431\u0435\u0437 \u043F\u0435\u0440\u0435\u0441\u0431\u043E\u0440\u043A\u0438).").addText(t=>t.setPlaceholder("Raw Scripts").setValue(this.plugin.settings.scriptsFolder).onChange(async s=>{this.plugin.settings.scriptsFolder=s.trim(),await this.plugin.saveSettings()})),new h.Setting(n).setName("\u0410\u0432\u0442\u043E\u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u043F\u0440\u0438 \u0441\u043C\u0435\u043D\u0435 \u043C\u0435\u0442\u0430\u0434\u0430\u043D\u043D\u044B\u0445").setDesc("\u041F\u0435\u0440\u0435\u0440\u0438\u0441\u043E\u0432\u044B\u0432\u0430\u0442\u044C \u0434\u0430\u0448\u0431\u043E\u0440\u0434\u044B \u043F\u0440\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0438 \u0437\u0430\u043C\u0435\u0442\u043E\u043A.").addToggle(t=>t.setValue(this.plugin.settings.autoRefreshOnMetadataChange).onChange(async s=>{this.plugin.settings.autoRefreshOnMetadataChange=s,await this.plugin.saveSettings()}))}},P=class extends h.Plugin{constructor(){super(...arguments);this.activeRenderers=new Set}async onload(){this.settings=Object.assign({},K,await this.loadData()),this.addSettingTab(new I(this.app,this)),this.registerMarkdownCodeBlockProcessor("my-hub",(t,s,a)=>{let c=new M(s,this,t,a);a.addChild(c)});let n=["home","diary","health","study","3d","english"];for(let t of n)this.registerMarkdownCodeBlockProcessor(`my-${t}`,(s,a,c)=>{let l=s.trim(),m=l?`module: ${t}
 ${l}`:`module: ${t}`,p=new M(a,this,m,c);c.addChild(p)});this.addCommand({id:"refresh-active-hubs",name:"\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0435 \u0434\u0430\u0448\u0431\u043E\u0440\u0434\u044B",callback:()=>{for(let t of this.activeRenderers)t.renderBlock();new h.Notice("\u0414\u0430\u0448\u0431\u043E\u0440\u0434\u044B \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u044B")}})}async resolveModuleScriptCode(n){var l;let t=n.toLowerCase().trim(),s=A[t];if(s&&s.length>10)return s;let a=this.settings.scriptsFolder.replace(/^\/+|\/+$/g,""),c=[...a?[`${a}/${t}.js`]:[],...(l=V[t])!=null?l:[`${t}.js`]];for(let m of c){let p=this.app.vault.getAbstractFileByPath(m);if(p instanceof h.TFile)try{return await this.app.vault.cachedRead(p)}catch(r){}}return null}async saveSettings(){await this.saveData(this.settings)}};
