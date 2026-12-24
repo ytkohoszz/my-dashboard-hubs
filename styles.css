@@ -5432,3 +5432,51 @@
 :is(body.is-mobile, body.is-tablet) .dashboard-home .dh-english-hub button.dhe-step-btn { width: 32px; height: 32px; }
 @media (max-width: 820px) { .dashboard-home .dh-english-hub .dhe-overview-grid { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .dashboard-home .dh-english-hub .dhe-panel { padding: 13px 14px; } .dashboard-home .dh-english-hub .dhe-quotes-grid, .dashboard-home .dh-english-hub .dhe-books-grid { grid-template-columns: 1fr; } .dashboard-home .dh-english-hub .dhe-chart-stage { padding: 12px 10px 10px; } }
+
+/* === Vault Health & Sync Guard Modal (Velocity 2.1.0) === */
+.modal.eco-health-modal-shell { width: min(740px, calc(100vw - 28px)); max-width: 740px; }
+.eco-health-modal { display: flex; flex-direction: column; gap: 14px; color: var(--text-normal); font-family: var(--font-interface, inherit); }
+.eco-health-modal *, .eco-health-modal *::before, .eco-health-modal *::after { box-sizing: border-box; }
+.eco-health-ico { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; line-height: 0; }
+.eco-health-ico svg { width: 15px; height: 15px; }
+.eco-health-loading { padding: 24px 16px; text-align: center; color: var(--text-muted); font-size: 0.86rem; }
+.eco-health-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border-radius: calc(var(--radius-ml, 14px) + 2px); background: var(--trans-faint-05, var(--background-secondary)); box-shadow: 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)); }
+.eco-health-title-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.eco-health-badge { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 3px 9px; border-radius: 8px; font-size: 0.74rem; font-weight: var(--font-semibold, 600); }
+.eco-health-badge.is-ok { color: var(--color-green, #4aab80); background: color-mix(in oklab, var(--color-green, #4aab80) 14%, transparent); }
+.eco-health-badge.is-warn { color: var(--color-orange, #e5a158); background: color-mix(in oklab, var(--color-orange, #e5a158) 16%, transparent); }
+.eco-health-title { font-size: 1.02rem; font-weight: var(--font-semibold, 600); color: var(--color-base-100, var(--text-normal)); letter-spacing: -0.01em; }
+.eco-health-sub { font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.eco-health-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.eco-health-btn { appearance: none; height: 34px; padding: 0 13px; border: none; border-radius: var(--input-radius, 8px); background: var(--background-primary); color: var(--text-normal); box-shadow: 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)); font-size: 0.79rem; font-weight: var(--font-semi-medium, 500); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
+.eco-health-btn:hover { background: var(--background-modifier-hover); }
+.eco-health-btn.is-primary { background: var(--interactive-accent); color: var(--text-on-accent); font-weight: var(--font-semibold, 600); box-shadow: var(--shadow-button, none); }
+.eco-health-btn.is-primary:hover { filter: brightness(1.06); }
+.eco-health-section { display: flex; flex-direction: column; gap: 8px; }
+.eco-health-sec-title { display: inline-flex; align-items: center; gap: 7px; font-size: 0.82rem; font-weight: var(--font-semibold, 600); color: var(--text-muted); }
+.eco-health-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 9px; }
+.eco-health-card { padding: 11px 13px; border-radius: var(--radius-m, 12px); background: var(--background-primary); box-shadow: 0 0 0 0.5px var(--trans-faint-22, var(--background-modifier-border)); display: flex; flex-direction: column; gap: 4px; }
+.eco-health-card.is-corrupted { box-shadow: 0 0 0 1.2px var(--color-red, #d85b57); }
+.eco-health-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.eco-health-card-name { font-size: 0.83rem; font-weight: var(--font-semibold, 600); color: var(--color-base-100, var(--text-normal)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eco-health-state { display: inline-flex; align-items: center; gap: 4px; font-size: 0.71rem; font-weight: var(--font-semi-medium, 500); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.eco-health-state.is-healthy { color: var(--color-green, #4aab80); }
+.eco-health-state.is-missing { color: var(--text-faint); }
+.eco-health-state.is-corrupted { color: var(--color-red, #d85b57); }
+.eco-health-card-path { font-size: 0.71rem; font-family: var(--font-monospace); color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eco-health-card-meta { font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.eco-health-card-err { margin-top: 3px; font-size: 0.72rem; color: var(--color-red, #d85b57); line-height: 1.35; }
+.eco-health-card-bak { font-size: 0.7rem; font-family: var(--font-monospace); color: var(--text-muted); word-break: break-all; }
+.eco-health-ok-row { display: flex; align-items: center; gap: 8px; padding: 10px 13px; border-radius: var(--radius-sm, 10px); background: var(--background-primary); box-shadow: 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)); font-size: 0.79rem; color: var(--text-muted); }
+.eco-health-ok-row .eco-health-ico { color: var(--color-green, #4aab80); }
+.eco-health-dup-list { display: flex; flex-direction: column; gap: 6px; }
+.eco-health-dup-row { padding: 10px 12px; border-radius: var(--radius-sm, 10px); background: var(--background-primary); box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-orange, #e5a158) 50%, transparent); display: flex; flex-direction: column; gap: 6px; }
+.eco-health-dup-date { font-size: 0.8rem; font-weight: var(--font-semibold, 600); color: var(--color-orange, #e5a158); font-variant-numeric: tabular-nums; }
+.eco-health-dup-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.eco-health-link-btn { appearance: none; height: 28px; padding: 0 10px; border: none; border-radius: 6px; background: var(--trans-faint-08, var(--background-secondary)); color: var(--text-normal); font-size: 0.74rem; font-family: var(--font-monospace); cursor: pointer; }
+.eco-health-link-btn:hover { background: var(--interactive-accent); color: var(--text-on-accent); }
+.eco-health-log-box { padding: 10px 12px; border-radius: var(--radius-sm, 10px); background: var(--background-primary); box-shadow: 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)); display: flex; flex-direction: column; gap: 4px; max-height: 150px; overflow-y: auto; }
+.eco-health-log-line { font-size: 0.73rem; font-family: var(--font-monospace); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.eco-health-log-line.is-faint { color: var(--text-faint); }
+:is(body.is-mobile, body.is-tablet) .eco-health-btn { height: 40px; padding: 0 15px; }
+:is(body.is-mobile, body.is-tablet) .eco-health-link-btn { height: 36px; padding: 0 12px; }
