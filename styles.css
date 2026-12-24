@@ -85,7 +85,16 @@
     }
     @media (max-width: 980px) {
       .dashboard-home .dh-home-hub .dhm-hubs-grid {
-        grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+        gap: 6px;
+      }
+      .dashboard-home .dh-home-hub button.dhm-hub-card {
+        padding: 8px 9px !important;
+        gap: 7px !important;
+      }
+    }
+    @media (max-width: 680px) {
+      .dashboard-home .dh-home-hub .dhm-hubs-grid {
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       }
     }
     .dashboard-home .dh-home-hub button.dhm-hub-card {
@@ -1344,18 +1353,25 @@
     /* Minimalist Entertainment Row-Tile (my-media-hub) */
     .dashboard-home .dh-home-hub .dhm-media-strip {
       display: flex;
+      flex-direction: row;
       align-items: center;
       justify-content: space-between;
       gap: 10px 14px;
-      padding: 10px 16px;
+      padding: 11px 17px;
       border-radius: calc(var(--radius-ml, 14px) + 2px);
       background: var(--trans-faint-05, var(--background-secondary));
-      box-shadow: 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border));
+      box-shadow:
+        var(--glass-base-m, none),
+        0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)),
+        var(--shadow-setting-items, 0 4px 12px rgba(0, 0, 0, 0.08));
       -electron-corner-smoothing: var(--corner-smoothing, 60%);
       transition: box-shadow 150ms var(--dhm-ease), background-color 150ms var(--dhm-ease);
     }
     .dashboard-home .dh-home-hub .dhm-media-strip:hover {
-      box-shadow: 0 0 0 0.5px var(--trans-faint-35, var(--background-modifier-border));
+      box-shadow:
+        var(--glass-base, var(--glass-base-m, none)),
+        0 0 0 1px var(--trans-faint-35, var(--background-modifier-border)),
+        var(--shadow-setting-items, 0 4px 12px rgba(0, 0, 0, 0.08));
     }
     .dashboard-home .dh-home-hub button.dhm-media-open {
       appearance: none !important;
@@ -5450,17 +5466,22 @@
 
 /* 1. Persistent Velocity Space Bar (diary, study, health, english, 3d) */
 .eco-space-bar {
+  container-type: inline-size;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 7px 10px;
+  gap: 6px;
+  flex-wrap: nowrap !important;
+  padding: 6px 8px;
   margin: 0 0 12px 0;
-  border-radius: var(--radius-m, 12px);
+  max-width: 100%;
+  border-radius: calc(var(--radius-ml, 14px) + 2px);
   -electron-corner-smoothing: var(--corner-smoothing, 60%);
-  background: var(--background-primary);
-  box-shadow: 0 0 0 0.5px var(--trans-faint-22, var(--background-modifier-border));
+  background: var(--trans-faint-05, var(--background-secondary));
+  box-shadow:
+    var(--glass-base-m, none),
+    0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border)),
+    var(--shadow-setting-items, 0 4px 12px rgba(0, 0, 0, 0.08));
   font-family: var(--font-interface, inherit);
 }
 .eco-space-bar *,
@@ -5468,59 +5489,93 @@
 .eco-space-bar *::after {
   box-sizing: border-box;
 }
-.eco-space-nav,
+.eco-space-nav {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: nowrap !important;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+.eco-space-nav::-webkit-scrollbar {
+  display: none;
+}
 .eco-space-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
+  gap: 3px;
+  flex-wrap: nowrap !important;
+  flex: 0 0 auto;
+  padding-left: 6px;
+  border-left: 1px solid var(--trans-faint-18, var(--background-modifier-border));
 }
 .eco-space-sep {
   width: 1px;
   height: 16px;
-  margin: 0 3px;
+  margin: 0 2px;
   background: var(--trans-faint-20, var(--background-modifier-border));
   flex-shrink: 0;
 }
-.eco-space-btn {
-  appearance: none;
-  height: 29px;
-  padding: 0 9px;
-  border: none;
-  border-radius: var(--input-radius, 8px);
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 0.77rem;
-  font-weight: var(--font-semi-medium, 500);
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  cursor: pointer;
-  white-space: nowrap;
+.eco-space-bar button.eco-space-btn {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  flex: 0 0 auto !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  margin: 0 !important;
+  padding: 0 9px !important;
+  border: none !important;
+  outline: none !important;
+  border-radius: var(--input-radius, 8px) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-muted) !important;
+  font-size: 0.77rem !important;
+  font-weight: var(--font-semi-medium, 500) !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
   touch-action: manipulation;
-  transition: background 120ms ease, color 120ms ease;
+  transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
 }
-.eco-space-btn:hover {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
+.eco-space-bar button.eco-space-btn:hover {
+  background: var(--background-modifier-hover) !important;
+  color: var(--text-normal) !important;
 }
-.eco-space-btn.is-active {
-  background: var(--color-accent-4, color-mix(in oklab, var(--interactive-accent) 16%, transparent));
-  color: var(--color-accent-1, var(--interactive-accent));
-  font-weight: var(--font-semibold, 600);
+.eco-space-bar button.eco-space-btn:focus-visible {
+  box-shadow: 0 0 0 2px var(--interactive-accent) !important;
 }
-.eco-space-btn.is-home {
-  background: var(--trans-faint-06, var(--background-secondary));
-  color: var(--text-normal);
-  box-shadow: 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border));
+.eco-space-bar button.eco-space-btn.is-active {
+  background: var(--color-accent-4, color-mix(in oklab, var(--interactive-accent) 16%, transparent)) !important;
+  color: var(--color-accent-1, var(--interactive-accent)) !important;
+  font-weight: var(--font-semibold, 600) !important;
+  box-shadow: inset 0 0 0 0.5px color-mix(in oklab, var(--interactive-accent) 36%, transparent) !important;
 }
-.eco-space-btn.is-home:hover {
-  background: var(--background-modifier-hover);
+.eco-space-bar button.eco-space-btn.is-home {
+  background: var(--background-primary) !important;
+  color: var(--text-normal) !important;
+  box-shadow: 0 0 0 0.5px var(--trans-faint-22, var(--background-modifier-border)) !important;
 }
-.eco-space-btn.is-icon-only {
-  width: 29px;
-  padding: 0;
-  justify-content: center;
+.eco-space-bar button.eco-space-btn.is-home:hover {
+  background: var(--background-modifier-hover) !important;
+}
+.eco-space-bar button.eco-space-btn.is-icon-only {
+  width: 30px !important;
+  padding: 0 !important;
+}
+.eco-space-label,
+.eco-space-launcher-label {
+  white-space: nowrap;
+  line-height: 1.1;
 }
 .eco-space-ico {
   display: inline-flex;
@@ -5533,14 +5588,94 @@
   width: 14px;
   height: 14px;
 }
-:is(body.is-mobile, body.is-tablet) .eco-space-btn {
-  height: 38px;
-  padding: 0 12px;
-  font-size: 0.81rem;
+
+/* iPad / Tablet & Compact Container Single-Row Fit */
+:is(body.is-mobile, body.is-tablet) .eco-space-bar {
+  padding: 5px 7px;
+  gap: 5px;
 }
-:is(body.is-mobile, body.is-tablet) .eco-space-btn.is-icon-only {
-  width: 38px;
-  padding: 0;
+:is(body.is-mobile, body.is-tablet) .eco-space-nav,
+:is(body.is-mobile, body.is-tablet) .eco-space-actions {
+  gap: 2px;
+}
+:is(body.is-mobile, body.is-tablet) .eco-space-bar button.eco-space-btn {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 8px !important;
+  gap: 4px !important;
+  font-size: 0.76rem !important;
+}
+:is(body.is-mobile, body.is-tablet) .eco-space-bar button.eco-space-btn.is-icon-only,
+:is(body.is-mobile, body.is-tablet) .eco-space-bar button.eco-space-btn.is-launcher-btn {
+  width: 34px !important;
+  padding: 0 !important;
+}
+:is(body.is-mobile, body.is-tablet) .eco-space-launcher-label {
+  display: none !important;
+}
+:is(body.is-mobile, body.is-tablet) .eco-space-ico svg {
+  width: 13.5px;
+  height: 13.5px;
+}
+
+@container (max-width: 1020px) {
+  .eco-space-launcher-label {
+    display: none !important;
+  }
+  .eco-space-bar button.eco-space-btn.is-launcher-btn {
+    width: 32px !important;
+    padding: 0 !important;
+  }
+}
+@container (max-width: 900px) {
+  .eco-space-nav,
+  .eco-space-actions {
+    gap: 2px;
+  }
+  .eco-space-nav button.eco-space-btn:not(.is-home) .eco-space-ico {
+    display: none !important;
+  }
+  .eco-space-bar button.eco-space-btn:not(.is-icon-only):not(.is-launcher-btn) {
+    padding: 0 7.5px !important;
+    gap: 4px !important;
+    font-size: 0.75rem !important;
+  }
+  .eco-space-bar button.eco-space-btn.is-icon-only,
+  .eco-space-bar button.eco-space-btn.is-launcher-btn {
+    width: 32px !important;
+    padding: 0 !important;
+  }
+  .eco-space-ico svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+@container (max-width: 780px) {
+  .eco-space-bar button.eco-space-btn:not(.is-icon-only):not(.is-launcher-btn) {
+    padding: 0 6px !important;
+    font-size: 0.735rem !important;
+  }
+  .eco-space-bar button.eco-space-btn.is-icon-only,
+  .eco-space-bar button.eco-space-btn.is-launcher-btn {
+    width: 30px !important;
+  }
+}
+@container (max-width: 650px) {
+  .eco-space-bar button.eco-space-btn.is-quick-btn {
+    display: none !important;
+  }
+  .eco-space-actions {
+    padding-left: 4px;
+  }
+}
+@media (max-width: 1060px) {
+  .eco-space-launcher-label {
+    display: none !important;
+  }
+  .eco-space-bar button.eco-space-btn.is-launcher-btn {
+    width: 34px !important;
+    padding: 0 !important;
+  }
 }
 
 /* 2. Enriched Home Media Strip elements */
@@ -5698,13 +5833,30 @@
 
 /* 4. Velocity Launcher Modal (Ctrl/Cmd + Shift + K) */
 .modal.eco-launcher-modal-shell {
-  width: min(580px, calc(100vw - 24px));
-  max-width: 580px;
+  width: min(560px, calc(100vw - 24px)) !important;
+  max-width: 560px !important;
+  padding: 12px !important;
+  border-radius: calc(var(--radius-ml, 14px) + 4px) !important;
+  -electron-corner-smoothing: var(--corner-smoothing, 60%);
+  background: var(--background-primary) !important;
+  box-shadow:
+    var(--glass-base-m, none),
+    0 0 0 0.5px var(--trans-faint-28, var(--background-modifier-border)),
+    0 24px 64px rgba(0, 0, 0, 0.48) !important;
+}
+.modal.eco-launcher-modal-shell .modal-close-button {
+  display: none !important;
+}
+.modal.eco-launcher-modal-shell .modal-content {
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
 }
 .eco-launcher {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  width: 100%;
   color: var(--text-normal);
   font-family: var(--font-interface, inherit);
 }
@@ -5716,85 +5868,183 @@
 .eco-launcher-search-box {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 0 12px;
-  height: 40px;
+  gap: 10px;
+  padding: 0 10px 0 13px;
+  height: 42px;
+  flex: 0 0 42px;
   border-radius: var(--radius-m, 12px);
-  background: var(--background-primary);
+  background: var(--trans-faint-05, var(--background-secondary));
   box-shadow: 0 0 0 0.5px var(--trans-faint-28, var(--background-modifier-border));
+  transition: box-shadow 140ms ease, background-color 140ms ease;
 }
 .eco-launcher-search-box:focus-within {
+  background: var(--background-primary);
   box-shadow: 0 0 0 1.5px var(--interactive-accent);
 }
-.eco-launcher-input {
-  flex: 1;
-  width: 100%;
-  border: none !important;
-  outline: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  font-size: 0.88rem;
-  color: var(--text-normal);
-}
-.eco-launcher-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: min(62vh, 440px);
-  overflow-y: auto;
-  padding-right: 2px;
-}
-.eco-launcher-group-label {
-  padding: 6px 8px 2px;
-  font-size: 0.71rem;
-  font-weight: var(--font-semibold, 600);
-  color: var(--text-faint);
-  letter-spacing: 0.02em;
-}
-.eco-launcher-item {
-  appearance: none;
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 11px;
-  border: none;
-  border-radius: var(--radius-sm, 10px);
-  background: transparent;
-  color: var(--text-normal);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  cursor: pointer;
-  text-align: left;
-  touch-action: manipulation;
-}
-.eco-launcher-item:hover,
-.eco-launcher-item.is-selected {
-  background: var(--background-modifier-hover);
-}
-.eco-launcher-item.is-current-space {
-  box-shadow: inset 0 0 0 0.5px var(--interactive-accent);
-}
-.eco-launcher-item-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  flex: 1;
-}
-.eco-launcher-item-ico {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: var(--trans-faint-08, var(--background-secondary));
-  color: var(--text-muted);
+.eco-launcher-search-ico {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  color: var(--text-muted);
+  line-height: 0;
 }
-.eco-launcher-item.is-selected .eco-launcher-item-ico {
-  color: var(--interactive-accent);
+.eco-launcher-search-ico svg {
+  width: 15px;
+  height: 15px;
+}
+.eco-launcher input.eco-launcher-input {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 0.88rem !important;
+  line-height: 1.3 !important;
+  color: var(--text-normal) !important;
+}
+.eco-launcher button.eco-launcher-esc-btn {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  flex: 0 0 auto !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  margin: 0 !important;
+  padding: 0 8px !important;
+  border: none !important;
+  outline: none !important;
+  border-radius: 6px !important;
+  background: var(--background-primary) !important;
+  box-shadow: 0 0 0 0.5px var(--trans-faint-24, var(--background-modifier-border)) !important;
+  color: var(--text-faint) !important;
+  font-family: var(--font-monospace) !important;
+  font-size: 0.7rem !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+}
+.eco-launcher button.eco-launcher-esc-btn:hover {
+  color: var(--text-normal) !important;
+  background: var(--background-modifier-hover) !important;
+}
+.eco-launcher-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: min(62vh, 456px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2px 4px 2px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--trans-faint-25, var(--background-modifier-border)) transparent;
+}
+.eco-launcher-list::-webkit-scrollbar {
+  width: 6px;
+}
+.eco-launcher-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.eco-launcher-list::-webkit-scrollbar-thumb {
+  background: var(--trans-faint-25, var(--background-modifier-border));
+  border-radius: 999px;
+}
+.eco-launcher-empty {
+  padding: 22px 12px;
+  text-align: center;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+.eco-launcher-group-label {
+  flex: 0 0 auto !important;
+  padding: 8px 10px 4px;
+  font-size: 0.72rem;
+  font-weight: var(--font-semibold, 600);
+  line-height: 1.25;
+  color: var(--text-faint);
+  letter-spacing: 0.01em;
+}
+.eco-launcher-group-label:first-child {
+  padding-top: 3px;
+}
+.eco-launcher button.eco-launcher-item,
+.modal.eco-launcher-modal-shell .eco-launcher button.eco-launcher-item {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 52px !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 8px 12px !important;
+  border: none !important;
+  outline: none !important;
+  border-radius: var(--radius-sm, 10px) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-normal) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  line-height: 1.3 !important;
+  cursor: pointer !important;
+  text-align: left !important;
+  touch-action: manipulation;
+  transition: background-color 110ms ease, box-shadow 110ms ease;
+}
+.eco-launcher button.eco-launcher-item:hover,
+.eco-launcher button.eco-launcher-item.is-selected,
+.modal.eco-launcher-modal-shell .eco-launcher button.eco-launcher-item:hover,
+.modal.eco-launcher-modal-shell .eco-launcher button.eco-launcher-item.is-selected {
+  background: var(--trans-faint-08, var(--background-modifier-hover)) !important;
+  box-shadow: 0 0 0 0.5px var(--trans-faint-22, var(--background-modifier-border)) !important;
+}
+.eco-launcher button.eco-launcher-item.is-current-space,
+.modal.eco-launcher-modal-shell .eco-launcher button.eco-launcher-item.is-current-space {
+  background: color-mix(in oklab, var(--interactive-accent) 10%, transparent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--interactive-accent) 42%, transparent) !important;
+}
+.eco-launcher button.eco-launcher-item.is-current-space.is-selected,
+.modal.eco-launcher-modal-shell .eco-launcher button.eco-launcher-item.is-current-space.is-selected {
+  background: color-mix(in oklab, var(--interactive-accent) 15%, var(--background-modifier-hover)) !important;
+}
+.eco-launcher-item-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.eco-launcher-item-ico {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 9px;
+  background: var(--trans-faint-08, var(--background-secondary));
+  box-shadow: 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border));
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+.eco-launcher button.eco-launcher-item.is-selected .eco-launcher-item-ico,
+.eco-launcher button.eco-launcher-item:hover .eco-launcher-item-ico,
+.eco-launcher button.eco-launcher-item.is-current-space .eco-launcher-item-ico {
+  color: var(--color-accent-1, var(--interactive-accent));
+  background: color-mix(in oklab, var(--interactive-accent) 14%, var(--background-primary));
 }
 .eco-launcher-item-ico svg {
   width: 15px;
@@ -5803,11 +6053,14 @@
 .eco-launcher-item-text {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  justify-content: center;
+  gap: 2px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 .eco-launcher-item-title {
-  font-size: 0.84rem;
+  font-size: 0.85rem;
+  line-height: 1.26;
   font-weight: var(--font-semibold, 600);
   color: var(--color-base-100, var(--text-normal));
   white-space: nowrap;
@@ -5815,20 +6068,36 @@
   text-overflow: ellipsis;
 }
 .eco-launcher-item-sub {
-  font-size: 0.73rem;
+  font-size: 0.74rem;
+  line-height: 1.32;
+  font-weight: 400;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .eco-launcher-kbd {
-  font-size: 0.7rem;
-  font-family: var(--font-monospace);
+  flex: 0 0 auto;
+  font-size: 0.71rem;
+  line-height: 1;
+  font-weight: var(--font-semi-medium, 500);
   color: var(--text-faint);
-  padding: 2px 6px;
-  border-radius: 5px;
+  padding: 5px 8px;
+  border-radius: 6px;
   background: var(--trans-faint-07, var(--background-secondary));
-  flex-shrink: 0;
+  box-shadow: 0 0 0 0.5px var(--trans-faint-18, var(--background-modifier-border));
+  white-space: nowrap;
+}
+.eco-launcher-kbd.is-current-badge {
+  color: var(--color-accent-1, var(--interactive-accent));
+  background: color-mix(in oklab, var(--interactive-accent) 15%, transparent);
+  box-shadow: none;
+  font-weight: var(--font-semibold, 600);
+}
+:is(body.is-mobile, body.is-tablet) .eco-launcher button.eco-launcher-item,
+:is(body.is-mobile, body.is-tablet) .modal.eco-launcher-modal-shell .eco-launcher button.eco-launcher-item {
+  min-height: 54px !important;
+  padding: 9px 12px !important;
 }
 
 /* 5. Vault Health & Sync Guard Modal (Velocity 2.1.0) */
