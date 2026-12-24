@@ -4551,9 +4551,18 @@
       background: var(--background-modifier-hover) !important;
       color: var(--text-normal) !important;
     }
-    .dashboard-home .dh-study-hub button.dhs-act-ico.is-focus:hover {
+    .dashboard-home .dh-study-hub button.dhs-act-ico.is-focus:hover,
+    .dashboard-home .dh-study-hub button.dhs-act-ico.is-focus.is-running {
       background: var(--color-accent-4, var(--background-modifier-hover)) !important;
       color: var(--color-accent-1, var(--interactive-accent)) !important;
+    }
+    .dashboard-home .dh-study-hub button.dhs-act-ico.has-focus-time {
+      width: auto !important;
+      padding: 0 8px !important;
+      gap: 4px !important;
+      font-size: 0.72rem !important;
+      font-weight: var(--font-semi-medium, 500) !important;
+      font-variant-numeric: tabular-nums;
     }
 
     .dashboard-home .dh-study-hub .dhs-card-manage {
@@ -5089,6 +5098,10 @@
       height: 36px !important;
       min-height: 36px !important;
       color: var(--icon-color, var(--text-muted)) !important;
+    }
+    :is(body.is-mobile, body.is-tablet, .is-touch-preview) .dashboard-home .dh-study-hub button.dhs-act-ico.has-focus-time {
+      width: auto !important;
+      padding: 0 10px !important;
     }
     :is(body.is-mobile, body.is-tablet, .is-touch-preview) .dashboard-home .dh-study-hub button.dhs-tab-btn,
     :is(body.is-mobile, body.is-tablet, .is-touch-preview) .dashboard-home .dh-study-hub button.dhs-seg-btn,
