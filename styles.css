@@ -5433,7 +5433,392 @@
 @media (max-width: 820px) { .dashboard-home .dh-english-hub .dhe-overview-grid { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .dashboard-home .dh-english-hub .dhe-panel { padding: 13px 14px; } .dashboard-home .dh-english-hub .dhe-quotes-grid, .dashboard-home .dh-english-hub .dhe-books-grid { grid-template-columns: 1fr; } .dashboard-home .dh-english-hub .dhe-chart-stage { padding: 12px 10px 10px; } }
 
-/* === Vault Health & Sync Guard Modal (Velocity 2.1.0) === */
+/* === Ecosystem Chrome: Velocity Space Bar, Launcher & Vault Health (Velocity 2.1.0) === */
+
+/* 1. Persistent Velocity Space Bar (diary, study, health, english, 3d) */
+.eco-space-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  margin: 0 0 12px 0;
+  border-radius: var(--radius-m, 12px);
+  -electron-corner-smoothing: var(--corner-smoothing, 60%);
+  background: var(--background-primary);
+  box-shadow: 0 0 0 0.5px var(--trans-faint-22, var(--background-modifier-border));
+  font-family: var(--font-interface, inherit);
+}
+.eco-space-bar *,
+.eco-space-bar *::before,
+.eco-space-bar *::after {
+  box-sizing: border-box;
+}
+.eco-space-nav,
+.eco-space-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.eco-space-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--trans-faint-20, var(--background-modifier-border));
+  flex-shrink: 0;
+}
+.eco-space-btn {
+  appearance: none;
+  height: 29px;
+  padding: 0 9px;
+  border: none;
+  border-radius: var(--input-radius, 8px);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.77rem;
+  font-weight: var(--font-semi-medium, 500);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: background 120ms ease, color 120ms ease;
+}
+.eco-space-btn:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.eco-space-btn.is-active {
+  background: var(--color-accent-4, color-mix(in oklab, var(--interactive-accent) 16%, transparent));
+  color: var(--color-accent-1, var(--interactive-accent));
+  font-weight: var(--font-semibold, 600);
+}
+.eco-space-btn.is-home {
+  background: var(--trans-faint-06, var(--background-secondary));
+  color: var(--text-normal);
+  box-shadow: 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border));
+}
+.eco-space-btn.is-home:hover {
+  background: var(--background-modifier-hover);
+}
+.eco-space-btn.is-icon-only {
+  width: 29px;
+  padding: 0;
+  justify-content: center;
+}
+.eco-space-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 0;
+}
+.eco-space-ico svg {
+  width: 14px;
+  height: 14px;
+}
+:is(body.is-mobile, body.is-tablet) .eco-space-btn {
+  height: 38px;
+  padding: 0 12px;
+  font-size: 0.81rem;
+}
+:is(body.is-mobile, body.is-tablet) .eco-space-btn.is-icon-only {
+  width: 38px;
+  padding: 0;
+}
+
+/* 2. Enriched Home Media Strip elements */
+.dhm-media-thumbs {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+}
+.dhm-media-thumb {
+  width: 18px;
+  height: 25px;
+  border-radius: 3px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--background-primary);
+  margin-left: -4px;
+}
+.dhm-media-thumb:first-child {
+  margin-left: 0;
+}
+.dhm-media-resume-chip {
+  appearance: none;
+  height: 26px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 7px;
+  background: var(--trans-faint-08, var(--background-secondary));
+  color: var(--text-muted);
+  box-shadow: 0 0 0 0.5px var(--trans-faint-22, var(--background-modifier-border));
+  font-size: 0.74rem;
+  font-weight: var(--font-semi-medium, 500);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  max-width: 220px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dhm-media-resume-chip:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+:is(body.is-mobile, body.is-tablet) .dhm-media-resume-chip {
+  height: 36px;
+  padding: 0 11px;
+}
+
+/* 3. Diary Media Integration (3-month calendar indicator, popover row, period cultural strip) */
+.dh-diary-hub .dhc-media-mark {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--interactive-accent);
+  opacity: 0.85;
+  pointer-events: none;
+}
+.dhd-pop-media-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--trans-faint-16, var(--background-modifier-border));
+}
+.dhd-pop-media-item {
+  appearance: none;
+  width: 100%;
+  padding: 4px 7px;
+  border: none;
+  border-radius: 6px;
+  background: var(--trans-faint-06, var(--background-secondary));
+  color: var(--text-normal);
+  font-size: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+.dhd-pop-media-item:hover {
+  background: var(--background-modifier-hover);
+}
+.dhd-pop-media-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+.dhd-pop-media-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--font-semi-medium, 500);
+}
+.dhd-pop-media-rate {
+  color: var(--color-green, #4aab80);
+  font-weight: var(--font-semibold, 600);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.dh-diary-hub .dhp-media-strip {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm, 10px);
+  background: var(--trans-faint-05, var(--background-secondary));
+  box-shadow: 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.dh-diary-hub .dhp-media-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.dh-diary-hub .dhp-media-info strong {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold, 600);
+}
+.dh-diary-hub .dhp-media-link {
+  appearance: none;
+  height: 27px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 7px;
+  background: var(--background-primary);
+  color: var(--text-muted);
+  box-shadow: 0 0 0 0.5px var(--trans-faint-22, var(--background-modifier-border));
+  font-size: 0.74rem;
+  font-weight: var(--font-semi-medium, 500);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.dh-diary-hub .dhp-media-link:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+:is(body.is-mobile, body.is-tablet) .dh-diary-hub .dhp-media-link {
+  height: 36px;
+  padding: 0 12px;
+}
+
+/* 4. Velocity Launcher Modal (Ctrl/Cmd + Shift + K) */
+.modal.eco-launcher-modal-shell {
+  width: min(580px, calc(100vw - 24px));
+  max-width: 580px;
+}
+.eco-launcher {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--text-normal);
+  font-family: var(--font-interface, inherit);
+}
+.eco-launcher *,
+.eco-launcher *::before,
+.eco-launcher *::after {
+  box-sizing: border-box;
+}
+.eco-launcher-search-box {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  height: 40px;
+  border-radius: var(--radius-m, 12px);
+  background: var(--background-primary);
+  box-shadow: 0 0 0 0.5px var(--trans-faint-28, var(--background-modifier-border));
+}
+.eco-launcher-search-box:focus-within {
+  box-shadow: 0 0 0 1.5px var(--interactive-accent);
+}
+.eco-launcher-input {
+  flex: 1;
+  width: 100%;
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 0.88rem;
+  color: var(--text-normal);
+}
+.eco-launcher-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: min(62vh, 440px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.eco-launcher-group-label {
+  padding: 6px 8px 2px;
+  font-size: 0.71rem;
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-faint);
+  letter-spacing: 0.02em;
+}
+.eco-launcher-item {
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 11px;
+  border: none;
+  border-radius: var(--radius-sm, 10px);
+  background: transparent;
+  color: var(--text-normal);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+  touch-action: manipulation;
+}
+.eco-launcher-item:hover,
+.eco-launcher-item.is-selected {
+  background: var(--background-modifier-hover);
+}
+.eco-launcher-item.is-current-space {
+  box-shadow: inset 0 0 0 0.5px var(--interactive-accent);
+}
+.eco-launcher-item-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+.eco-launcher-item-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--trans-faint-08, var(--background-secondary));
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.eco-launcher-item.is-selected .eco-launcher-item-ico {
+  color: var(--interactive-accent);
+}
+.eco-launcher-item-ico svg {
+  width: 15px;
+  height: 15px;
+}
+.eco-launcher-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.eco-launcher-item-title {
+  font-size: 0.84rem;
+  font-weight: var(--font-semibold, 600);
+  color: var(--color-base-100, var(--text-normal));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eco-launcher-item-sub {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eco-launcher-kbd {
+  font-size: 0.7rem;
+  font-family: var(--font-monospace);
+  color: var(--text-faint);
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--trans-faint-07, var(--background-secondary));
+  flex-shrink: 0;
+}
+
+/* 5. Vault Health & Sync Guard Modal (Velocity 2.1.0) */
 .modal.eco-health-modal-shell { width: min(740px, calc(100vw - 28px)); max-width: 740px; }
 .eco-health-modal { display: flex; flex-direction: column; gap: 14px; color: var(--text-normal); font-family: var(--font-interface, inherit); }
 .eco-health-modal *, .eco-health-modal *::before, .eco-health-modal *::after { box-sizing: border-box; }
