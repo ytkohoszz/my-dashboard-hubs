@@ -5878,3 +5878,95 @@
 .eco-health-log-line.is-faint { color: var(--text-faint); }
 :is(body.is-mobile, body.is-tablet) .eco-health-btn { height: 40px; padding: 0 15px; }
 :is(body.is-mobile, body.is-tablet) .eco-health-link-btn { height: 36px; padding: 0 12px; }
+
+/* 6. Quiet Intelligence 2.0 (1-Line Significant Insight on Home & Health, p < 0.05) */
+.dashboard-home .dh-home-hub button.dhm-quiet-insight,
+.dashboard-home .dh-health-hub button.dhh-quiet-insight {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: auto;
+  min-height: 34px;
+  padding: 6px 11px;
+  border: none;
+  border-radius: var(--radius-sm, 10px);
+  -electron-corner-smoothing: var(--corner-smoothing, 60%);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: 0 0 0 0.5px var(--trans-faint-22, var(--background-modifier-border));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+  touch-action: manipulation;
+  transition: background 120ms ease, box-shadow 150ms ease;
+}
+.dashboard-home .dh-home-hub button.dhm-quiet-insight:hover,
+.dashboard-home .dh-health-hub button.dhh-quiet-insight:hover {
+  background: var(--background-modifier-hover);
+  box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--interactive-accent) 45%, var(--background-modifier-border));
+}
+.dashboard-home .dh-health-hub .dhh-quiet-insight-slot {
+  margin-top: 8px;
+}
+.dhm-quiet-insight-left,
+.dhh-quiet-insight-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+.dhm-quiet-insight-ico,
+.dhh-quiet-insight-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--interactive-accent);
+  flex-shrink: 0;
+  line-height: 0;
+}
+.dhm-quiet-insight-ico svg,
+.dhh-quiet-insight-ico svg {
+  width: 13px;
+  height: 13px;
+}
+.dhm-quiet-insight-kicker,
+.dhh-quiet-insight-kicker {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.dhm-quiet-insight-text,
+.dhh-quiet-insight-text {
+  min-width: 0;
+  font-size: 0.79rem;
+  font-weight: var(--font-normal, 400);
+  color: var(--text-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dhm-quiet-insight-meta,
+.dhh-quiet-insight-meta {
+  flex-shrink: 0;
+  font-size: 0.73rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+:is(body.is-mobile, body.is-tablet) .dashboard-home .dh-home-hub button.dhm-quiet-insight,
+:is(body.is-mobile, body.is-tablet) .dashboard-home .dh-health-hub button.dhh-quiet-insight {
+  min-height: 40px;
+  padding: 8px 12px;
+  flex-wrap: wrap;
+}
+:is(body.is-mobile, body.is-tablet) .dhm-quiet-insight-text,
+:is(body.is-mobile, body.is-tablet) .dhh-quiet-insight-text {
+  white-space: normal;
+}
