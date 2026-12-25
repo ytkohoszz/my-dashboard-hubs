@@ -163,7 +163,7 @@
     .dashboard-home .dh-home-hub .dhm-island {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
       padding: 15px 17px;
       border-radius: calc(var(--radius-ml, 14px) + 2px);
       background: var(--trans-faint-05, var(--background-secondary));
@@ -206,9 +206,10 @@
       flex-shrink: 0;
     }
     .dashboard-home .dh-home-hub .dhm-section-title {
-      font-size: 0.94rem;
+      font-size: 0.88rem;
       font-weight: var(--font-semibold, 600);
       letter-spacing: -0.01em;
+      line-height: 1.25;
       color: var(--color-base-100, var(--text-normal));
     }
     .dashboard-home .dh-home-hub .dhm-meta-dot {
@@ -981,9 +982,10 @@
     .dashboard-home .dh-home-hub .dhm-event-line {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 4px 10px;
-      border-radius: 9px;
+      gap: 12px;
+      min-height: 36px;
+      padding: 4px 12px;
+      border-radius: 10px;
       background: var(--background-primary);
       box-shadow: 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border));
     }
@@ -991,11 +993,12 @@
       box-shadow: 0 0 0 1.5px var(--interactive-accent);
     }
     .dashboard-home .dh-home-hub .dhm-event-label {
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       font-weight: var(--font-semi-medium, 500);
       color: var(--text-muted);
       white-space: nowrap;
       flex-shrink: 0;
+      min-width: 78px;
     }
     .dashboard-home .dh-home-hub input.dhm-event-input {
       flex: 1 1 auto;
@@ -1008,26 +1011,33 @@
       box-shadow: none !important;
       background: transparent !important;
       color: var(--text-normal) !important;
-      font-size: 0.83rem !important;
+      font-size: 0.82rem !important;
+      line-height: 1.35;
     }
     .dashboard-home .dh-home-hub .dhm-signals-row {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 10px;
-      padding: 2px 2px 0;
+      gap: 8px 16px;
+      min-height: 36px;
+      padding: 5px 12px;
+      border-radius: 10px;
+      background: var(--background-primary);
+      box-shadow: 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border));
       font-size: 0.78rem;
     }
     .dashboard-home .dh-home-hub .dhm-signal-group {
       display: inline-flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 6px 12px;
     }
     .dashboard-home .dh-home-hub .dhm-signal-kicker {
-      font-size: 0.74rem;
+      font-size: 0.75rem;
       font-weight: var(--font-semi-medium, 500);
-      color: var(--text-faint);
+      color: var(--text-muted);
+      min-width: 78px;
+      white-space: nowrap;
     }
     .dashboard-home .dh-home-hub button.dhm-deadline-link,
     .dashboard-home .dh-home-hub a.dhm-workout-link {
@@ -1040,11 +1050,12 @@
       flex-shrink: 1 !important;
       overflow: hidden;
       text-overflow: ellipsis;
-      padding: 0 8px !important;
-      border-radius: 6px !important;
-      background: var(--background-primary) !important;
-      box-shadow: 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)) !important;
-      font-size: 0.76rem;
+      padding: 0 9px !important;
+      border-radius: 7px !important;
+      background: var(--trans-faint-08, var(--background-secondary)) !important;
+      box-shadow: inset 0 0 0 0.5px var(--trans-faint-22, var(--background-modifier-border)) !important;
+      font-size: 0.77rem !important;
+      font-weight: var(--font-semi-medium, 500);
       color: var(--text-normal);
       text-decoration: none;
     }
@@ -1072,23 +1083,24 @@
       flex-direction: column;
       gap: 8px;
       margin-top: 2px;
-      padding-top: 9px;
-      border-top: 1px solid var(--trans-faint-15, var(--background-modifier-border));
+      padding-top: 10px;
+      border-top: 1px solid var(--trans-faint-18, var(--background-modifier-border));
     }
     .dashboard-home .dh-home-hub .dhm-plan-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      padding: 0 4px;
     }
     .dashboard-home .dh-home-hub button.dhm-plan-toggle {
-      height: 26px !important;
-      padding: 0 6px 0 2px !important;
-      border-radius: 6px !important;
+      height: 28px !important;
+      padding: 0 8px !important;
+      border-radius: 7px !important;
       color: var(--text-muted);
-      font-size: 0.78rem;
+      font-size: 0.79rem !important;
       font-weight: var(--font-semi-medium, 500);
-      gap: 6px !important;
+      gap: 7px !important;
     }
     .dashboard-home .dh-home-hub button.dhm-plan-toggle:hover {
       color: var(--text-normal);
@@ -1105,17 +1117,17 @@
       font-weight: 400;
     }
     .dashboard-home .dh-home-hub button.dhm-focus-trigger {
-      height: 26px !important;
+      height: 28px !important;
       max-width: 62%;
       min-width: 0;
       flex-shrink: 1 !important;
       overflow: hidden;
       text-overflow: ellipsis;
-      padding: 0 9px !important;
-      border-radius: 6px !important;
-      font-size: 0.76rem;
+      padding: 0 10px !important;
+      border-radius: 7px !important;
+      font-size: 0.77rem !important;
       color: var(--text-muted);
-      gap: 5px !important;
+      gap: 6px !important;
       font-variant-numeric: tabular-nums;
     }
     .dashboard-home .dh-home-hub button.dhm-focus-trigger > span:last-child {
@@ -1417,17 +1429,18 @@
       background: var(--color-accent-4, var(--background-modifier-active-hover));
     }
     .dashboard-home .dh-home-hub .dhm-media-title {
-      font-size: 0.85rem;
+      font-size: 0.88rem;
       font-weight: var(--font-semibold, 600);
       color: var(--color-base-100, var(--text-normal));
       letter-spacing: -0.01em;
+      line-height: 1.25;
       white-space: nowrap;
     }
     .dashboard-home .dh-home-hub button.dhm-media-open:hover .dhm-media-title {
       color: var(--color-accent-1, var(--interactive-accent));
     }
     .dashboard-home .dh-home-hub .dhm-media-meta {
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       color: var(--text-muted);
       font-variant-numeric: tabular-nums;
       overflow: hidden;
@@ -6151,31 +6164,33 @@
 /* 6. Quiet Intelligence 2.0 (1-Line Significant Insight on Home & Health, p < 0.05) */
 .dashboard-home .dh-home-hub button.dhm-quiet-insight,
 .dashboard-home .dh-health-hub button.dhh-quiet-insight {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 100%;
-  height: auto;
-  min-height: 34px;
-  padding: 6px 11px;
-  border: none;
-  border-radius: var(--radius-sm, 10px);
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 36px !important;
+  padding: 6px 12px !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 10px !important;
   -electron-corner-smoothing: var(--corner-smoothing, 60%);
-  background: var(--background-primary);
-  color: var(--text-normal);
-  box-shadow: 0 0 0 0.5px var(--trans-faint-22, var(--background-modifier-border));
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  background: var(--background-primary) !important;
+  color: var(--text-normal) !important;
+  box-shadow: 0 0 0 0.5px var(--trans-faint-20, var(--background-modifier-border)) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  white-space: normal !important;
   cursor: pointer;
   text-align: left;
   touch-action: manipulation;
-  transition: background 120ms ease, box-shadow 150ms ease;
+  transition: background-color 140ms ease, box-shadow 150ms ease;
 }
 .dashboard-home .dh-home-hub button.dhm-quiet-insight:hover,
 .dashboard-home .dh-health-hub button.dhh-quiet-insight:hover {
-  background: var(--background-modifier-hover);
-  box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--interactive-accent) 45%, var(--background-modifier-border));
+  background: var(--background-modifier-hover) !important;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--interactive-accent) 45%, var(--background-modifier-border)) !important;
 }
 .dashboard-home .dh-health-hub .dhh-quiet-insight-slot {
   margin-top: 8px;
@@ -6184,7 +6199,7 @@
 .dhh-quiet-insight-left {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   flex: 1 1 auto;
   overflow: hidden;
@@ -6207,14 +6222,15 @@
 .dhh-quiet-insight-kicker {
   flex-shrink: 0;
   font-size: 0.75rem;
-  font-weight: var(--font-semibold, 600);
+  font-weight: var(--font-semi-medium, 500);
   color: var(--text-muted);
   white-space: nowrap;
 }
 .dhm-quiet-insight-text,
 .dhh-quiet-insight-text {
   min-width: 0;
-  font-size: 0.79rem;
+  font-size: 0.81rem;
+  line-height: 1.35;
   font-weight: var(--font-normal, 400);
   color: var(--text-normal);
   white-space: nowrap;
@@ -6224,18 +6240,110 @@
 .dhm-quiet-insight-meta,
 .dhh-quiet-insight-meta {
   flex-shrink: 0;
-  font-size: 0.73rem;
+  font-size: 0.74rem;
   font-variant-numeric: tabular-nums;
-  color: var(--text-faint);
+  color: var(--text-muted);
   white-space: nowrap;
 }
 :is(body.is-mobile, body.is-tablet) .dashboard-home .dh-home-hub button.dhm-quiet-insight,
 :is(body.is-mobile, body.is-tablet) .dashboard-home .dh-health-hub button.dhh-quiet-insight {
-  min-height: 40px;
-  padding: 8px 12px;
-  flex-wrap: wrap;
+  min-height: 40px !important;
+  padding: 8px 12px !important;
+  flex-wrap: wrap !important;
 }
 :is(body.is-mobile, body.is-tablet) .dhm-quiet-insight-text,
 :is(body.is-mobile, body.is-tablet) .dhh-quiet-insight-text {
   white-space: normal;
+}
+
+/* 7. Embedded ValuesCompassWidget Typographic & Rhythm Harmonization on Главная */
+.dashboard-home .dh-home-hub .vc-root.vc-widget .vc-widget-island {
+  gap: 10px !important;
+  padding: 15px 17px !important;
+}
+.dashboard-home .dh-home-hub .vc-root.vc-widget .vc-widget-head {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--trans-faint-18, var(--background-modifier-border));
+}
+.dashboard-home .dh-home-hub .vc-root.vc-widget .vc-widget-head .vc-domain-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--background-primary);
+  box-shadow: 0 0 0 0.5px var(--trans-faint-25, var(--background-modifier-border));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.dashboard-home .dh-home-hub .vc-root.vc-widget .vc-widget-head .vc-domain-icon svg {
+  width: 14px;
+  height: 14px;
+}
+.dashboard-home .dh-home-hub .vc-root.vc-widget .vc-widget-title {
+  font-size: 0.88rem !important;
+  font-weight: var(--font-semibold, 600) !important;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+.dashboard-home .dh-home-hub .vc-root.vc-widget input.vc-input {
+  height: 34px !important;
+  padding: 0 12px !important;
+  border-radius: 9px !important;
+  font-size: 0.82rem !important;
+}
+.dashboard-home .dh-home-hub .vc-root.vc-widget button.vc-newstep-toggle,
+.dashboard-home .dh-home-hub .vc-root.vc-widget button.vc-quick-submit {
+  width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 !important;
+  border-radius: 9px !important;
+}
+.dashboard-home .dh-home-hub .vc-root.vc-widget .vc-widget-chips button.vc-chip {
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 10px !important;
+  border-radius: 8px !important;
+  font-size: 0.77rem !important;
+  font-weight: var(--font-semi-medium, 500) !important;
+  line-height: 1 !important;
+}
+.dashboard-home .dh-home-hub .vc-root.vc-widget .vc-widget-today-logs {
+  gap: 6px;
+  padding: 9px 2px 2px;
+  border-top: 1px solid var(--trans-faint-16, var(--background-modifier-border));
+}
+.dashboard-home .dh-home-hub .vc-root.vc-widget .vc-widget-log-line {
+  min-height: 24px;
+  gap: 9px;
+  font-size: 0.81rem;
+  line-height: 1.4;
+}
+.dashboard-home .dh-home-hub .vc-root.vc-widget .vc-widget-log-domain {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  padding-left: 12px;
+}
+.dashboard-home .dh-home-hub .vc-root.vc-widget .vc-widget-pulse-row {
+  padding: 9px 2px 0;
+  border-top: 1px solid var(--trans-faint-16, var(--background-modifier-border));
+}
+.dashboard-home .dh-home-hub .vc-root.vc-widget .vc-muted-meta {
+  font-size: 0.75rem !important;
+  color: var(--text-muted);
+}
+:is(body.is-mobile, body.is-tablet) .dashboard-home .dh-home-hub .vc-root.vc-widget input.vc-input {
+  height: 38px !important;
+}
+:is(body.is-mobile, body.is-tablet) .dashboard-home .dh-home-hub .vc-root.vc-widget button.vc-newstep-toggle,
+:is(body.is-mobile, body.is-tablet) .dashboard-home .dh-home-hub .vc-root.vc-widget button.vc-quick-submit {
+  width: 38px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+}
+:is(body.is-mobile, body.is-tablet) .dashboard-home .dh-home-hub .vc-root.vc-widget .vc-widget-chips button.vc-chip {
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 12px !important;
 }
