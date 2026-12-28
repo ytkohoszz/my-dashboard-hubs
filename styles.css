@@ -5549,8 +5549,7 @@ background: var(--background-modifier-hover) !important;
 width: 30px !important;
 padding: 0 !important;
 }
-.eco-space-label,
-.eco-space-launcher-label {
+.eco-space-label {
 white-space: nowrap;
 line-height: 1.1;
 }
@@ -5580,26 +5579,13 @@ padding: 0 8px !important;
 gap: 4px !important;
 font-size: 0.76rem !important;
 }
-:is(body.is-mobile, body.is-tablet) .eco-space-bar button.eco-space-btn.is-icon-only,
-:is(body.is-mobile, body.is-tablet) .eco-space-bar button.eco-space-btn.is-launcher-btn {
+:is(body.is-mobile, body.is-tablet) .eco-space-bar button.eco-space-btn.is-icon-only {
 width: 34px !important;
 padding: 0 !important;
-}
-:is(body.is-mobile, body.is-tablet) .eco-space-launcher-label {
-display: none !important;
 }
 :is(body.is-mobile, body.is-tablet) .eco-space-ico svg {
 width: 13.5px;
 height: 13.5px;
-}
-@container (max-width: 1020px) {
-.eco-space-launcher-label {
-display: none !important;
-}
-.eco-space-bar button.eco-space-btn.is-launcher-btn {
-width: 32px !important;
-padding: 0 !important;
-}
 }
 @container (max-width: 900px) {
 .eco-space-nav,
@@ -5609,13 +5595,12 @@ gap: 2px;
 .eco-space-nav button.eco-space-btn:not(.is-home) .eco-space-ico {
 display: none !important;
 }
-.eco-space-bar button.eco-space-btn:not(.is-icon-only):not(.is-launcher-btn) {
+.eco-space-bar button.eco-space-btn:not(.is-icon-only) {
 padding: 0 7.5px !important;
 gap: 4px !important;
 font-size: 0.75rem !important;
 }
-.eco-space-bar button.eco-space-btn.is-icon-only,
-.eco-space-bar button.eco-space-btn.is-launcher-btn {
+.eco-space-bar button.eco-space-btn.is-icon-only {
 width: 32px !important;
 padding: 0 !important;
 }
@@ -5625,30 +5610,21 @@ height: 13px;
 }
 }
 @container (max-width: 780px) {
-.eco-space-bar button.eco-space-btn:not(.is-icon-only):not(.is-launcher-btn) {
+.eco-space-bar button.eco-space-btn:not(.is-icon-only) {
 padding: 0 6px !important;
 font-size: 0.735rem !important;
 }
-.eco-space-bar button.eco-space-btn.is-icon-only,
-.eco-space-bar button.eco-space-btn.is-launcher-btn {
+.eco-space-bar button.eco-space-btn.is-icon-only {
 width: 30px !important;
 }
 }
 @container (max-width: 650px) {
-.eco-space-bar button.eco-space-btn.is-quick-btn {
-display: none !important;
-}
 .eco-space-actions {
 padding-left: 4px;
+gap: 2px;
 }
-}
-@media (max-width: 1060px) {
-.eco-space-launcher-label {
-display: none !important;
-}
-.eco-space-bar button.eco-space-btn.is-launcher-btn {
-width: 34px !important;
-padding: 0 !important;
+.eco-space-bar button.eco-space-btn.is-icon-only {
+width: 28px !important;
 }
 }
 .dh-diary-hub .dhc-media-mark {
