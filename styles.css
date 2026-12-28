@@ -6473,13 +6473,13 @@ background: var(--background-primary);
 flex: 0 0 auto;
 width: 100%;
 z-index: 20;
-padding: 16px var(--file-margins, 32px) 6px;
+padding: 14px 28px 8px;
 background: var(--background-primary);
 }
 .my-eco-shell-header-inner {
 width: 100%;
-max-width: 1140px;
-margin: 0 auto;
+max-width: none;
+margin: 0;
 }
 .my-eco-shell-header-inner .eco-space-bar {
 margin-bottom: 0;
@@ -6497,17 +6497,16 @@ width: 100%;
 height: 100%;
 overflow-y: auto;
 overflow-x: hidden;
-padding: 6px var(--file-margins, 32px) 48px;
+padding: 4px 28px 40px;
 -webkit-overflow-scrolling: touch;
-scrollbar-gutter: stable;
 }
 .my-eco-shell-pane.is-active {
 display: block;
 }
 .my-eco-shell-pane-inner {
 width: 100%;
-max-width: 1140px;
-margin: 0 auto;
+max-width: none;
+margin: 0;
 }
 .my-eco-shell-pane.is-media-pane {
 padding-top: 8px;
@@ -6518,6 +6517,7 @@ min-height: 100%;
 }
 .my-eco-shell-pane.is-media-pane .mmh-root {
 max-width: 1140px;
+margin: 0 auto;
 padding-top: 0;
 }
 .my-eco-shell-empty-state {
@@ -6532,10 +6532,10 @@ color: var(--text-muted);
 font-size: 0.9rem;
 }
 :is(body.is-mobile, body.is-tablet) .my-eco-shell-header {
-padding: 10px 16px 4px;
+padding: 10px 14px 6px;
 }
 :is(body.is-mobile, body.is-tablet) .my-eco-shell-pane {
-padding: 4px 16px max(48px, env(safe-area-inset-bottom, 24px));
+padding: 4px 14px max(48px, env(safe-area-inset-bottom, 24px));
 }
 body.is-phone .my-eco-shell-header {
 padding: 8px 10px 4px;
