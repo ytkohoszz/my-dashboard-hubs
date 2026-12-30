@@ -7999,3 +7999,360 @@ color: #66c0f4;
 .dashboard-home .dh-study-hub .dhs-added-note {
 color: #a4d007;
 }
+.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="health"]),
+.dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-health-hub) {
+background-color: #0e0e10 !important;
+background-image:
+radial-gradient(ellipse 75% 32% at 18% 0%, rgba(145, 71, 255, 0.15) 0%, rgba(145, 71, 255, 0.03) 50%, rgba(14, 14, 16, 0) 80%),
+radial-gradient(ellipse 50% 26% at 86% 6%, rgba(191, 148, 255, 0.08) 0%, rgba(14, 14, 16, 0) 72%),
+linear-gradient(180deg, #131317 0%, #0e0e10 220px, #0e0e10 100%) !important;
+background-repeat: no-repeat !important;
+background-size: 100% 100% !important;
+}
+.dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-health-hub) {
+padding: 14px 14px 18px;
+border-radius: 8px;
+}
+.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="health"]) > .my-eco-shell-header {
+background: transparent !important;
+}
+:is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="health"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-health-hub) > .my-hub-chrome-slot) .eco-space-bar {
+border-radius: 6px;
+background: #18181b !important;
+box-shadow:
+inset 0 1px 0 rgba(255, 255, 255, 0.04),
+0 0 0 1px #2b2b33,
+0 6px 20px rgba(0, 0, 0, 0.5) !important;
+font-family: "Roobert", "Inter", var(--font-interface, sans-serif);
+}
+:is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="health"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-health-hub) > .my-hub-chrome-slot) .eco-space-bar button.eco-space-btn {
+color: #adadb8 !important;
+font-weight: 600 !important;
+}
+body:not(.is-phone) :is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="health"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-health-hub) > .my-hub-chrome-slot) .eco-space-bar button.eco-space-btn {
+border-radius: 4px !important;
+}
+:is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="health"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-health-hub) > .my-hub-chrome-slot) .eco-space-bar button.eco-space-btn:hover {
+background: rgba(145, 71, 255, 0.12) !important;
+color: #efeff1 !important;
+}
+:is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="health"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-health-hub) > .my-hub-chrome-slot) .eco-space-bar button.eco-space-btn:focus-visible {
+box-shadow: 0 0 0 2px #9147ff !important;
+}
+:is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="health"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-health-hub) > .my-hub-chrome-slot) .eco-space-bar button.eco-space-btn.is-home:not(.is-active) {
+background: #26262c !important;
+color: #efeff1 !important;
+box-shadow: none !important;
+}
+:is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="health"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-health-hub) > .my-hub-chrome-slot) .eco-space-bar button.eco-space-btn.is-active {
+background: rgba(145, 71, 255, 0.16) !important;
+color: #bf94ff !important;
+font-weight: 700 !important;
+}
+body:not(.is-phone) :is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="health"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-health-hub) > .my-hub-chrome-slot) .eco-space-bar button.eco-space-btn.is-active {
+box-shadow: inset 0 -2.5px 0 #9147ff !important;
+}
+:is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="health"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-health-hub) > .my-hub-chrome-slot) .eco-space-actions {
+border-left-color: #2b2b33 !important;
+}
+:is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="health"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-health-hub) > .my-hub-chrome-slot) .eco-space-actions button.eco-space-btn.is-icon-only {
+background: #26262c !important;
+color: #efeff1 !important;
+}
+:is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="health"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-health-hub) > .my-hub-chrome-slot) .eco-space-actions button.eco-space-btn.is-icon-only:hover {
+background: #35353e !important;
+color: #bf94ff !important;
+}
+:is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="health"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-health-hub) > .my-hub-chrome-slot) .eco-space-sep {
+background: #2b2b33 !important;
+}
+.dashboard-home .dh-health-hub {
+color-scheme: dark;
+font-family: "Roobert", "Inter", var(--font-interface, -apple-system, BlinkMacSystemFont, sans-serif);
+--background-primary: #1f1f23;
+--background-secondary: #18181b;
+--background-modifier-hover: rgba(145, 71, 255, 0.14);
+--background-modifier-active-hover: rgba(145, 71, 255, 0.24);
+--background-modifier-border: #2c2c34;
+--interactive-accent: #9147ff;
+--text-normal: #efeff1;
+--text-muted: #adadb8;
+--text-faint: #7a7a85;
+--icon-color: #adadb8;
+--color-base-100: #ffffff;
+--text-on-accent: #ffffff;
+--text-accent: #bf94ff;
+--color-accent-1: #bf94ff;
+--color-accent-3: rgba(145, 71, 255, 0.5);
+--color-accent-4: rgba(145, 71, 255, 0.2);
+--dhh-c-weight: #a970ff;
+--dhh-c-calories: #9147ff;
+--dhh-c-proteins: #9147ff;
+--dhh-c-fats: #6c38cc;
+--dhh-c-carbs: #bf94ff;
+--dhh-c-water: #d4b8ff;
+--dhh-c-good: #a970ff;
+--dhh-c-warn: #6f5a96;
+--dhh-c-bad: #ff4f5e;
+--trans-faint-05: rgba(255, 255, 255, 0.03);
+--trans-faint-12: rgba(255, 255, 255, 0.06);
+--trans-faint-15: rgba(255, 255, 255, 0.08);
+--trans-faint-20: rgba(255, 255, 255, 0.1);
+--trans-faint-25: rgba(255, 255, 255, 0.12);
+--trans-faint-30: rgba(255, 255, 255, 0.16);
+--glass-base-m: none;
+--shadow-setting-items: none;
+--corner-smoothing: 0%;
+color: var(--text-normal);
+}
+.dashboard-home .dh-health-hub .dhh-island {
+border-radius: 6px;
+background: #18181b;
+box-shadow:
+inset 0 1px 0 rgba(255, 255, 255, 0.04),
+0 0 0 1px #2a2a32,
+0 8px 24px rgba(0, 0, 0, 0.38);
+}
+.dashboard-home .dh-health-hub .dhh-today-grid {
+border-top-color: #26262e;
+}
+.dashboard-home .dh-health-hub .dhh-today-cell,
+.dashboard-home .dh-health-hub .dhh-ai-box,
+.dashboard-home .dh-health-hub .dhh-editor-bar {
+border-radius: 6px;
+background: #1f1f23;
+box-shadow: 0 0 0 1px #2e2e37;
+transition: box-shadow 140ms var(--dhh-ease), background-color 140ms var(--dhh-ease);
+}
+.dashboard-home .dh-health-hub .dhh-today-cell:hover {
+background: #24242a;
+box-shadow: 0 0 0 1px rgba(145, 71, 255, 0.45);
+}
+.dashboard-home .dh-health-hub .dhh-cell-val,
+.dashboard-home .dh-health-hub .dhh-hero-val,
+.dashboard-home .dh-health-hub .dhh-card-title {
+color: #ffffff;
+}
+.dashboard-home .dh-health-hub .dhh-card-title .dhh-ico {
+color: #bf94ff;
+}
+.dashboard-home .dh-health-hub .dhh-goal-meta strong {
+color: #efeff1;
+}
+.dashboard-home .dh-health-hub button.dhh-btn-primary {
+border-radius: 4px !important;
+background: #9147ff !important;
+color: #ffffff !important;
+font-weight: 700 !important;
+box-shadow: 0 2px 10px rgba(145, 71, 255, 0.35) !important;
+}
+.dashboard-home .dh-health-hub button.dhh-btn-primary:hover {
+opacity: 1;
+background: #772ce8 !important;
+box-shadow: 0 4px 16px rgba(145, 71, 255, 0.48) !important;
+}
+.dashboard-home .dh-health-hub button.dhh-btn-ghost {
+border-radius: 4px !important;
+background: #2f2f35 !important;
+color: #efeff1 !important;
+box-shadow: none !important;
+}
+.dashboard-home .dh-health-hub button.dhh-btn-ghost:hover {
+background: #3d3d46 !important;
+}
+.dashboard-home .dh-health-hub button.dhh-btn-ghost.is-active {
+background: rgba(145, 71, 255, 0.22) !important;
+color: #bf94ff !important;
+box-shadow: inset 0 0 0 1px #9147ff !important;
+}
+.dashboard-home .dh-health-hub .dhh-seg {
+border-radius: 6px;
+background: #121215;
+box-shadow: 0 0 0 1px #2a2a32;
+}
+.dashboard-home .dh-health-hub button.dhh-seg-btn {
+border-radius: 4px !important;
+color: #adadb8 !important;
+}
+.dashboard-home .dh-health-hub button.dhh-seg-btn:hover {
+background: rgba(255, 255, 255, 0.08) !important;
+color: #efeff1 !important;
+}
+.dashboard-home .dh-health-hub button.dhh-seg-btn.is-active {
+background: #9147ff !important;
+color: #ffffff !important;
+font-weight: 700 !important;
+}
+.dashboard-home .dh-health-hub select.dhh-select {
+border-radius: 4px !important;
+background-color: #121215 !important;
+color: #efeff1 !important;
+box-shadow: inset 0 0 0 1px #35353f !important;
+}
+.dashboard-home .dh-health-hub select.dhh-select:hover {
+box-shadow: inset 0 0 0 1px #53535f !important;
+}
+.dashboard-home .dh-health-hub select.dhh-select:focus {
+box-shadow: 0 0 0 2px #9147ff !important;
+}
+.dashboard-home .dh-health-hub button.dhh-tier-btn {
+border-radius: 999px !important;
+background: #292930 !important;
+color: #adadb8 !important;
+box-shadow: none !important;
+font-weight: 600 !important;
+}
+.dashboard-home .dh-health-hub button.dhh-tier-btn:hover {
+background: #363640 !important;
+color: #efeff1 !important;
+}
+.dashboard-home .dh-health-hub button.dhh-tier-btn.is-active {
+background: #9147ff !important;
+color: #ffffff !important;
+}
+.dashboard-home .dh-health-hub button.dhh-quiet-insight {
+border-radius: 6px !important;
+background: #1f1f23 !important;
+color: #efeff1 !important;
+box-shadow:
+inset 3px 0 0 #9147ff,
+0 0 0 1px #2e2e37 !important;
+}
+.dashboard-home .dh-health-hub button.dhh-quiet-insight:hover {
+background: #26262d !important;
+box-shadow:
+inset 3px 0 0 #bf94ff,
+0 0 0 1px rgba(145, 71, 255, 0.5) !important;
+}
+.dashboard-home .dh-health-hub .dhh-quiet-insight-ico {
+color: #bf94ff;
+}
+.dashboard-home .dh-health-hub .dhh-quiet-insight-kicker {
+color: #bf94ff;
+font-weight: 600;
+}
+.dashboard-home .dh-health-hub .dhh-bar-track,
+.dashboard-home .dh-health-hub .dhh-muscle-track {
+background: #292932;
+}
+.dashboard-home .dh-health-hub .dhh-bar-fill.is-good,
+.dashboard-home .dh-health-hub .dhh-muscle-fill {
+background: linear-gradient(90deg, #772ce8 0%, #a970ff 100%);
+box-shadow: 0 0 8px rgba(145, 71, 255, 0.32);
+}
+.dashboard-home .dh-health-hub .dhh-muscle-fill.is-low,
+.dashboard-home .dh-health-hub .dhh-bar-fill.is-warn {
+background: #6f5a96;
+box-shadow: none;
+}
+.dashboard-home .dh-health-hub .dhh-muscle-fill.is-over,
+.dashboard-home .dh-health-hub .dhh-bar-fill.is-bad {
+background: linear-gradient(90deg, #cc1f34 0%, #ff4f5e 100%);
+box-shadow: 0 0 8px rgba(255, 79, 94, 0.3);
+}
+.dashboard-home .dh-health-hub .dhh-hero-delta.is-up {
+color: #bf94ff;
+}
+.dashboard-home .dh-health-hub .dhh-hero-delta.is-down {
+color: #ff4f5e;
+}
+.dashboard-home .dh-health-hub .dhh-muscle-min-tick {
+background: rgba(239, 239, 241, 0.45);
+}
+.dashboard-home .dh-health-hub .dhh-chart-svg linearGradient[id^="dhDynGrad-"] stop {
+stop-color: #9147ff;
+}
+.dashboard-home .dh-health-hub .dhh-chart-svg linearGradient[id^="dhhExGrad-"] stop {
+stop-color: #a970ff;
+}
+.dashboard-home .dh-health-hub .dhh-chart-svg linearGradient[id^="dhhExGrad-"] stop[stop-color="#d85b57" i] {
+stop-color: #ff4f5e;
+}
+.dashboard-home .dh-health-hub .dhh-chart-svg path[fill="none"][stroke] {
+stroke: #a970ff;
+filter: drop-shadow(0 0 5px rgba(145, 71, 255, 0.42));
+}
+.dashboard-home .dh-health-hub .dhh-chart-svg path[fill="none"][stroke="#4aab80" i] {
+stroke: #bf94ff;
+filter: drop-shadow(0 0 6px rgba(169, 112, 255, 0.48));
+}
+.dashboard-home .dh-health-hub .dhh-chart-svg path[fill="none"][stroke="#d85b57" i] {
+stroke: #ff4f5e;
+filter: drop-shadow(0 0 5px rgba(255, 79, 94, 0.42));
+}
+.dashboard-home .dh-health-hub .dhh-chart-svg line[stroke-dasharray="4 4"] {
+stroke: #bf94ff;
+opacity: 0.65;
+}
+.dashboard-home .dh-health-hub .dhh-chart-svg circle[r="7"] {
+fill: #9147ff;
+opacity: 0.28;
+}
+.dashboard-home .dh-health-hub .dhh-chart-svg circle[stroke]:not(.dhh-chart-active-dot) {
+fill: #18181b;
+stroke: #a970ff;
+}
+.dashboard-home .dh-health-hub .dhh-chart-svg circle[r="4.2"] {
+fill: #bf94ff;
+stroke: #ffffff;
+}
+.dashboard-home .dh-health-hub .dhh-chart-svg circle[stroke="#d85b57" i]:not(.dhh-chart-active-dot) {
+stroke: #ff4f5e;
+}
+.dashboard-home .dh-health-hub .dhh-chart-svg circle[r="4.2"][stroke="#d85b57" i] {
+fill: #ff4f5e;
+stroke: #ffffff;
+}
+.dashboard-home .dh-health-hub .dhh-chart-svg circle.dhh-chart-active-dot {
+fill: #18181b;
+stroke: #bf94ff;
+}
+.dashboard-home .dh-health-hub .dhh-chart-svg circle.dhh-chart-active-dot[stroke="#d85b57" i] {
+stroke: #ff4f5e;
+}
+.dashboard-home .dh-health-hub .dhh-chart-tooltip {
+border-radius: 4px;
+background: #1f1f23;
+box-shadow:
+0 6px 18px rgba(0, 0, 0, 0.5),
+0 0 0 1px #9147ff;
+}
+.dashboard-home .dh-health-hub .dhh-chart-tooltip-val {
+color: #ffffff;
+}
+.dashboard-home .dh-health-hub .dhh-plan-list,
+.dashboard-home .dh-health-hub .dhh-plan-item,
+.dashboard-home .dh-health-hub .dhh-signals,
+.dashboard-home .dh-health-hub .dhh-nut-lower,
+.dashboard-home .dh-health-hub .dhh-rhythm-line,
+.dashboard-home .dh-health-hub .dhh-hist-list,
+.dashboard-home .dh-health-hub details.dhh-hist-group,
+.dashboard-home .dh-health-hub .dhh-ai-review-rows,
+.dashboard-home .dh-health-hub .dhh-ai-review-row,
+.dashboard-home .dh-health-hub table.dhh-table th,
+.dashboard-home .dh-health-hub table.dhh-table td {
+border-color: #26262e;
+}
+.dashboard-home .dh-health-hub .dhh-plan-name {
+color: #ffffff;
+}
+.dashboard-home .dh-health-hub .dhh-plan-rest {
+color: #bf94ff;
+}
+.dashboard-home .dh-health-hub table.dhh-table tbody tr:hover td {
+background: rgba(145, 71, 255, 0.08);
+}
+.dashboard-home .dh-health-hub .dhh-wo-link:hover {
+color: #bf94ff;
+}
+.dashboard-home .dh-health-hub .dhh-hist-chev {
+color: #bf94ff;
+}
+.dashboard-home .dh-health-hub details.dhh-problems {
+border-radius: 6px;
+background: #18181b;
+box-shadow: 0 0 0 1px #2a2a32;
+}
+.dashboard-home .dh-health-hub details.dhh-problems summary {
+color: #bf94ff;
+}
