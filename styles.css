@@ -6519,3 +6519,33 @@ padding: 8px 10px 4px;
 body.is-phone .my-eco-shell-pane {
 padding: 4px 10px max(48px, env(safe-area-inset-bottom, 24px));
 }
+body.is-phone .workspace-leaf-content[data-type="my-ecosystem-shell-view"] > .view-header {
+position: absolute !important;
+top: calc(env(safe-area-inset-top, 48px) + 6px) !important;
+right: 10px !important;
+left: auto !important;
+width: auto !important;
+height: 40px !important;
+min-height: 0 !important;
+padding: 0 !important;
+margin: 0 !important;
+background: transparent !important;
+box-shadow: none !important;
+border: none !important;
+pointer-events: none !important;
+z-index: 30 !important;
+}
+body.is-phone .workspace-leaf-content[data-type="my-ecosystem-shell-view"] > .view-header :is(.view-header-title-container, .view-header-left) {
+display: none !important;
+}
+body.is-phone .workspace-leaf-content[data-type="my-ecosystem-shell-view"] > .view-header .view-actions {
+pointer-events: auto !important;
+padding: 0 !important;
+}
+body.is-phone .my-eco-shell-header {
+padding: calc(env(safe-area-inset-top, 48px) + 6px) 54px 6px 10px !important;
+}
+body.is-phone .my-eco-shell:has(.my-eco-shell-pane.is-media-pane.is-active .mmh-root.is-music-domain),
+body.is-phone .my-eco-shell:has(.my-eco-shell-pane.is-media-pane.is-active .mmh-root.is-music-domain) .my-eco-shell-header {
+background: #090a0d !important;
+}
