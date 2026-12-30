@@ -5564,6 +5564,9 @@ line-height: 0;
 width: 14px;
 height: 14px;
 }
+.eco-space-phone-emoji {
+display: none;
+}
 :is(body.is-mobile, body.is-tablet) .eco-space-bar {
 padding: 5px 7px;
 gap: 5px;
@@ -6525,7 +6528,7 @@ top: calc(env(safe-area-inset-top, 48px) + 6px) !important;
 right: 10px !important;
 left: auto !important;
 width: auto !important;
-height: 40px !important;
+height: 42px !important;
 min-height: 0 !important;
 padding: 0 !important;
 margin: 0 !important;
@@ -6543,7 +6546,52 @@ pointer-events: auto !important;
 padding: 0 !important;
 }
 body.is-phone .my-eco-shell-header {
-padding: calc(env(safe-area-inset-top, 48px) + 6px) 54px 6px 10px !important;
+padding: calc(env(safe-area-inset-top, 48px) + 6px) 64px 6px 10px !important;
+}
+body.is-phone .eco-space-bar {
+height: 42px;
+min-height: 42px;
+padding: 4px 5px !important;
+gap: 0 !important;
+border-radius: 999px !important;
+align-items: center;
+}
+body.is-phone .eco-space-bar .eco-space-actions,
+body.is-phone .eco-space-bar .eco-space-sep {
+display: none !important;
+}
+body.is-phone .eco-space-bar .eco-space-nav {
+display: flex !important;
+align-items: center;
+justify-content: space-between;
+width: 100% !important;
+gap: 2px !important;
+overflow: hidden !important;
+}
+body.is-phone .eco-space-bar button.eco-space-btn {
+flex: 1 1 0 !important;
+min-width: 0 !important;
+width: auto !important;
+height: 34px !important;
+min-height: 34px !important;
+padding: 0 !important;
+gap: 0 !important;
+border-radius: 999px !important;
+}
+body.is-phone .eco-space-bar button.eco-space-btn.is-home:not(.is-active) {
+background: transparent !important;
+box-shadow: none !important;
+}
+body.is-phone .eco-space-bar .eco-space-ico,
+body.is-phone .eco-space-bar .eco-space-label {
+display: none !important;
+}
+body.is-phone .eco-space-bar .eco-space-phone-emoji {
+display: inline-flex !important;
+align-items: center;
+justify-content: center;
+font-size: 18px;
+line-height: 1;
 }
 body.is-phone .my-eco-shell:has(.my-eco-shell-pane.is-media-pane.is-active .mmh-root.is-music-domain),
 body.is-phone .my-eco-shell:has(.my-eco-shell-pane.is-media-pane.is-active .mmh-root.is-music-domain) .my-eco-shell-header {
