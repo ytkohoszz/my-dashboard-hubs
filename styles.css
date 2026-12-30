@@ -6549,3 +6549,13 @@ body.is-phone .my-eco-shell:has(.my-eco-shell-pane.is-media-pane.is-active .mmh-
 body.is-phone .my-eco-shell:has(.my-eco-shell-pane.is-media-pane.is-active .mmh-root.is-music-domain) .my-eco-shell-header {
 background: #090a0d !important;
 }
+body.is-phone .my-eco-shell-pane.is-media-pane {
+overflow-x: hidden !important;
+overscroll-behavior-x: none;
+}
+body.is-phone .my-eco-shell-media-host {
+width: 100%;
+max-width: 100%;
+min-width: 0;
+overflow-x: clip;
+}
