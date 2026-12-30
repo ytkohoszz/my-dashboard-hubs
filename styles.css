@@ -5564,7 +5564,7 @@ line-height: 0;
 width: 14px;
 height: 14px;
 }
-.eco-space-phone-emoji {
+.eco-space-phone-ico {
 display: none;
 }
 :is(body.is-mobile, body.is-tablet) .eco-space-bar {
@@ -6586,12 +6586,16 @@ body.is-phone .eco-space-bar .eco-space-ico,
 body.is-phone .eco-space-bar .eco-space-label {
 display: none !important;
 }
-body.is-phone .eco-space-bar .eco-space-phone-emoji {
+body.is-phone .eco-space-bar .eco-space-phone-ico {
 display: inline-flex !important;
 align-items: center;
 justify-content: center;
-font-size: 18px;
-line-height: 1;
+line-height: 0;
+}
+body.is-phone .eco-space-bar .eco-space-phone-ico svg {
+width: 17px;
+height: 17px;
+stroke-width: 1.75;
 }
 body.is-phone .my-eco-shell:has(.my-eco-shell-pane.is-media-pane.is-active .mmh-root.is-music-domain),
 body.is-phone .my-eco-shell:has(.my-eco-shell-pane.is-media-pane.is-active .mmh-root.is-music-domain) .my-eco-shell-header {
