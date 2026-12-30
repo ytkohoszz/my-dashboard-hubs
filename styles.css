@@ -6611,3 +6611,357 @@ max-width: 100%;
 min-width: 0;
 overflow-x: clip;
 }
+.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="home"]),
+.dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-home-hub) {
+background-color: #3a86ee !important;
+background-image:
+radial-gradient(ellipse 18% 7% at 16% 13%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.55) 45%, rgba(255, 255, 255, 0) 72%),
+radial-gradient(ellipse 12% 5% at 27% 9%, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0) 70%),
+radial-gradient(ellipse 22% 8% at 70% 17%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.5) 45%, rgba(255, 255, 255, 0) 72%),
+radial-gradient(ellipse 13% 5% at 84% 8%, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0) 70%),
+radial-gradient(ellipse 30% 6% at 52% 34%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 70%),
+radial-gradient(ellipse 20% 4% at 88% 40%, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 70%),
+radial-gradient(ellipse 55% 16% at 34% 62%, rgba(196, 240, 110, 0.55) 0%, rgba(196, 240, 110, 0) 70%),
+radial-gradient(ellipse 135% 48% at 36% 100%, #2c7616 0%, #3f9a22 50%, #66bd35 90%, #8ad448 99.2%, rgba(138, 212, 72, 0) 100%),
+radial-gradient(ellipse 60% 44% at 104% 100%, #2a6f15 0%, #3c8d20 70%, #56a82e 99.2%, rgba(86, 168, 46, 0) 100%),
+linear-gradient(180deg, #0f47c0 0%, #2367df 26%, #4b93f1 50%, #94c8fb 64%, #cfe8ff 72%, #e6f4ff 76%) !important;
+background-repeat: no-repeat !important;
+background-size: 100% 100% !important;
+}
+.dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-home-hub) {
+padding: 14px 14px 18px;
+border-radius: 22px;
+-electron-corner-smoothing: var(--corner-smoothing, 60%);
+}
+.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="home"]) > .my-eco-shell-header {
+background: transparent !important;
+}
+:is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="home"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-home-hub) > .my-hub-chrome-slot) .eco-space-bar {
+background: linear-gradient(180deg, rgba(64, 136, 245, 0.82) 0%, rgba(32, 94, 220, 0.86) 100%) !important;
+-webkit-backdrop-filter: blur(20px) saturate(170%);
+backdrop-filter: blur(20px) saturate(170%);
+box-shadow:
+inset 0 1px 0 rgba(255, 255, 255, 0.38),
+inset 0 -1px 0 rgba(4, 26, 90, 0.28),
+0 0 0 1px rgba(255, 255, 255, 0.16),
+0 14px 32px -12px rgba(4, 30, 100, 0.6) !important;
+}
+:is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="home"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-home-hub) > .my-hub-chrome-slot) .eco-space-bar button.eco-space-btn {
+color: rgba(255, 255, 255, 0.9) !important;
+}
+:is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="home"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-home-hub) > .my-hub-chrome-slot) .eco-space-bar button.eco-space-btn:hover {
+background: rgba(255, 255, 255, 0.16) !important;
+color: #ffffff !important;
+}
+:is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="home"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-home-hub) > .my-hub-chrome-slot) .eco-space-bar button.eco-space-btn:focus-visible {
+box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85) !important;
+}
+:is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="home"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-home-hub) > .my-hub-chrome-slot) .eco-space-bar button.eco-space-btn.is-active {
+background: linear-gradient(180deg, #62d052 0%, #38aa36 55%, #2a8f2a 100%) !important;
+color: #ffffff !important;
+font-weight: 700 !important;
+border-radius: 999px !important;
+text-shadow: 0 1px 1px rgba(0, 60, 0, 0.35);
+box-shadow:
+inset 0 1px 0 rgba(255, 255, 255, 0.5),
+inset 0 -1px 0 rgba(0, 70, 0, 0.25),
+0 4px 14px -4px rgba(46, 170, 46, 0.85) !important;
+}
+:is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="home"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-home-hub) > .my-hub-chrome-slot) .eco-space-actions {
+border-left-color: rgba(255, 255, 255, 0.24) !important;
+}
+:is(.my-eco-shell:has(> .my-eco-shell-body > .my-eco-shell-pane.is-active[data-space="home"]) > .my-eco-shell-header, .dashboard-home.my-hub-native-container:not(.my-hub-stage-slot):has(> .my-hub-stage-slot .dh-home-hub) > .my-hub-chrome-slot) .eco-space-sep {
+background: rgba(255, 255, 255, 0.24) !important;
+}
+.dashboard-home .dh-home-hub {
+color-scheme: light;
+--background-primary: #ffffff;
+--background-secondary: #f3f7fd;
+--background-modifier-hover: rgba(36, 94, 219, 0.08);
+--background-modifier-active-hover: rgba(36, 94, 219, 0.14);
+--background-modifier-border: rgba(14, 42, 82, 0.12);
+--text-normal: #0e2a52;
+--text-muted: #46618a;
+--text-faint: #7f95b5;
+--color-base-100: #071d3d;
+--interactive-accent: #2b6be6;
+--text-on-accent: #ffffff;
+--text-accent: #1f5fd6;
+--color-accent-1: #1f5fd6;
+--color-accent-3: rgba(43, 107, 230, 0.45);
+--color-accent-4: rgba(43, 107, 230, 0.12);
+--color-green: #2f9e2f;
+--color-red: #d6453d;
+--color-orange: #e07b16;
+--color-purple: #7b5cd6;
+--trans-faint-03: rgba(14, 42, 82, 0.025);
+--trans-faint-05: rgba(14, 42, 82, 0.04);
+--trans-faint-06: rgba(14, 42, 82, 0.05);
+--trans-faint-08: rgba(14, 42, 82, 0.06);
+--trans-faint-10: rgba(14, 42, 82, 0.07);
+--trans-faint-12: rgba(14, 42, 82, 0.085);
+--trans-faint-14: rgba(14, 42, 82, 0.1);
+--trans-faint-15: rgba(14, 42, 82, 0.105);
+--trans-faint-16: rgba(14, 42, 82, 0.11);
+--trans-faint-18: rgba(14, 42, 82, 0.12);
+--trans-faint-20: rgba(14, 42, 82, 0.13);
+--trans-faint-22: rgba(14, 42, 82, 0.145);
+--trans-faint-25: rgba(14, 42, 82, 0.16);
+--trans-faint-30: rgba(14, 42, 82, 0.19);
+--trans-faint-32: rgba(14, 42, 82, 0.2);
+--trans-faint-35: rgba(14, 42, 82, 0.22);
+--trans-faint-36: rgba(14, 42, 82, 0.23);
+--glass-base-m: none;
+--glass-base: none;
+--shadow-setting-items: none;
+color: var(--text-normal);
+}
+.dashboard-home .dh-home-hub .dhm-island {
+border-radius: 20px;
+background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.78) 100%);
+-webkit-backdrop-filter: blur(22px) saturate(170%);
+backdrop-filter: blur(22px) saturate(170%);
+box-shadow:
+inset 0 1px 0 rgba(255, 255, 255, 0.95),
+0 0 0 1px rgba(255, 255, 255, 0.5),
+0 1px 2px rgba(6, 38, 110, 0.12),
+0 18px 40px -14px rgba(6, 38, 110, 0.42);
+}
+.dashboard-home .dh-home-hub .dhm-island.dhm-today-island {
+background:
+linear-gradient(90deg, #1f63d6 0%, #3f8cf0 45%, #5fbf3a 100%) top left / 100% 4px no-repeat,
+linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.8) 100%);
+}
+.dashboard-home .dh-home-hub .dhm-island.dhm-pins-island.is-collapsed,
+.dashboard-home .dh-home-hub .dhm-island.dhm-period-island.is-collapsed {
+background: rgba(255, 255, 255, 0.72);
+box-shadow:
+inset 0 1px 0 rgba(255, 255, 255, 0.9),
+0 0 0 1px rgba(255, 255, 255, 0.45),
+0 10px 26px -14px rgba(6, 38, 110, 0.4);
+}
+.dashboard-home .dh-home-hub .dhm-island.dhm-pins-island.is-collapsed:hover,
+.dashboard-home .dh-home-hub .dhm-island.dhm-period-island.is-collapsed:hover {
+background: rgba(255, 255, 255, 0.86);
+}
+.dashboard-home .dh-home-hub .dhm-head {
+border-bottom-color: rgba(14, 42, 82, 0.09);
+}
+.dashboard-home .dh-home-hub .dhm-section-title {
+color: #071d3d;
+font-weight: 700;
+}
+.dashboard-home .dh-home-hub .dhm-date-title {
+font-size: 1.06rem;
+font-weight: 700;
+color: #071d3d;
+}
+.dashboard-home .dh-home-hub .dhm-drawer-icon {
+width: 26px;
+height: 26px;
+border-radius: 8px;
+background: linear-gradient(145deg, #4b95f5 0%, #1f5fd6 100%);
+color: #ffffff;
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 3px 8px -3px rgba(31, 95, 214, 0.7);
+}
+.dashboard-home .dh-home-hub .dhm-period-island .dhm-drawer-icon {
+background: linear-gradient(145deg, #6fcf4a 0%, #2f9a2f 100%);
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 3px 8px -3px rgba(47, 154, 47, 0.7);
+}
+.dashboard-home .dh-home-hub .dhm-drawer-bar:hover .dhm-drawer-icon {
+color: #ffffff;
+}
+.dashboard-home .dh-home-hub .dhm-event-icon,
+.dashboard-home .dh-home-hub .dhm-signal-icon {
+color: #2b6be6;
+}
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-score-trigger,
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-habit-btn {
+border-radius: 999px !important;
+background: rgba(255, 255, 255, 0.78) !important;
+box-shadow: inset 0 0 0 1px rgba(14, 42, 82, 0.12), 0 1px 2px rgba(6, 38, 110, 0.06) !important;
+color: var(--text-muted);
+}
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-score-trigger.is-empty,
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-habit-btn.is-unknown {
+background: rgba(255, 255, 255, 0.5) !important;
+box-shadow: inset 0 0 0 1px rgba(14, 42, 82, 0.1) !important;
+color: var(--text-faint);
+}
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-score-trigger.is-filled {
+background: color-mix(in oklab, var(--score-color) 14%, #ffffff) !important;
+box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--score-color) 50%, transparent) !important;
+color: #071d3d;
+}
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-habit-btn.is-done {
+background: linear-gradient(180deg, color-mix(in oklab, var(--habit-color) 88%, #ffffff) 0%, color-mix(in oklab, var(--habit-color) 85%, #000000) 100%) !important;
+color: #ffffff;
+text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 4px 12px -4px color-mix(in oklab, var(--habit-color) 75%, transparent) !important;
+}
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-habit-btn.is-done .dhm-habit-mark {
+color: #ffffff;
+}
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-score-trigger:hover {
+color: var(--text-normal);
+box-shadow: inset 0 0 0 1px rgba(31, 95, 214, 0.45), 0 2px 8px -3px rgba(31, 95, 214, 0.35) !important;
+}
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-habit-btn:hover {
+box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--habit-color) 60%, transparent), 0 3px 10px -4px color-mix(in oklab, var(--habit-color) 55%, transparent) !important;
+}
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-habit-btn:not(.is-done):hover {
+color: var(--text-normal);
+}
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-score-trigger.is-open {
+color: var(--text-normal);
+box-shadow: 0 0 0 2px #2b6be6 !important;
+}
+.dashboard-home .dh-home-hub .dhm-metrics-grid {
+gap: 10px;
+}
+.dashboard-home .dh-home-hub .dhm-metrics-grid > .dhm-tile {
+border-radius: 16px !important;
+}
+.dashboard-home .dh-home-hub .dhm-metrics-grid > .dhm-tile.is-empty {
+background: rgba(255, 255, 255, 0.6) !important;
+box-shadow: inset 0 0 0 1px rgba(14, 42, 82, 0.09), 0 1px 2px rgba(6, 38, 110, 0.05) !important;
+}
+.dashboard-home .dh-home-hub .dhm-metrics-grid > button.dhm-tile.is-empty:hover {
+background: #ffffff !important;
+box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tile-accent, #2b6be6) 45%, transparent), 0 8px 20px -10px color-mix(in oklab, var(--tile-accent, #2b6be6) 60%, transparent) !important;
+}
+.dashboard-home .dh-home-hub .dhm-metrics-grid > .dhm-tile.is-empty .dhm-tile-empty-ico {
+width: 28px;
+height: 28px;
+border-radius: 9px;
+background: color-mix(in oklab, var(--tile-accent, #2b6be6) 15%, #ffffff);
+color: color-mix(in oklab, var(--tile-accent, #2b6be6) 85%, #000000);
+opacity: 1;
+box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tile-accent, #2b6be6) 22%, transparent);
+}
+.dashboard-home .dh-home-hub .dhm-metrics-grid > .dhm-tile.is-empty .dhm-tile-empty-ico svg {
+width: 15px;
+height: 15px;
+}
+.dashboard-home .dh-home-hub .dhm-metrics-grid > button.dhm-tile.is-empty:hover .dhm-tile-empty-ico {
+background: linear-gradient(145deg, color-mix(in oklab, var(--tile-accent, #2b6be6) 80%, #ffffff) 0%, var(--tile-accent, #2b6be6) 100%);
+color: #ffffff;
+}
+.dashboard-home .dh-home-hub .dhm-metrics-grid > .dhm-tile.is-empty .dhm-tile-empty-label {
+color: #1b3a66;
+font-weight: 600;
+}
+.dashboard-home .dh-home-hub .dhm-metrics-grid > .dhm-tile.is-filled {
+background: linear-gradient(180deg, #ffffff 0%, color-mix(in oklab, var(--tile-accent, #2b6be6) 7%, #ffffff) 100%) !important;
+box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tile-accent, #2b6be6) 32%, transparent), 0 8px 22px -12px color-mix(in oklab, var(--tile-accent, #2b6be6) 65%, transparent) !important;
+}
+.dashboard-home .dh-home-hub .dhm-metrics-grid > button.dhm-tile.is-filled:hover {
+background: linear-gradient(180deg, #ffffff 0%, color-mix(in oklab, var(--tile-accent, #2b6be6) 11%, #ffffff) 100%) !important;
+box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tile-accent, #2b6be6) 50%, transparent), 0 12px 26px -12px color-mix(in oklab, var(--tile-accent, #2b6be6) 70%, transparent) !important;
+}
+.dashboard-home .dh-home-hub .dhm-metrics-grid > button.dhm-tile:focus-visible {
+box-shadow: 0 0 0 2px #2b6be6 !important;
+}
+.dashboard-home .dh-home-hub .dhm-metrics-grid > .dhm-tile .dhm-tile-ico {
+width: 22px;
+height: 22px;
+border-radius: 7px;
+background: linear-gradient(145deg, color-mix(in oklab, var(--tile-accent, #2b6be6) 78%, #ffffff) 0%, var(--tile-accent, #2b6be6) 100%);
+color: #ffffff;
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 6px -2px color-mix(in oklab, var(--tile-accent, #2b6be6) 70%, transparent);
+}
+.dashboard-home .dh-home-hub .dhm-metrics-grid > .dhm-tile .dhm-tile-ico svg {
+width: 13px;
+height: 13px;
+}
+.dashboard-home .dh-home-hub .dhm-metrics-grid > .dhm-tile .dhm-tile-label {
+color: #3a5580;
+font-weight: 600;
+}
+.dashboard-home .dh-home-hub .dhm-metrics-grid > .dhm-tile .dhm-tile-val {
+color: #071d3d;
+font-weight: 700;
+}
+.dashboard-home .dh-home-hub .dhm-metrics-grid > .dhm-tile .dhm-tile-bar {
+height: 3px;
+background: color-mix(in oklab, var(--tile-accent, #3faa2e) 14%, transparent);
+}
+.dashboard-home .dh-home-hub .dhm-metrics-grid > .dhm-tile .dhm-tile-bar-fill {
+background: linear-gradient(90deg, color-mix(in oklab, var(--tile-accent, #3faa2e) 65%, #ffffff) 0%, var(--tile-accent, #3faa2e) 100%);
+}
+.dashboard-home .dh-home-hub .dhm-event-line {
+border-radius: 12px;
+background: rgba(255, 255, 255, 0.55);
+box-shadow: inset 0 0 0 1px rgba(14, 42, 82, 0.09);
+}
+.dashboard-home .dh-home-hub .dhm-event-line.has-value {
+background: rgba(255, 255, 255, 0.85);
+box-shadow: inset 0 0 0 1px rgba(14, 42, 82, 0.11);
+}
+.dashboard-home .dh-home-hub .dhm-event-line:focus-within {
+background: #ffffff;
+box-shadow: 0 0 0 2px #2b6be6, 0 6px 18px -10px rgba(43, 107, 230, 0.6);
+}
+.dashboard-home .dh-home-hub .dhm-signals-row {
+border-radius: 12px;
+background: rgba(255, 255, 255, 0.7);
+box-shadow: inset 0 0 0 1px rgba(14, 42, 82, 0.09);
+}
+.dashboard-home .dh-home-hub button.dhm-deadline-link,
+.dashboard-home .dh-home-hub a.dhm-workout-link {
+border-radius: 999px !important;
+background: linear-gradient(180deg, #f2f7ff 0%, #e1ecff 100%) !important;
+box-shadow: inset 0 0 0 1px rgba(43, 107, 230, 0.24) !important;
+color: #0b3fb0 !important;
+}
+.dashboard-home .dh-home-hub button.dhm-deadline-link:hover,
+.dashboard-home .dh-home-hub a.dhm-workout-link:hover {
+background: linear-gradient(180deg, #e6f0ff 0%, #d3e3ff 100%) !important;
+}
+.dashboard-home .dh-home-hub .dhm-plan-drawer {
+border-top-color: rgba(14, 42, 82, 0.09);
+}
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-plan-toggle,
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-focus-trigger {
+border-radius: 999px !important;
+}
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-focus-trigger:not(.is-running) {
+color: #1f5fd6;
+background: rgba(43, 107, 230, 0.08) !important;
+}
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-focus-trigger:not(.is-running):hover {
+background: rgba(43, 107, 230, 0.14) !important;
+}
+.dashboard-home .dh-home-hub .dhm-plan-item.is-done .dhm-plan-box-mark {
+background: linear-gradient(145deg, #5cc94a 0%, #2f9a2f 100%);
+color: #ffffff;
+}
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-cta-btn {
+border-radius: 999px !important;
+background: linear-gradient(180deg, #5cc94a 0%, #34a534 55%, #2a8f2a 100%) !important;
+color: #ffffff !important;
+text-shadow: 0 1px 1px rgba(0, 60, 0, 0.3);
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 12px -4px rgba(46, 160, 46, 0.7) !important;
+}
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-tab-btn {
+border-radius: 999px !important;
+}
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-tab-btn.is-active:not(.is-drag-over-left):not(.is-drag-over-right) {
+background: linear-gradient(180deg, #4b95f5 0%, #2563dc 100%) !important;
+color: #ffffff !important;
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 10px -4px rgba(37, 99, 220, 0.7) !important;
+}
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-pin-card {
+border-radius: 12px !important;
+background: rgba(255, 255, 255, 0.82) !important;
+box-shadow: inset 0 0 0 1px rgba(14, 42, 82, 0.09), 0 1px 2px rgba(6, 38, 110, 0.05) !important;
+}
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-pin-card:hover {
+background: #ffffff !important;
+box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--pin-color, #2b6be6) 45%, transparent), 0 8px 18px -10px color-mix(in oklab, var(--pin-color, #2b6be6) 60%, transparent) !important;
+transform: translateY(-1px);
+}
+.dashboard-home .dh-home-hub button.dhm-btn.dhm-period-tab.is-active {
+background: linear-gradient(180deg, #4b95f5 0%, #2563dc 100%) !important;
+color: #ffffff !important;
+}
